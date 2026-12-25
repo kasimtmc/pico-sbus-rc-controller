@@ -9,7 +9,7 @@ Bu belge, beş adımlık genişleme planının ilk adımını kapsıyor. Adımla
 1. **Altyapı** (bu belge)
 2. GPS (NMEA + u-blox UBX)
 3. SD kart ve kara kutu
-4. Masaüstü uygulaması (Compose Multiplatform + Rust, Linux/Windows)
+4. Masaüstü uygulaması (KompozR ile, saf Rust, Linux/Windows)
 5. RTH (kumandadaki anahtarla başlar)
 
 Şu an bütün ayarlar `config.h` içinde, yani derleme zamanında sabit. USB'den sadece metin
@@ -278,9 +278,11 @@ gerektirebilir. Uygulama adımında yeniden değerlendirilebilir.
     çıkar
   - `reboot`, `bootsel`
   - `flash <uf2>`
-- Uygulama adımında Compose arayüzü `picolink`'e UniFFI ile bağlanacak. Bu adımda UniFFI
-  yok, sadece kütüphanenin API'si buna uygun tasarlanır: senkron, `Result` döner, iş
-  parçacığı güvenli.
+- Uygulama adımında KompozR (`/mnt/Data/Projects/KompozR`) ile yazılacak arayüz
+  `picolink`'i doğrudan bir Rust bağımlılığı olarak kullanacak; dil köprüsü gerekmiyor.
+  Kütüphanenin API'si buna uygun tasarlanır: senkron, `Result` döner, `Send` tipler, okuma
+  işini arka plandaki bir iş parçacığında yapıp gelen mesajları bir kanaldan (`mpsc`)
+  verebilir, böylece arayüz iş parçacığı hiç bloklanmaz.
 - `build.sh`:
   - `monitor` komutu `picoctl status` ile değiştirilir.
   - `host` komutu eklenir (`cargo build --release`).
