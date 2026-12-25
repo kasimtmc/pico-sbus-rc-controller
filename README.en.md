@@ -26,7 +26,8 @@ information in English.*
 - **Lights:** four corners, each a WS2812B chain on its own pin. Headlights, tail and brake
   lights, 1.5 Hz turn signals and hazard lights in failsafe.
 - **Fan:** 5V fan cooling the O4 Air Unit Lite, driven through a MOSFET with 25 kHz PWM.
-- **Debug:** 10 lines per second of channel and output data over USB serial.
+- **USB protocol and settings:** binary protocol over USB serial. Settings are changed at
+  run time and saved to flash; the `picoctl` tool also shows live status.
 
 ## Safety behaviour
 
@@ -129,55 +130,97 @@ git -C ~/pico-sdk submodule update --init --depth 1
 The commands above are for Arch-based distributions; install the same tools with your own
 package manager on other systems. If `PICO_SDK_PATH` is not set, `build.sh` uses `~/pico-sdk`.
 
-For serial port access (needed for button-free flashing and `monitor`), add your user to the
-`uucp` group, then log out and back in:
+The host tool `picoctl` (and the tests) need Rust: install it with [rustup](https://rustup.rs)
+(`curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`).
+
+For serial port access (needed by `picoctl`, button-free flashing and `monitor`), add your user
+to the `uucp` group, then log out and back in:
 
 ```bash
 sudo usermod -aG uucp $USER
 ```
 
-On distributions where serial ports belong to the `dialout` group, use that group instead.
+On distributions where serial ports belong to the `dialout` group (Debian, Ubuntu), use that
+group instead. Alternatively add a udev rule (`/etc/udev/rules.d/99-pico-rc.rules`, then
+`sudo udevadm control --reload && sudo udevadm trigger`):
+
+```
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", MODE="0666"
+```
 
 ## Build and flash
 
 ```bash
 ./build.sh            # build the firmware → build/rc_controller.uf2
-./build.sh test       # run the host tests
+./build.sh host       # build picoctl → host/target/release/picoctl
+./build.sh test       # run the host tests (C + cargo test)
 ./build.sh all        # tests + firmware
-./build.sh flash      # tests + firmware + flash to the board
-./build.sh monitor    # watch the debug output on USB serial (Ctrl+C to quit)
+./build.sh flash      # tests + firmware + flash to the board (picoctl flash)
+./build.sh monitor    # watch the live status (picoctl status; Ctrl+C to quit)
 ./build.sh clean      # delete the build folders
 ```
 
-`flash` first tries to put a running board into BOOTSEL mode with a 1200 baud touch. Without
-serial port access it waits 30 seconds for you to plug the board in with BOOTSEL held, then
-mounts the `RP2350` drive and copies the `.uf2` file.
+`flash` uses `picoctl flash`: it first puts a running board into BOOTSEL mode through the
+protocol, or with a 1200 baud touch if that fails. Otherwise it waits 30 seconds for you to plug
+the board in with BOOTSEL held, mounts the `RP2350` drive, copies the `.uf2` file and prints the
+version once the board is back. If `picoctl` cannot be built it falls back to the old bash flow.
 
 On first tries and after any setting change, **lift the wheels off the ground** (note 15).
 
-## Settings
+## Settings (at run time)
 
-All settings are in [src/config.h](src/config.h) (comments are in Turkish):
+Settings are changed with `picoctl`, without rebuilding the firmware.
+[src/config.h](src/config.h) now only holds the **defaults**: they are used when flash has no
+valid record or the record is corrupt. Pins, SBUS constants, the watchdog time and PWM
+frequencies stay compile-time.
 
-- **Channels:** `CH_STEER`, `CH_THROTTLE`, `CH_LIGHTS`, `CH_TURN`, `CH_GIMBAL1`, `CH_GIMBAL2`
-  (0-based: CH1 = 0)
-- **Servo and ESC:** `*_TRIM_US`, `*_MIN_US`, `*_MAX_US`, `*_REVERSE`
-- **Throttle limit:** `THROTTLE_FWD_PCT`, `THROTTLE_REV_PCT` (at most 100)
-- **Gimbal:** `GIMBAL1_ENABLED`, `GIMBAL2_ENABLED`
-- **Lights:** LED count and roles per corner (`CORNER_LED_COUNT`, `CORNER_ROLES`),
-  brightness (`LED_BRIGHTNESS_PCT`, default 40 %), colours
-- **Fan:** `FAN_DUTY_PCT`
-- **Debug:** `DEBUG_PRINT_ENABLED`, `DEBUG_PRINT_MS`
+```bash
+host/target/release/picoctl params          # all parameters and values
+host/target/release/picoctl get steer.trim
+host/target/release/picoctl set steer.trim -20
+host/target/release/picoctl set led.color.white '#FFFFFF'
+host/target/release/picoctl save            # save to flash
+host/target/release/picoctl defaults        # load the defaults (then save)
+```
 
-The build stops with an error if an endpoint is outside 1000–2000 µs or a throttle limit exceeds
-100 %.
+(Put `picoctl` on your PATH to just type `picoctl ...`. The port is found automatically; use
+`--port /dev/ttyACM0` if needed.)
 
-## Debug output
+**Config mode:** `set`, `save`, `defaults`, `reboot` and `bootsel` briefly put the board into
+config mode and leave it when done. In this mode the ESC is held at 1500 µs and the car is not
+armed; steering, gimbal and lights stay live and failsafe works as usual. The board only enters
+config mode when the car is not armed or the throttle is neutral. If the application freezes or
+USB is unplugged, the mode ends by itself after 3 seconds; afterwards the car will not move
+until the throttle returns to neutral. `set` changes RAM only; `save` is needed to make it
+permanent (flash is only written in config mode).
 
-With `./build.sh monitor`, a line like this arrives every 100 ms:
+Parameter names:
+
+| Name | What |
+|---|---|
+| `ch.steer`, `ch.throttle`, `ch.lights`, `ch.turn`, `ch.gimbal1`, `ch.gimbal2` | Channel assignments (0–15, CH1 = 0) |
+| `steer.*`, `thr.*` | `trim`, `min`, `max`, `reverse`; throttle also `fwd_pct`, `rev_pct` (0–100) |
+| `gimbal1.*`, `gimbal2.*` | `enabled`, `trim`, `min`, `max`, `reverse` |
+| `safety.arm_deadband`, `safety.failsafe_ms`, `safety.link_frames` | Arming deadband, failsafe time, frames needed for link |
+| `switch.low`, `switch.high` | 3-position switch thresholds (µs) |
+| `led.brightness`, `led.blink_ms` | Brightness (%) and turn-signal period |
+| `led.color.white`, `.park`, `.brake`, `.amber` | Colours, written as `#RRGGBB` |
+| `led.count.fl`, `.fr`, `.rl`, `.rr` | LEDs per corner (0–8) |
+| `led.role.<fl/fr/rl/rr>.<0..7>` | LED roles (0–2) |
+| `fan.duty` | Fan PWM (%) |
+| `telemetry.rate_hz` | Status packet rate (0–50) |
+
+75 parameters in total; run `picoctl params` for the full list, ranges and defaults. If you try
+to write `min >= max` on a channel or `switch.low >= switch.high`, the device refuses with
+`INVALID_COMBO`. Bool values are written `true`/`false`.
+
+## Live status (debug)
+
+With `./build.sh monitor` (or `picoctl status`) 10 lines per second arrive by default
+(`telemetry.rate_hz`):
 
 ```
-link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=1500 g2=0 lights=1 turn=L brake=1
+link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=1500 g2=0 lights=1 turn=L brake=1 cfg=0
 ```
 
 - `link`: `NONE` (no link) / `OK` / `FAILSAFE`
@@ -185,9 +228,11 @@ link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=150
 - `ch`: raw SBUS values of all 16 channels (for calibration; typical range 172–1811)
 - Then the outputs: `steer` steering, `thr` throttle, `g1`/`g2` gimbal (µs), `lights` headlights,
   `turn` turn signal (`L`/`R`/`-`), `brake` brake
+- `cfg`: whether the board is in config mode
 
-Lines are only written while the serial port is open. A USB write blocks for at most 2 ms, so
-the control loop never stalls even if the port is left open and unread.
+The USB port now belongs to the binary protocol only; there is no plain-text output, so `cat` or
+a serial terminal shows nothing useful. Sending goes through a ring buffer and the main loop
+never waits, so the control loop never stalls even if the port is left open and unread.
 
 ## Project layout
 
@@ -197,13 +242,16 @@ src/
   sbus.c          SBUS frame decoding and sync (hardware-independent)
   control.c       channel mapping, trim/limits, failsafe, arming lock, gimbal (hardware-independent)
   lights.c        light colours and status LED (hardware-independent)
-  debug.c         debug line formatting (hardware-independent)
+  settings.c, params.c, store.c   run-time settings, parameter table, flash record
+  crc.c, cobs.c, frame.c, proto.c USB framing and message handler (hardware-independent)
   fan.c           fan PWM level (hardware-independent)
   hw_sbus.c       UART1 setup and byte reading
+  hw_usb.c, hw_flash.c  USB CDC and flash access
   hw_pwm.c        servo, ESC, gimbal and fan PWM
   hw_ws2812.c     WS2812B driver on 4 PIO state machines (ws2812.pio)
   main.c          main loop
 test/             host tests (gcc + ctest)
+host/             host side (Rust): picolink (library), picoctl (command line)
 docs/             wiring diagram, design document (Turkish)
 build.sh          build / test / flash script
 ```

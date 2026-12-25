@@ -2,10 +2,11 @@
 # Pico 2 SBUS RC kontrolcü — derleme / test / yükleme betiği
 #
 #   ./build.sh            firmware'i derle (build/rc_controller.uf2)
-#   ./build.sh test       host testlerini çalıştır
+#   ./build.sh host       bilgisayar aracını derle (host/target/release/picoctl)
+#   ./build.sh test       host testlerini çalıştır (C + cargo test)
 #   ./build.sh all        testler + firmware
-#   ./build.sh flash      testler + firmware, sonra karta yükle
-#   ./build.sh monitor    USB seri porttan debug çıktısını izle (Ctrl+C ile çık)
+#   ./build.sh flash      testler + firmware, sonra karta yükle (picoctl flash)
+#   ./build.sh monitor    canlı durumu izle (picoctl status; Ctrl+C ile çık)
 #   ./build.sh clean      build klasörlerini sil
 #
 # PICO_SDK_PATH ayarlı değilse ~/pico-sdk kullanılır.
@@ -15,6 +16,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD="$ROOT/build"
 BUILD_HOST="$ROOT/build-host"
 UF2="$BUILD/rc_controller.uf2"
+HOST_MANIFEST="$ROOT/host/Cargo.toml"
+PICOCTL="$ROOT/host/target/release/picoctl"
 export PICO_SDK_PATH="${PICO_SDK_PATH:-$HOME/pico-sdk}"
 
 die() { echo "HATA: $*" >&2; exit 1; }
@@ -34,6 +37,15 @@ run_tests() {
     cmake -S "$ROOT/test" -B "$BUILD_HOST" >/dev/null
     cmake --build "$BUILD_HOST" -j"$(nproc)"
     ctest --test-dir "$BUILD_HOST" --output-on-failure
+    command -v cargo >/dev/null || die "cargo yok: rustup ile Rust kur (https://rustup.rs)"
+    info "Rust testleri çalışıyor"
+    cargo test --manifest-path "$HOST_MANIFEST"
+}
+
+build_host() {
+    command -v cargo >/dev/null || die "cargo yok: rustup ile Rust kur (https://rustup.rs)"
+    info "picoctl derleniyor"
+    cargo build --release --manifest-path "$HOST_MANIFEST"
 }
 
 pico_tty() {
@@ -62,6 +74,15 @@ wait_boot_drive() { # $1: saniye
 
 flash() {
     [ -f "$UF2" ] || die "$UF2 yok, önce derle"
+    if build_host; then
+        "$PICOCTL" flash "$UF2"
+        return
+    fi
+    info "picoctl derlenemedi; eski yükleme akışı kullanılıyor"
+    flash_legacy
+}
+
+flash_legacy() {
     local dev tty mnt
     dev="$(boot_drive)"
     if [ -z "$dev" ]; then
@@ -87,16 +108,8 @@ flash() {
 }
 
 monitor() {
-    local tty="${1:-}"
-    if [ -z "$tty" ]; then
-        local i
-        for ((i = 0; i < 20; i++)); do tty="$(pico_tty)" && break; sleep 0.5; done
-    fi
-    [ -n "$tty" ] || die "Pico seri portu bulunamadı"
-    [ -r "$tty" ] || die "$tty okunamıyor (uucp grubuna ekleyip yeniden oturum aç)"
-    info "$tty izleniyor (Ctrl+C ile çık)"
-    stty -F "$tty" 115200 raw -echo
-    cat "$tty"
+    [ -x "$PICOCTL" ] || build_host || die "picoctl derlenemedi"
+    "$PICOCTL" "$@" status
 }
 
 case "${1:-build}" in
@@ -104,8 +117,9 @@ case "${1:-build}" in
     test)    run_tests ;;
     all)     run_tests; build_fw ;;
     flash)   run_tests; build_fw; flash ;;
-    monitor) monitor "${2:-}" ;;
+    host)    build_host ;;
+    monitor) shift; monitor "$@" ;;
     clean)   rm -rf "$BUILD" "$BUILD_HOST"; info "Temizlendi" ;;
-    -h|--help|help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
+    -h|--help|help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) die "Bilinmeyen komut: $1 (./build.sh help)" ;;
 esac

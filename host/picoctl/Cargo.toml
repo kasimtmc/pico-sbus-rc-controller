@@ -1,0 +1,10 @@
+[package]
+name = "picoctl"
+version = "0.2.0"
+edition = "2021"
+description = "Command-line tool for the Pico RC controller"
+license = "MIT"
+
+[dependencies]
+picolink = { path = "../picolink" }
+clap = { version = "4", features = ["derive"] }

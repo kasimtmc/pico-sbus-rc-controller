@@ -23,7 +23,8 @@ süren Raspberry Pi Pico 2 (RP2350) firmware'i.
 - **Farlar:** dört köşe, her köşe ayrı pinde WS2812B zinciri. Ön farlar, park ve stop
   lambaları, 1,5 Hz sinyaller ve failsafe'te dörtlü flaşör.
 - **Fan:** O4 Air Unit Lite'ı soğutan 5V fan, MOSFET üzerinden 25 kHz PWM ile sürülür.
-- **Debug:** USB seri porttan saniyede 10 satır kanal ve çıkış bilgisi.
+- **USB protokolü ve ayarlar:** USB seri port üzerinden ikili protokol. Ayarlar çalışma anında
+  değiştirilir ve flash'a kaydedilir; `picoctl` aracı canlı durumu da gösterir.
 
 ## Güvenlik davranışı
 
@@ -122,55 +123,95 @@ git -C ~/pico-sdk submodule update --init --depth 1
 Yukarıdaki komutlar Arch tabanlı dağıtımlar içindir; diğer sistemlerde aynı araçları kendi paket
 yöneticinle kur. `PICO_SDK_PATH` ayarlı değilse `build.sh` `~/pico-sdk` klasörünü kullanır.
 
-Seri porta erişim için (karta düğmesiz yükleme ve `monitor` bunu ister) kullanıcını `uucp`
+Bilgisayar aracı `picoctl` (ve testler) için Rust gerekir: [rustup](https://rustup.rs) ile kur
+(`curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`).
+
+Seri porta erişim için (`picoctl`, düğmesiz yükleme ve `monitor` bunu ister) kullanıcını `uucp`
 grubuna ekle, sonra oturumu kapatıp yeniden aç:
 
 ```bash
 sudo usermod -aG uucp $USER
 ```
 
-Seri portların `dialout` grubuna ait olduğu dağıtımlarda bunun yerine o grubu kullan.
+Seri portların `dialout` grubuna ait olduğu dağıtımlarda (Debian, Ubuntu) bunun yerine o grubu
+kullan. Alternatif olarak bir udev kuralı ekleyebilirsin
+(`/etc/udev/rules.d/99-pico-rc.rules`, sonra `sudo udevadm control --reload && sudo udevadm trigger`):
+
+```
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", MODE="0666"
+```
 
 ## Derleme ve yükleme
 
 ```bash
 ./build.sh            # firmware'i derle → build/rc_controller.uf2
-./build.sh test       # host testlerini çalıştır
+./build.sh host       # picoctl'u derle → host/target/release/picoctl
+./build.sh test       # host testlerini çalıştır (C + cargo test)
 ./build.sh all        # testler + firmware
-./build.sh flash      # testler + firmware + karta yükle
-./build.sh monitor    # USB seri porttan debug çıktısını izle (Ctrl+C ile çık)
+./build.sh flash      # testler + firmware + karta yükle (picoctl flash)
+./build.sh monitor    # canlı durumu izle (picoctl status; Ctrl+C ile çık)
 ./build.sh clean      # build klasörlerini sil
 ```
 
-`flash` önce çalışan kartı 1200 baud ile BOOTSEL moduna almayı dener. Seri porta erişim
-yoksa BOOTSEL düğmesine basılı tutarak kartı takmanı 30 saniye bekler, `RP2350` sürücüsünü
-bağlar ve `.uf2` dosyasını kopyalar.
+`flash` `picoctl flash` kullanır: çalışan kartı önce protokolle, olmazsa 1200 baud ile BOOTSEL
+moduna alır. Olmazsa BOOTSEL düğmesine basılı tutarak kartı takmanı 30 saniye bekler,
+`RP2350` sürücüsünü bağlar, `.uf2` dosyasını kopyalar ve kart geri gelince sürümü yazar.
+`picoctl` derlenemezse eski bash akışına düşer.
 
 İlk denemelerde ve ayar değişikliklerinden sonra **tekerlekleri havaya kaldır** (dipnot 15).
 
-## Ayarlar
+## Ayarlar (çalışma anında)
 
-Tüm ayarlar [src/config.h](src/config.h) içindedir:
+Ayarlar firmware'i yeniden derlemeden `picoctl` ile değiştirilir. [src/config.h](src/config.h)
+artık sadece **varsayılanları** tutar: flash'ta geçerli bir kayıt yoksa ya da bozuksa bunlar
+kullanılır. Pinler, SBUS sabitleri, watchdog süresi ve PWM frekansları derleme zamanında kalır.
 
-- **Kanallar:** `CH_STEER`, `CH_THROTTLE`, `CH_LIGHTS`, `CH_TURN`, `CH_GIMBAL1`, `CH_GIMBAL2`
-  (0 tabanlı: CH1 = 0)
-- **Servo ve ESC:** `*_TRIM_US`, `*_MIN_US`, `*_MAX_US`, `*_REVERSE`
-- **Gaz limiti:** `THROTTLE_FWD_PCT`, `THROTTLE_REV_PCT` (en fazla 100)
-- **Gimbal:** `GIMBAL1_ENABLED`, `GIMBAL2_ENABLED`
-- **Farlar:** köşe başına LED sayısı ve rolleri (`CORNER_LED_COUNT`, `CORNER_ROLES`),
-  parlaklık (`LED_BRIGHTNESS_PCT`, varsayılan %40), renkler
-- **Fan:** `FAN_DUTY_PCT`
-- **Debug:** `DEBUG_PRINT_ENABLED`, `DEBUG_PRINT_MS`
+```bash
+host/target/release/picoctl params          # tüm parametreler ve değerleri
+host/target/release/picoctl get steer.trim
+host/target/release/picoctl set steer.trim -20
+host/target/release/picoctl set led.color.white '#FFFFFF'
+host/target/release/picoctl save            # flash'a kaydet
+host/target/release/picoctl defaults        # varsayılanları yükle (sonra save)
+```
 
-Uç noktalar 1000–2000 µs dışındaysa ya da gaz limiti %100'ü aşıyorsa derleme hata vererek
-durur.
+(`picoctl`'u PATH'e koyarsan yalnızca `picoctl ...` yazman yeterli. Port otomatik bulunur;
+gerekirse `--port /dev/ttyACM0`.)
 
-## Debug çıktısı
+**Ayar modu:** `set`, `save`, `defaults`, `reboot` ve `bootsel` komutları kartı kısa süre ayar
+moduna alır ve iş bitince çıkar. Bu modda ESC 1500 µs'de sabit ve araç arm değildir; direksiyon,
+gimbal ve farlar canlı çalışır, failsafe aynen sürer. Kart ayar moduna sadece araç arm değilse
+ya da gaz nötrdeyse girer. Uygulama donarsa ya da USB çıkarılırsa 3 saniyede mod kendiliğinden
+kapanır; sonra gaz nötre gelmeden araç kalkmaz. `set` değişikliği RAM'de yapar; kalıcı olması
+için `save` gerekir (flash yazması sadece ayar modunda yapılır).
 
-`./build.sh monitor` ile her 100 ms'de bir şu satır gelir:
+Parametre adları:
+
+| Ad | Ne |
+|---|---|
+| `ch.steer`, `ch.throttle`, `ch.lights`, `ch.turn`, `ch.gimbal1`, `ch.gimbal2` | Kanal atamaları (0–15, CH1 = 0) |
+| `steer.*`, `thr.*` | `trim`, `min`, `max`, `reverse`; gazda ayrıca `fwd_pct`, `rev_pct` (0–100) |
+| `gimbal1.*`, `gimbal2.*` | `enabled`, `trim`, `min`, `max`, `reverse` |
+| `safety.arm_deadband`, `safety.failsafe_ms`, `safety.link_frames` | Gaz kilidi aralığı, failsafe süresi, bağlantı için paket sayısı |
+| `switch.low`, `switch.high` | 3 konumlu anahtar eşikleri (µs) |
+| `led.brightness`, `led.blink_ms` | Parlaklık (%) ve sinyal periyodu |
+| `led.color.white`, `.park`, `.brake`, `.amber` | Renkler, `#RRGGBB` olarak |
+| `led.count.fl`, `.fr`, `.rl`, `.rr` | Köşe başına LED sayısı (0–8) |
+| `led.role.<fl/fr/rl/rr>.<0..7>` | LED rolleri (0–2) |
+| `fan.duty` | Fan PWM'i (%) |
+| `telemetry.rate_hz` | Durum paketi sıklığı (0–50) |
+
+Toplam 75 parametre; tam liste, aralıklar ve varsayılanlar için `picoctl params`. Bir kanalda
+`min >= max` ya da `switch.low >= switch.high` yazmaya çalışırsan cihaz `INVALID_COMBO` ile
+reddeder. Bool değerler `true`/`false` yazılır.
+
+## Canlı durum (debug)
+
+`./build.sh monitor` (ya da `picoctl status`) ile varsayılan olarak saniyede 10 satır gelir
+(`telemetry.rate_hz`):
 
 ```
-link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=1500 g2=0 lights=1 turn=L brake=1
+link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=1500 g2=0 lights=1 turn=L brake=1 cfg=0
 ```
 
 - `link`: `NONE` (sinyal yok) / `OK` / `FAILSAFE`
@@ -178,9 +219,11 @@ link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=150
 - `ch`: 16 kanalın ham SBUS değerleri (kalibrasyon için; tipik aralık 172–1811)
 - Sonrası çıkışlar: `steer` direksiyon, `thr` gaz, `g1`/`g2` gimbal (µs), `lights` farlar,
   `turn` sinyal (`L`/`R`/`-`), `brake` fren
+- `cfg`: kart ayar modunda mı
 
-Satırlar sadece seri port açıkken yazılır. USB yazımı en fazla 2 ms bekler, böylece port
-açık bırakılıp okunmasa bile kontrol döngüsü takılmaz.
+USB portu artık sadece ikili protokole aittir; düz metin çıktı yoktur, bu yüzden `cat` ya da
+seri terminal anlamlı bir şey göstermez. Gönderim halka tampondan yapılır ve ana döngü hiç
+beklemez; port açık bırakılıp okunmasa bile kontrol döngüsü takılmaz.
 
 ## Proje yapısı
 
@@ -190,13 +233,16 @@ src/
   sbus.c          SBUS paket çözme ve senkron (donanımdan bağımsız)
   control.c       kanal eşleme, trim/limit, failsafe, gaz kilidi, gimbal (donanımdan bağımsız)
   lights.c        far renkleri ve durum LED'i (donanımdan bağımsız)
-  debug.c         debug satırı biçimleme (donanımdan bağımsız)
+  settings.c, params.c, store.c   çalışma anı ayarları, parametre tablosu, flash kaydı
+  crc.c, cobs.c, frame.c, proto.c USB çerçeveleme ve mesaj işleyici (donanımdan bağımsız)
   fan.c           fan PWM seviyesi (donanımdan bağımsız)
   hw_sbus.c       UART1 kurulumu ve bayt okuma
+  hw_usb.c, hw_flash.c  USB CDC ve flash erişimi
   hw_pwm.c        servo, ESC, gimbal ve fan PWM'i
   hw_ws2812.c     4 PIO hattıyla WS2812B sürücüsü (ws2812.pio)
   main.c          ana döngü
 test/             host testleri (gcc + ctest)
+host/             bilgisayar tarafı (Rust): picolink (kütüphane), picoctl (komut satırı)
 docs/             bağlantı şeması, tasarım belgesi
 build.sh          derleme / test / yükleme betiği
 ```
