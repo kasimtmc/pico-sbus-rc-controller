@@ -603,6 +603,8 @@ fn flash_adimlari_ve_yeniden_baglanma() {
     let d = h.dev.clone();
     let copied = Arc::new(AtomicBool::new(false));
     let c2 = copied.clone();
+    let gate = Arc::new(AtomicBool::new(false));
+    let g2 = gate.clone();
     let env = FlashEnv {
         find_boot_drive: Box::new(|| Some(PathBuf::from("/mnt/RP2350"))),
         wait_for_boot_drive: Box::new(|_| None),
@@ -610,6 +612,10 @@ fn flash_adimlari_ve_yeniden_baglanma() {
         open_link: Box::new(move |_| Link::with_transport(d.transport())),
         trigger_1200_baud: Box::new(|_| Ok(())),
         copy_uf2: Box::new(move |_, _| {
+            // Test bırakana kadar kopyalama sürer.
+            while !g2.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
             c2.store(true, Ordering::SeqCst);
             Ok(())
         }),
@@ -619,8 +625,15 @@ fn flash_adimlari_ve_yeniden_baglanma() {
     h.h = Some(Manager::start_with_flash_env(src, env));
     h.connected();
     let uf2 = temp_uf2();
+    assert!(!h.handle().is_flashing());
     h.send(Command::Flash(uf2.clone()));
+    // Kopyalama sürerken güncelleme sürüyor sayılır (kapanış bunu bekler).
+    assert!(h.handle().is_flashing());
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(h.handle().is_flashing());
+    gate.store(true, Ordering::SeqCst);
     let ev = h.events_until("FlashDone", |e| matches!(e, Event::FlashDone(_)));
+    assert!(!h.handle().is_flashing());
     let _ = std::fs::remove_file(&uf2);
     assert!(copied.load(Ordering::SeqCst));
     assert_eq!(ev.last().unwrap(), &Event::FlashDone(Ok("0.2.1".into())));

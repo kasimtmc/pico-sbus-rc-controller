@@ -1,8 +1,6 @@
 //! Ayarlar sayfasının alan bileşenleri: kaydırıcı + sayı kutusu, anahtar, renk, kanal ve rol
 //! seçicileri. Her alanın test etiketi `param-<ad>`, hata metninin etiketi `hata-<ad>`.
 
-use super::settings_page::SettingsUi;
-use crate::conn::ManagerHandle;
 use crate::model::card::{format_value, parse_value};
 use crate::model::catalog::{channel_label, entry, role_label, Widget};
 use crate::model::text::nack_text;
@@ -15,7 +13,31 @@ use kompoz::Icons;
 use picolink::{NackCode, ParamDesc, ParamType};
 use std::cell::Cell;
 use std::rc::Rc;
-use std::sync::Arc;
+
+/// Alanların değeri nereye yazdığı: Ayarlar'da karta (yönetici), profil düzenlerken profile.
+/// `errors`: alanın altındaki hata metinleri (kimliğe göre).
+#[derive(Clone)]
+pub struct FieldCtx {
+    pub errors: SnapshotStateMap<u16, String>,
+    on_change: Rc<dyn Fn(u16, i32)>,
+}
+
+impl FieldCtx {
+    pub fn new(
+        errors: SnapshotStateMap<u16, String>,
+        on_change: impl Fn(u16, i32) + 'static,
+    ) -> Self {
+        FieldCtx {
+            errors,
+            on_change: Rc::new(on_change),
+        }
+    }
+
+    /// Kullanıcı değeri değiştirdi.
+    pub fn change(&self, id: u16, value: i32) {
+        (self.on_change)(id, value);
+    }
+}
 
 /// Bir alanın sunumu: katalogdan ya da (tanınmayan parametrede) karttan gelen tanımdan.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,18 +108,11 @@ fn rgb_color(v: i32) -> Color {
 /// Bir parametrenin satırı: etiket, bileşen, varsayılandan farklıysa nokta, "varsayılana dön"
 /// düğmesi ve altında (varsa) hata metni.
 #[kompozable]
-pub fn ParamField(
-    desc: ParamDesc,
-    value: i32,
-    spec: FieldSpec,
-    ui: SettingsUi,
-    handle: Arc<ManagerHandle>,
-    read_only: bool,
-) {
+pub fn ParamField(desc: ParamDesc, value: i32, spec: FieldSpec, ctx: FieldCtx, read_only: bool) {
     let name = desc.name.clone();
     let id = desc.id;
     let differs = value != desc.default;
-    let error = ui.errors.get(&id);
+    let error = ctx.errors.get(&id);
     Column(
         modifier = Modifier.fill_max_width(),
         vertical_arrangement = Arrangement::spaced_by(2.dp()),
@@ -115,14 +130,7 @@ pub fn ParamField(
                     Box(
                         modifier = Modifier.weight(1.0),
                         content = {
-                            FieldInput(
-                                desc.clone(),
-                                value,
-                                spec.clone(),
-                                ui.clone(),
-                                handle.clone(),
-                                read_only,
-                            );
+                            FieldInput(desc.clone(), value, spec.clone(), ctx.clone(), read_only);
                         },
                     );
                     // Varsayılandan farklıysa nokta işareti.
@@ -138,9 +146,9 @@ pub fn ParamField(
                             }
                         },
                     );
-                    let (u, h, d) = (ui.clone(), handle.clone(), desc.default);
+                    let (u, d) = (ctx.clone(), desc.default);
                     IconButton(
-                        on_click = { u.change(&h, id, d) },
+                        on_click = { u.change(id, d) },
                         enabled = differs && !read_only,
                         modifier = Modifier.test_tag(format!("varsayilan-{name}")),
                         content = {
@@ -171,21 +179,14 @@ pub fn ParamField(
 // "KompozR issues"e bakın); değer + geri çağrı biçimi burada tam istenen.
 #[allow(deprecated)]
 #[kompozable]
-fn FieldInput(
-    desc: ParamDesc,
-    value: i32,
-    spec: FieldSpec,
-    ui: SettingsUi,
-    handle: Arc<ManagerHandle>,
-    read_only: bool,
-) {
+fn FieldInput(desc: ParamDesc, value: i32, spec: FieldSpec, ctx: FieldCtx, read_only: bool) {
     let tag = format!("param-{}", desc.name);
     match spec.widget {
         Widget::Switch => {
-            let (u, h, id) = (ui.clone(), handle.clone(), desc.id);
+            let (u, id) = (ctx.clone(), desc.id);
             Switch(
                 value != 0,
-                Some(Rc::new(move |on: bool| u.change(&h, id, i32::from(on)))),
+                Some(Rc::new(move |on: bool| u.change(id, i32::from(on)))),
                 modifier = Modifier.test_tag(&tag),
                 enabled = !read_only,
             );
@@ -195,21 +196,19 @@ fn FieldInput(
                 desc.clone(),
                 value,
                 choices(spec.widget, &desc),
-                ui.clone(),
-                handle.clone(),
+                ctx.clone(),
                 read_only,
             );
         }
         Widget::Color => {
-            ColorInput(desc.clone(), value, ui.clone(), handle.clone(), read_only);
+            ColorInput(desc.clone(), value, ctx.clone(), read_only);
         }
         Widget::Number => {
             NumberBox(
                 desc.clone(),
                 value,
                 spec.unit.clone(),
-                ui.clone(),
-                handle.clone(),
+                ctx.clone(),
                 read_only,
             );
         }
@@ -218,13 +217,13 @@ fn FieldInput(
                 horizontal_arrangement = Arrangement::spaced_by(12.dp()),
                 vertical_alignment = Alignment::CenterVertically,
                 content = {
-                    let (u, h, id) = (ui.clone(), handle.clone(), desc.id);
+                    let (u, id) = (ctx.clone(), desc.id);
                     Slider(
                         value as f32,
                         move |f: f32| {
                             let v = f.round() as i32;
                             if v != value {
-                                u.change(&h, id, v);
+                                u.change(id, v);
                             }
                         },
                         modifier = Modifier
@@ -237,8 +236,7 @@ fn FieldInput(
                         desc.clone(),
                         value,
                         spec.unit.clone(),
-                        ui.clone(),
-                        handle.clone(),
+                        ctx.clone(),
                         read_only,
                     );
                 },
@@ -252,14 +250,7 @@ fn FieldInput(
 // (05-text-and-input) önerdiği değer + geri çağrı biçimi bu (rapordaki "KompozR issues").
 #[allow(deprecated)]
 #[kompozable]
-fn NumberBox(
-    desc: ParamDesc,
-    value: i32,
-    unit: String,
-    ui: SettingsUi,
-    handle: Arc<ManagerHandle>,
-    read_only: bool,
-) {
+fn NumberBox(desc: ParamDesc, value: i32, unit: String, ctx: FieldCtx, read_only: bool) {
     // Gösterilen değer değişince (kart, ret, kaydırıcı) metin de ona döner.
     let text = remember_keyed(value, move || {
         mutable_state_of(format_value(desc.ty, value))
@@ -272,7 +263,7 @@ fn NumberBox(
     // Onay (Enter ya da odak kaybı): metin gösterilen değerden farklıysa denetlenir, geçerliyse
     // gönderilir. Yazarken ne gönderilir ne hata gösterilir ("-300" yazılırken -3, -30 gitmez).
     let commit: Rc<dyn Fn()> = {
-        let (t, u, h, d) = (text.clone(), ui.clone(), handle.clone(), desc.clone());
+        let (t, u, d) = (text.clone(), ctx.clone(), desc.clone());
         Rc::new(move || {
             let s = t.get();
             if s == format_value(d.ty, value) {
@@ -282,7 +273,7 @@ fn NumberBox(
                 Ok(v) if v == value => {
                     u.errors.remove(&d.id);
                 }
-                Ok(v) => u.change(&h, d.id, v),
+                Ok(v) => u.change(d.id, v),
                 Err(e) => {
                     let text = match e {
                         InputError::OutOfRange => nack_text(NackCode::OutOfRange),
@@ -343,8 +334,7 @@ fn ChoiceInput(
     desc: ParamDesc,
     value: i32,
     options: Vec<(i32, String)>,
-    ui: SettingsUi,
-    handle: Arc<ManagerHandle>,
+    ctx: FieldCtx,
     read_only: bool,
 ) {
     let mut open = remember(mutable_state_of(false));
@@ -369,13 +359,13 @@ fn ChoiceInput(
             on_dismiss_request = open = false,
             content = {
                 for (v, label) in options.clone() {
-                    let (u, h, id) = (ui.clone(), handle.clone(), desc.id);
+                    let (u, id) = (ctx.clone(), desc.id);
                     DropdownMenuItem(
                         text = { Text(label.clone()) },
                         on_click = {
                             open = false;
                             if v != value {
-                                u.change(&h, id, v);
+                                u.change(id, v);
                             }
                         },
                         modifier = Modifier.test_tag(format!("secenek-{name}-{v}")),
@@ -388,13 +378,7 @@ fn ChoiceInput(
 
 /// Renk: örnek kutu, `#RRGGBB` kutusu ve renk tekerleği açan düğme.
 #[kompozable]
-fn ColorInput(
-    desc: ParamDesc,
-    value: i32,
-    ui: SettingsUi,
-    handle: Arc<ManagerHandle>,
-    read_only: bool,
-) {
+fn ColorInput(desc: ParamDesc, value: i32, ctx: FieldCtx, read_only: bool) {
     let mut picking = remember(mutable_state_of(false));
     Row(
         horizontal_arrangement = Arrangement::spaced_by(12.dp()),
@@ -407,14 +391,7 @@ fn ColorInput(
                     .background(rgb_color(value)),
                 content = {},
             );
-            NumberBox(
-                desc.clone(),
-                value,
-                String::new(),
-                ui.clone(),
-                handle.clone(),
-                read_only,
-            );
+            NumberBox(desc.clone(), value, String::new(), ctx.clone(), read_only);
             IconButton(
                 on_click = picking = true,
                 enabled = !read_only,
@@ -432,8 +409,7 @@ fn ColorInput(
         ColorDialog(
             desc.clone(),
             value,
-            ui.clone(),
-            handle.clone(),
+            ctx.clone(),
             Rc::new(move || picking = false),
         );
     }
@@ -442,23 +418,17 @@ fn ColorInput(
 /// Renk tekerleği diyaloğu: seçilen renk canlı gönderilir; "Vazgeç" renk değiştiyse açılıştaki
 /// rengi geri gönderir, değişmediyse karta hiçbir şey göndermez.
 #[kompozable]
-fn ColorDialog(
-    desc: ParamDesc,
-    value: i32,
-    ui: SettingsUi,
-    handle: Arc<ManagerHandle>,
-    close: Rc<dyn Fn()>,
-) {
+fn ColorDialog(desc: ParamDesc, value: i32, ctx: FieldCtx, close: Rc<dyn Fn()>) {
     let original = remember(move || value);
     let controller = remember_color_picker_controller();
     let id = desc.id;
-    let (u, h) = (ui.clone(), handle.clone());
+    let u = ctx.clone();
     let on_color: Rc<dyn Fn(&ColorEnvelope)> = Rc::new(move |c: &ColorEnvelope| {
         if c.from_user {
-            u.change(&h, id, (c.color.to_argb() & 0xFF_FFFF) as i32);
+            u.change(id, (c.color.to_argb() & 0xFF_FFFF) as i32);
         }
     });
-    let (u2, h2, close2, close3) = (ui.clone(), handle.clone(), close.clone(), close.clone());
+    let (u2, close2, close3) = (ctx.clone(), close.clone(), close.clone());
     let title = string_resource(Res::string::renk_sec());
     let ok = string_resource(Res::string::tamam());
     let cancel = string_resource(Res::string::vazgec());
@@ -474,12 +444,12 @@ fn ColorDialog(
             );
         },
         dismiss_button = Some(Rc::new(move || {
-            let (u, h, c, cancel) = (u2.clone(), h2.clone(), close3.clone(), cancel.clone());
+            let (u, c, cancel) = (u2.clone(), close3.clone(), cancel.clone());
             TextButton(
                 on_click = move || {
                     // Yalnız canlı seçimle değiştiyse açılıştaki renk geri gönderilir.
                     if value != original {
-                        u.change(&h, id, original);
+                        u.change(id, original);
                     }
                     c();
                 },

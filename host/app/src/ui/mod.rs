@@ -5,7 +5,9 @@
 
 mod car_view;
 mod device_page;
+mod firmware_page;
 mod led_editor;
+mod profiles_page;
 mod settings_page;
 mod shell;
 mod status_page;
@@ -23,6 +25,7 @@ use kompoz::prelude::*;
 use shell::Shell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -47,7 +50,8 @@ impl Default for AppConfig {
 }
 
 /// Pencerenin kapatılma isteği: `asked` kullanıcı pencereyi kapatmak isteyince true olur;
-/// kabuk gerekiyorsa sorar, sonra `exit` ile uygulamayı bitirir.
+/// kabuk gerekiyorsa sorar (kaydedilmemiş değişiklik, süren firmware güncellemesi), sonra
+/// `exit` ile uygulamayı bitirir.
 #[derive(Clone)]
 pub struct CloseRequest {
     pub asked: MutableState<bool>,
@@ -121,12 +125,18 @@ pub fn AppWindowContent(handle: Arc<ManagerHandle>, config: AppConfig, close: Op
 /// sürerken ~60 sn). Pencere kapanınca kompozisyon bunu UI iş parçacığında bırakır: burada
 /// yalnız `Quit` gönderilir, son `Arc` yardımcı bir `std::thread`'e taşınıp orada bırakılır.
 /// `main` pencere kapandıktan sonra [`wait_for_shutdown`] ile bir süre bekler ki ayar
-/// modundaysa `CONFIG_EXIT` gidebilsin.
+/// modundaysa `CONFIG_EXIT` gidebilsin; güncelleme sürüyorsa onun bitmesini bekler.
 struct OffUiThreadDrop {
     handle: Option<Arc<ManagerHandle>>,
 }
 
-static SHUTDOWN: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
+/// Kapanan yöneticinin iş parçacığı ve "güncelleme sürüyor" bayrağı.
+static SHUTDOWN: Mutex<Option<(JoinHandle<()>, Arc<AtomicBool>)>> = Mutex::new(None);
+
+/// Güncelleme sürerken kapanışta en çok bu kadar beklenir. `flash_firmware`'in kendi süre
+/// sınırları (sürücü 15 sn, düğme 30 sn, kart 15 sn, artı kopyalama) bunun içinde kalır;
+/// kopyalama yarıda kesilirse kart BOOTSEL'de yarım yazılmış kalır.
+pub const FLASH_SHUTDOWN_WAIT: Duration = Duration::from_secs(120);
 
 impl OffUiThreadDrop {
     fn new(h: ManagerHandle) -> Self {
@@ -150,6 +160,7 @@ impl Drop for OffUiThreadDrop {
 
 /// `Quit`'i hemen gönderir, `h`'yi yardımcı iş parçacığında bırakır.
 fn release_off_thread(h: Arc<ManagerHandle>) {
+    let flashing = h.flashing_flag();
     h.send(Command::Quit);
     let spawned = std::thread::Builder::new()
         .name("pico-rc-shutdown".into())
@@ -159,25 +170,77 @@ fn release_off_thread(h: Arc<ManagerHandle>) {
             eprintln!("pico-rc: bağlantı yöneticisi kapandı");
         });
     if let Ok(t) = spawned {
-        *SHUTDOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(t);
+        *SHUTDOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some((t, flashing));
     }
 }
 
-/// Pencere kapandıktan sonra yöneticinin kapanmasını en çok `limit` kadar bekler.
-/// Yönetici kapandıysa true. Süre dolarsa süreç yine de çıkabilir: kart ping kesilince
-/// ayar modundan kendisi çıkar.
+/// Pencere kapandıktan sonra yöneticinin kapanmasını bekler: normalde en çok `limit`,
+/// firmware güncellemesi sürüyorsa onun bitmesini (en çok [`FLASH_SHUTDOWN_WAIT`]) ve sonra
+/// yine `limit`. Yönetici kapandıysa true. Süre dolarsa süreç yine de çıkabilir: kart ping
+/// kesilince ayar modundan kendisi çıkar.
 pub fn wait_for_shutdown(limit: Duration) -> bool {
     let t = SHUTDOWN.lock().unwrap_or_else(|e| e.into_inner()).take();
-    let Some(t) = t else {
+    let Some((t, flashing)) = t else {
         return true;
     };
-    let end = Instant::now() + limit;
+    wait_thread(&t, &flashing, limit, FLASH_SHUTDOWN_WAIT) && {
+        let _ = t.join();
+        true
+    }
+}
+
+/// `t` bitene kadar bekler: `limit` kadar, `flashing` açık kaldıkça (en çok `flash_cap`
+/// toplam) süre uzar. Bittiyse true.
+fn wait_thread(
+    t: &JoinHandle<()>,
+    flashing: &AtomicBool,
+    limit: Duration,
+    flash_cap: Duration,
+) -> bool {
+    let start = Instant::now();
+    let mut end = start + limit;
+    let mut told = false;
     while !t.is_finished() {
-        if Instant::now() >= end {
+        let now = Instant::now();
+        if flashing.load(Ordering::SeqCst) {
+            if !told {
+                told = true;
+                eprintln!("pico-rc: firmware güncellemesinin bitmesi bekleniyor");
+            }
+            end = end.max(now + limit);
+        }
+        if now >= end || now.duration_since(start) >= flash_cap {
             return false;
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    let _ = t.join();
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guncelleme_surerken_kapanis_bekler() {
+        let flashing = Arc::new(AtomicBool::new(true));
+        let f = flashing.clone();
+        // Güncelleme 300 ms sürer, iş parçacığı ondan 50 ms sonra biter.
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            f.store(false, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(50));
+        });
+        let limit = Duration::from_millis(100);
+        assert!(wait_thread(&t, &flashing, limit, Duration::from_secs(5)));
+        // Güncelleme yokken `limit` dolunca bırakılır.
+        let idle = Arc::new(AtomicBool::new(false));
+        let slow = std::thread::spawn(|| std::thread::sleep(Duration::from_millis(500)));
+        assert!(!wait_thread(&slow, &idle, limit, Duration::from_secs(5)));
+        // Güncelleme bitmese de üst sınırda bırakılır.
+        let stuck = std::thread::spawn(|| std::thread::sleep(Duration::from_millis(500)));
+        let cap = Duration::from_millis(200);
+        assert!(!wait_thread(&stuck, &AtomicBool::new(true), limit, cap));
+        let _ = (t.join(), slow.join(), stuck.join());
+    }
 }

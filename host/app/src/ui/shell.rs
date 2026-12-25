@@ -1,6 +1,8 @@
 //! Kabuk: üstte bağlantı şeridi ve ayar bandı, solda gezinme, sağda seçili sayfa.
 
 use super::device_page::DevicePage;
+use super::firmware_page::{FirmwarePage, FlashUi};
+use super::profiles_page::{ProfilesPage, ProfilesUi};
 use super::settings_page::{needs_leave_question, Leave, LeaveDialog, SettingsPage, SettingsUi};
 use super::status_page::StatusPage;
 use super::theme::{self, Tone};
@@ -68,11 +70,12 @@ pub fn Shell(
     on_dark_change: impl Fn(bool) + 'static,
     close: Option<CloseRequest>,
 ) {
-    let _ = &config;
     let state = handle.state.collect_as_state();
     let status = handle.status.collect_as_state();
     let selected = remember(mutable_state_of(Page::Status));
     let ui = remember(SettingsUi::new());
+    let flash = remember(FlashUi::new());
+    let profiles = remember(ProfilesUi::new());
     let conn = state.get();
     let shown = shown_page(&conn, selected.get());
     let st = status.get();
@@ -106,19 +109,24 @@ pub fn Shell(
         }
     });
 
-    // Yöneticinin olayları. Ayarlar sayfasına ait olanlar yalnız o sayfa seçiliyken işlenir.
+    // Yöneticinin olayları: tek döngü, her sayfanın durumuna dağıtılır (sayfa seçili olmasa
+    // da: güncelleme ve profil sonucu sayfadan çıkılınca da gelir).
     {
-        let (u, h, go, events) = (
+        let (u, f, p, h, go, events) = (
             ui.clone(),
+            flash.clone(),
+            profiles.clone(),
             handle.clone(),
             go.clone(),
             handle.events.clone(),
         );
         LaunchedEffect((), {
             while let Some(e) = events.receive().await {
-                // Olay türüne göre dağıtılır; Ayarlar'ın tuttuğu durum sayfaya girerken
-                // sıfırlanır (başka sayfadaki işlerin uyarısı burada kalmasın).
+                // Ayarlar'ın tuttuğu durum sayfaya girerken sıfırlanır (başka sayfadaki
+                // işlerin uyarısı orada kalmasın).
                 u.on_event(&e);
+                f.on_event(&e);
+                p.on_event(&e, &h);
                 if matches!(e, Event::Saved) {
                     if let Some(t) = u.pending_leave.get() {
                         u.pending_leave.set(None);
@@ -133,24 +141,29 @@ pub fn Shell(
 
     // Bağlantı koptuysa yarım düzenlemeler bırakılır (kart yeniden okununca ondan gelir).
     {
-        let u = ui.clone();
+        let (u, p) = (ui.clone(), profiles.clone());
         LaunchedEffect(connected, {
             if !connected {
                 u.clear_edits();
                 u.pending_leave.set(None);
+                p.on_lost();
             }
         });
     }
 
-    // Pencere kapatılmak istendi: Ayarlar'da (ya da ayar modunda) kaydedilmemiş değişiklik
+    // Pencere kapatılmak istendi: firmware güncellemesi sürüyorsa sorulur (kopyalama kesilirse
+    // kart BOOTSEL'de yarım kalır); Ayarlar'da (ya da ayar modunda) kaydedilmemiş değişiklik
     // varsa sorulur; yoksa kapanır (yönetici kapanırken CONFIG_EXIT gider).
+    let flashing = flash.running.get() || handle.is_flashing();
     if let Some(cr) = close.clone() {
         let asked = cr.asked.get();
-        let u = ui.clone();
+        let (u, f) = (ui.clone(), flash.clone());
         LaunchedEffect(asked, {
             if asked {
                 cr.asked.set(false);
-                if dirty && (shown == Page::Settings || in_config) {
+                if flashing {
+                    f.close_ask.set(true);
+                } else if dirty && (shown == Page::Settings || in_config) {
                     if shown != Page::Settings {
                         selected.set(Page::Settings);
                     }
@@ -165,7 +178,7 @@ pub fn Shell(
     Column(
         modifier = Modifier.fill_max_size(),
         content = {
-            ConnStrip(conn.clone());
+            ConnStrip(conn.clone(), flash.current());
             if config_mode {
                 ConfigBand();
             }
@@ -223,8 +236,21 @@ pub fn Shell(
                                         on_dark_change.clone(),
                                     );
                                 }
-                                _ => {
-                                    Text(string_resource(Res::string::sayfa_hazir_degil()));
+                                Page::Profiles => {
+                                    ProfilesPage(
+                                        handle.clone(),
+                                        conn.clone(),
+                                        config.profile_dir.clone(),
+                                        profiles.clone(),
+                                    );
+                                }
+                                Page::Firmware => {
+                                    FirmwarePage(
+                                        handle.clone(),
+                                        conn.clone(),
+                                        status.get(),
+                                        flash.clone(),
+                                    );
                                 }
                             }
                         },
@@ -237,6 +263,48 @@ pub fn Shell(
     if let Some(target) = ui.leave.get() {
         LeaveDialog(target, ui.clone(), handle.clone(), go.clone());
     }
+
+    if flash.close_ask.get() {
+        let exit = close.as_ref().map(|c| c.exit.clone());
+        FlashCloseDialog(flash.clone(), exit);
+    }
+}
+
+/// Güncelleme sürerken pencere kapatılmak istendi: "Bekle" / "Yine de kapat". Kapatılırsa
+/// pencere kapanır, süreç güncellemenin bitmesini bekler (`wait_for_shutdown`).
+#[kompozable]
+fn FlashCloseDialog(flash: FlashUi, exit: Option<Rc<dyn Fn()>>) {
+    let title = string_resource(Res::string::kapat_guncelleme_soru());
+    let text = string_resource(Res::string::kapat_guncelleme_aciklama());
+    let wait = string_resource(Res::string::kapat_bekle());
+    let quit = string_resource(Res::string::kapat_yine_de());
+    let (f1, f2, f3) = (flash.clone(), flash.clone(), flash.clone());
+    AlertDialog(
+        on_dismiss_request = { f1.close_ask.set(false) },
+        confirm_button = {
+            let f = f2.clone();
+            TextButton(
+                on_click = { f.close_ask.set(false) },
+                modifier = Modifier.test_tag("kapat-bekle"),
+                content = { Text(wait.clone()) },
+            );
+        },
+        dismiss_button = Some(Rc::new(move || {
+            let (f, exit, quit) = (f3.clone(), exit.clone(), quit.clone());
+            TextButton(
+                on_click = {
+                    f.close_ask.set(false);
+                    if let Some(e) = &exit {
+                        e();
+                    }
+                },
+                modifier = Modifier.test_tag("kapat-yine-de"),
+                content = { Text(quit.clone()) },
+            );
+        })),
+        title = Some(Rc::new(move || Text(title.clone()))),
+        text = Some(Rc::new(move || Text(text.clone()))),
+    );
 }
 
 /// Şeridin rengi.
@@ -248,16 +316,44 @@ fn strip_tone(state: &ConnState) -> Tone {
     }
 }
 
-/// Üstteki bağlantı şeridi (etiket `baglanti-seridi`).
+/// Üstteki bağlantı şeridi (etiket `baglanti-seridi`). Güncelleme sürerken (`flashing`: son
+/// adım) bağlantı yerine ilerleme gösterilir: yönetici bu sırada bağlantıyı bırakmıştır.
 #[kompozable]
-fn ConnStrip(state: ConnState) {
-    let tone = strip_tone(&state);
+fn ConnStrip(state: ConnState, flashing: Option<String>) {
+    let tone = if flashing.is_some() {
+        theme::warn()
+    } else {
+        strip_tone(&state)
+    };
     Row(
         modifier = Modifier
             .fill_max_width()
             .background(tone.bg)
             .padding_hv_with(16.dp(), 8.dp())
             .test_tag("baglanti-seridi"),
+        horizontal_arrangement = Arrangement::spaced_by(16.dp()),
+        vertical_alignment = Alignment::CenterVertically,
+        content = {
+            if let Some(step) = flashing.clone() {
+                StripMain(
+                    string_resource_formatted(Res::string::serit_guncelleniyor(), &[&step]),
+                    tone,
+                );
+                StripNote(
+                    string_resource(Res::string::serit_guncelleniyor_ipucu()),
+                    tone,
+                );
+            } else {
+                StripState(state.clone(), tone);
+            }
+        },
+    );
+}
+
+/// Şeridin bağlantı durumu metinleri.
+#[kompozable]
+fn StripState(state: ConnState, tone: Tone) {
+    Row(
         horizontal_arrangement = Arrangement::spaced_by(16.dp()),
         vertical_alignment = Alignment::CenterVertically,
         content = {

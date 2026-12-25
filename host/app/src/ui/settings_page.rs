@@ -6,7 +6,7 @@
 
 use super::led_editor::LedEditor;
 use super::theme;
-use super::widgets::{field_spec, ParamField};
+use super::widgets::{field_spec, FieldCtx, ParamField};
 use crate::conn::{Command, ConnState, Event, ManagerHandle, Page};
 use crate::model::card::CardParams;
 use crate::model::catalog::{entry, group_title, Group};
@@ -137,6 +137,12 @@ impl SettingsUi {
         self.local.put(id, value);
         self.errors.remove(&id);
         h.send(Command::Set { id, value });
+    }
+
+    /// Alanların karta yazan bağlamı.
+    pub fn field_ctx(&self, h: Arc<ManagerHandle>) -> FieldCtx {
+        let u = self.clone();
+        FieldCtx::new(self.errors.clone(), move |id, v| u.change(&h, id, v))
     }
 
     /// Yerel düzenlemeleri bırakır (geri al, varsayılanlar, çıkış).
@@ -314,14 +320,14 @@ pub fn SettingsPage(
                     .vertical_scroll(&scroll),
                 vertical_arrangement = Arrangement::spaced_by(12.dp()),
                 content = {
+                    let ctx = ui.field_ctx(handle.clone());
                     for (g, descs) in grouped(&shown) {
                         GroupCard(
                             g,
                             descs,
                             shown.clone(),
                             status.clone(),
-                            ui.clone(),
-                            handle.clone(),
+                            ctx.clone(),
                             read_only,
                         );
                     }
@@ -410,14 +416,14 @@ fn DeniedBand(text: String, ui: SettingsUi, handle: Arc<ManagerHandle>) {
     );
 }
 
+/// Bir grubun kartı (Ayarlar'da kartın, profil düzenlerken profilin değerleriyle).
 #[kompozable]
-fn GroupCard(
+pub fn GroupCard(
     group: Group,
     descs: Vec<ParamDesc>,
     card: CardParams,
     status: Option<Status>,
-    ui: SettingsUi,
-    handle: Arc<ManagerHandle>,
+    ctx: FieldCtx,
     read_only: bool,
 ) {
     Card(
@@ -432,25 +438,12 @@ fn GroupCard(
                         style = MaterialTheme::typography().title_medium,
                     );
                     if group == Group::KoseLed {
-                        LedEditor(
-                            card.clone(),
-                            status.clone(),
-                            ui.clone(),
-                            handle.clone(),
-                            read_only,
-                        );
+                        LedEditor(card.clone(), status.clone(), ctx.clone(), read_only);
                     } else {
                         for d in descs.clone() {
                             let v = card.values.get(&d.id).copied().unwrap_or(d.default);
                             let telemetry = d.name == "telemetry.rate_hz";
-                            ParamField(
-                                d.clone(),
-                                v,
-                                field_spec(&d),
-                                ui.clone(),
-                                handle.clone(),
-                                read_only,
-                            );
+                            ParamField(d.clone(), v, field_spec(&d), ctx.clone(), read_only);
                             if telemetry {
                                 Text(
                                     string_resource(Res::string::telemetri_notu()),

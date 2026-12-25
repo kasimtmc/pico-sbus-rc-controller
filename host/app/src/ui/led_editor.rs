@@ -2,16 +2,13 @@
 //! `led.count.<köşe>` kaydırıcısı ve LED başına rol seçici (`led.role.<köşe>.<i>`).
 
 use super::car_view::CarView;
-use super::settings_page::SettingsUi;
-use super::widgets::{field_spec, FieldSpec, ParamField};
-use crate::conn::ManagerHandle;
+use super::widgets::{field_spec, FieldCtx, FieldSpec, ParamField};
 use crate::model::card::CardParams;
 use crate::model::catalog::Widget;
 use crate::model::lights::Corner;
 use crate::Res;
 use kompoz::prelude::*;
 use picolink::{LinkState, Status};
-use std::sync::Arc;
 
 /// Köşe başına en çok LED (firmware `CORNER_MAX_LEDS`).
 const MAX_LEDS: i32 = 8;
@@ -57,13 +54,7 @@ fn CornerChip(corner: Corner, selected: bool, on_select: impl Fn() + 'static) {
 
 /// `card`: gösterilen (yerel düzenlemeler işlenmiş) değerler.
 #[kompozable]
-pub fn LedEditor(
-    card: CardParams,
-    status: Option<Status>,
-    ui: SettingsUi,
-    handle: Arc<ManagerHandle>,
-    read_only: bool,
-) {
+pub fn LedEditor(card: CardParams, status: Option<Status>, ctx: FieldCtx, read_only: bool) {
     let mut corner = remember(mutable_state_of(Corner::FL));
     let st = preview_status(status.clone());
     Column(
@@ -107,7 +98,7 @@ pub fn LedEditor(
                     widget: Widget::Slider,
                     ..field_spec(d)
                 };
-                ParamField(d.clone(), v, spec, ui.clone(), handle.clone(), read_only);
+                ParamField(d.clone(), v, spec, ctx.clone(), read_only);
             }
             let names = role_names(corner, count.unwrap_or(0));
             if count == Some(0) {
@@ -118,14 +109,7 @@ pub fn LedEditor(
             }
             for name in names {
                 if let Some((d, v)) = card.by_name(&name) {
-                    ParamField(
-                        d.clone(),
-                        v,
-                        field_spec(d),
-                        ui.clone(),
-                        handle.clone(),
-                        read_only,
-                    );
+                    ParamField(d.clone(), v, field_spec(d), ctx.clone(), read_only);
                 }
             }
         },

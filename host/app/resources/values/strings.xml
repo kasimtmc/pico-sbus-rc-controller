@@ -10,7 +10,6 @@
     <string name="nav_profiller">Profiller</string>
     <string name="nav_firmware">Firmware</string>
     <string name="nav_cihaz">Cihaz</string>
-    <string name="sayfa_hazir_degil">Bu sayfa henüz hazır değil.</string>
 
     <!-- Bağlantı şeridi -->
     <string name="serit_yok">Kart bulunamadı</string>
@@ -103,4 +102,66 @@
     <string name="cikis_aciklama">Kartta kaydedilmemiş değişiklikler var. Kaydedilsin mi, yoksa kayıtlı ayarlara mı dönülsün?</string>
     <string name="cikis_kaydet">Kaydet</string>
     <string name="cikis_at">Değişiklikleri at</string>
+
+    <!-- Güncelleme sürerken şerit ve pencere kapatma -->
+    <string name="serit_guncelleniyor">Firmware güncelleniyor: %1$s</string>
+    <string name="serit_guncelleniyor_ipucu">Kabloyu çekmeyin; kart yeniden başlayınca kendiliğinden bağlanılır.</string>
+    <string name="kapat_guncelleme_soru">Firmware güncellemesi sürüyor</string>
+    <string name="kapat_guncelleme_aciklama">Kopyalama yarıda kesilirse kart BOOTSEL'de, flash'ı yarım yazılmış kalır ve yalnız BOOTSEL düğmesiyle kurtarılır. Pencereyi yine de kapatırsanız uygulama güncelleme bitene kadar (en çok yaklaşık bir dakika) arka planda bekler.</string>
+    <string name="kapat_bekle">Bekle</string>
+    <string name="kapat_yine_de">Yine de kapat</string>
+
+    <!-- Profiller sayfası -->
+    <string name="profil_karttan_olustur">Karttan oluştur</string>
+    <string name="profil_ice_aktar">İçe aktar</string>
+    <string name="profil_bos">Henüz profil yok. Kartın ayarlarından "Karttan oluştur" ile bir profil kaydedin.</string>
+    <string name="profil_uygula">Karta uygula</string>
+    <string name="profil_duzenle">Düzenle</string>
+    <string name="profil_adlandir">Yeniden adlandır</string>
+    <string name="profil_disa_aktar">Dışa aktar</string>
+    <string name="profil_sil">Sil</string>
+    <string name="profil_ayni">karttakiyle aynı</string>
+    <string name="profil_fark">%1$d fark</string>
+    <string name="profil_atlanir">%1$d parametre atlanır</string>
+    <string name="profil_satir">Oluşturma: %1$s · fw %2$s</string>
+    <string name="profil_ad_soru">Profil adı</string>
+    <string name="profil_ad_yeni">Yeni adı yazın</string>
+    <string name="profil_ad_var">"%1$s" adlı profil zaten var</string>
+    <string name="profil_sil_soru">"%1$s" silinsin mi?</string>
+    <string name="profil_sil_aciklama">Profil dosyası kalıcı olarak silinir; kartın ayarları değişmez.</string>
+    <string name="profil_fark_baslik">"%1$s" karta uygulansın mı?</string>
+    <string name="profil_fark_alan">Alan</string>
+    <string name="profil_fark_degerler">Karttaki → profildeki</string>
+    <string name="profil_fark_yok">Uygulanacak fark yok: profildeki değerler kartta zaten aynı.</string>
+    <string name="profil_atlananlar">Atlanacak parametreler</string>
+    <string name="profil_fark_aciklama">Değerler karta gönderilir ve flash'a kaydedilir.</string>
+    <string name="profil_uygulaniyor">Profil uygulanıyor…</string>
+    <string name="profil_uygulandi">Profil uygulandı ve karta kaydedildi (%1$d değer).</string>
+    <string name="profil_kaydedilemedi">Profil uygulandı ama kaydedilemedi: %1$s</string>
+    <string name="profil_ret_baslik">Bazı değerler uygulanamadı</string>
+    <string name="profil_ret_soru">Kart bu değerleri reddetti. Uygulanabilenler kaydedilsin mi?</string>
+    <string name="profil_ret_kaydet">Kaydet</string>
+    <string name="profil_ret_kaydetme">Kaydetme</string>
+    <string name="profil_ret_kaydedilmedi">Uygulanan değerler kaydedilmedi; kart yeniden başlayınca kayıtlı ayarlar yüklenir.</string>
+    <string name="profil_kaydedildi">Uygulanan değerler karta kaydedildi.</string>
+    <string name="profil_iceri_alindi">"%1$s" içe aktarıldı.</string>
+    <string name="profil_disari_verildi">Profil kaydedildi: %1$s</string>
+    <string name="profil_duzenleniyor">Profil düzenleniyor: %1$s</string>
+    <string name="profil_duzenle_aciklama">Değerler yalnız profil dosyasına yazılır; karta gönderilmez.</string>
+    <string name="profil_kaydet">Kaydet</string>
+    <string name="profil_degeri_yok">Bu profilde düzenlenebilir parametre yok.</string>
+
+    <!-- Firmware sayfası -->
+    <string name="fw_karttaki">Karttaki sürüm: fw %1$s</string>
+    <string name="fw_kart_yok">Kart bağlı değil: güncelleme BOOTSEL düğmesiyle de yapılabilir.</string>
+    <string name="fw_konusmuyor">Kart konuşmuyor: %1$s</string>
+    <string name="fw_uf2_sec">UF2 seç</string>
+    <string name="fw_secilmedi">Henüz dosya seçilmedi.</string>
+    <string name="fw_gecerli">Geçerli UF2 dosyası (%1$d KB)</string>
+    <string name="fw_guncelle">Güncelle</string>
+    <string name="fw_onay_baslik">Firmware güncellensin mi?</string>
+    <string name="fw_onay_metni">Kart yeniden başlayacak. Tekerlekler havada olsun.</string>
+    <string name="fw_armed">Araç armed!</string>
+    <string name="fw_ilerleme">İlerleme</string>
+    <string name="fw_basarisiz">Güncelleme yapılamadı</string>
 </resources>

@@ -1,6 +1,7 @@
 //! Kullanıcıya gösterilen hata ve durum metinleri.
 
-use picolink::{Error, LinkState, NackCode};
+use super::profile::DiffItem;
+use picolink::{Error, FlashStep, LinkState, NackCode};
 
 /// Kartın reddetme kodunun metni.
 pub fn nack_text(c: NackCode) -> String {
@@ -77,10 +78,93 @@ pub fn link_text(l: LinkState) -> &'static str {
     }
 }
 
+/// Firmware güncelleme adımının metni.
+pub fn flash_step_text(s: &FlashStep) -> String {
+    match s {
+        FlashStep::Checking => "UF2 denetleniyor".to_string(),
+        FlashStep::EnteringBootselProtocol => "BOOTSEL'e alınıyor".to_string(),
+        FlashStep::EnteringBootsel1200 => "BOOTSEL'e alınıyor (1200 baud)".to_string(),
+        FlashStep::WaitingForButton => "BOOTSEL'e basılı tutarak kartı tak (30 sn)".to_string(),
+        FlashStep::WaitingForDrive => "RP2350 sürücüsü bekleniyor".to_string(),
+        FlashStep::Copying(_) => "Kopyalanıyor".to_string(),
+        FlashStep::WaitingForBoard => "Kart bekleniyor".to_string(),
+        FlashStep::Done(d) => format!("Güncellendi: fw {}", d.fw_version),
+    }
+}
+
+/// Profil uygulanırken atlanan parametrenin nedeni; `Change` atlanmaz (`None`).
+pub fn skipped_text(item: &DiffItem) -> Option<(String, String)> {
+    let (name, why) = match item {
+        DiffItem::Change { .. } => return None,
+        DiffItem::UnknownOnCard(n) => (n, "kartta yok".to_string()),
+        DiffItem::TypeMismatch(n) => (n, "tipi karttakinden farklı ya da değeri bozuk".to_string()),
+        DiffItem::UnreadOnCard(n) => (n, "kartın değeri okunamadı".to_string()),
+        DiffItem::OutOfRange {
+            name,
+            value,
+            min,
+            max,
+        } => (
+            name,
+            format!("{value}, kartın aralığı dışında ({min} … {max})"),
+        ),
+    };
+    Some((name.clone(), why))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use picolink::NackCode;
+
+    #[test]
+    fn guncelleme_adimlari() {
+        assert_eq!(
+            flash_step_text(&FlashStep::EnteringBootselProtocol),
+            "BOOTSEL'e alınıyor"
+        );
+        assert_eq!(
+            flash_step_text(&FlashStep::WaitingForButton),
+            "BOOTSEL'e basılı tutarak kartı tak (30 sn)"
+        );
+        assert_eq!(
+            flash_step_text(&FlashStep::Copying("/mnt/RP2350".into())),
+            "Kopyalanıyor"
+        );
+        assert_eq!(
+            flash_step_text(&FlashStep::WaitingForBoard),
+            "Kart bekleniyor"
+        );
+        let info = picolink::DeviceInfo {
+            proto_major: 1,
+            proto_minor: 0,
+            fw_version: "0.2.1".into(),
+            board: "pico2".into(),
+            param_count: 0,
+            features: 0,
+            reset_reason: 0,
+        };
+        assert_eq!(
+            flash_step_text(&FlashStep::Done(info)),
+            "Güncellendi: fw 0.2.1"
+        );
+    }
+
+    #[test]
+    fn atlanan_nedenleri() {
+        assert_eq!(
+            skipped_text(&DiffItem::UnreadOnCard("a.b".into())),
+            Some(("a.b".into(), "kartın değeri okunamadı".into()))
+        );
+        assert!(skipped_text(&DiffItem::UnknownOnCard("x".into())).is_some());
+        assert!(skipped_text(&DiffItem::Change {
+            name: "x".into(),
+            id: 1,
+            card: 0,
+            profile: 1
+        })
+        .is_none());
+    }
 
     #[test]
     fn nack_metinleri() {

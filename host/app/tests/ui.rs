@@ -2,14 +2,21 @@
 //! gerçek bağlantı yöneticisiyle. Kompozisyon tek iş parçacıklıdır: `harness = false`,
 //! testler `main` içinde sırayla, `set_ui_thread()` önce.
 
+use kompoz::filekit::file_dialog::{FileDialogDone, FileDialogRequest, FileDialogResult};
+use kompoz::filekit::{set_file_dialogs, FileDialogs};
 use kompoz::prelude::*;
 use kompoz::runtime::set_ui_thread;
-use kompoz::test::{self, has_any_ancestor, has_test_tag, has_text_exactly, KompozTestRule};
+use kompoz::test::{
+    self, has_any_ancestor, has_any_descendant, has_test_tag, has_text_exactly, KompozTestRule,
+};
+use kompoz::ui::platform::PlatformCallbacks;
 use pico_rc_app::conn::{DeviceSource, Manager, ManagerHandle};
-use pico_rc_app::ui::{AppConfig, AppContent};
+use pico_rc_app::ui::{AppConfig, AppContent, AppWindowContent, CloseRequest};
 use picolink::fake::FakeDevice;
-use picolink::{Link, LinkState, ParamDesc, ParamType, Request, Status, Transport};
-use std::path::PathBuf;
+use picolink::{FlashEnv, Link, LinkState, ParamDesc, ParamType, Request, Status, Transport};
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -611,6 +618,417 @@ fn armed_iken_ust_dugmeler_kapali() {
     }
 }
 
+// ---- Profiller ve Firmware
+
+/// Dosya diyaloğunu hep `path` ile yanıtlayan sahte (KompozR v0.4.0: `set_file_dialogs`).
+struct ChosenFile {
+    path: String,
+    asked: RefCell<Vec<FileDialogRequest>>,
+}
+
+impl FileDialogs for ChosenFile {
+    fn show(&self, _: &dyn PlatformCallbacks, request: &FileDialogRequest, done: FileDialogDone) {
+        self.asked.borrow_mut().push(request.clone());
+        done(FileDialogResult::chosen(vec![self.path.clone()]));
+    }
+}
+
+/// Bu iş parçacığının dosya diyaloğu `path`'i seçer; dönen değer bırakılınca diyalog kalkar.
+struct DialogGuard;
+
+impl Drop for DialogGuard {
+    fn drop(&mut self) {
+        set_file_dialogs(None);
+    }
+}
+
+fn choose_file(path: &Path) -> DialogGuard {
+    set_file_dialogs(Some(Rc::new(ChosenFile {
+        path: path.to_string_lossy().into_owned(),
+        asked: RefCell::default(),
+    })));
+    DialogGuard
+}
+
+/// Geçerli bir tek bloklu UF2.
+fn write_uf2(path: &Path) {
+    let mut b = vec![0u8; 512];
+    b[0..4].copy_from_slice(&0x0A32_4655u32.to_le_bytes());
+    b[4..8].copy_from_slice(&0x9E5D_5157u32.to_le_bytes());
+    b[8..12].copy_from_slice(&0x0000_2000u32.to_le_bytes());
+    b[28..32].copy_from_slice(&0xE48B_FF59u32.to_le_bytes());
+    b[508..512].copy_from_slice(&0x0AB1_6F30u32.to_le_bytes());
+    std::fs::write(path, b).unwrap();
+}
+
+/// Sürücü hazır, kopyalama `gate` açılana kadar bekler, kart sonra geri gelir.
+fn fake_flash_env(dev: &FakeDevice, gate: Arc<AtomicBool>) -> FlashEnv {
+    let d = dev.clone();
+    FlashEnv {
+        find_boot_drive: Box::new(|| Some(PathBuf::from("/mnt/RP2350"))),
+        wait_for_boot_drive: Box::new(|_| None),
+        find_ports: Box::new(|| vec![PORT.to_string()]),
+        open_link: Box::new(move |_| Link::with_transport(d.transport())),
+        trigger_1200_baud: Box::new(|_| Ok(())),
+        copy_uf2: Box::new(move |_, _| {
+            while !gate.load(Ordering::SeqCst) {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Ok(())
+        }),
+        sync: Box::new(|| {}),
+        sleep: Box::new(|_| {}),
+    }
+}
+
+/// Sürücü yok: BOOTSEL karta protokolle istenir (armed ise kart reddeder).
+fn protocol_flash_env(dev: &FakeDevice) -> FlashEnv {
+    let d = dev.clone();
+    FlashEnv {
+        find_boot_drive: Box::new(|| None),
+        wait_for_boot_drive: Box::new(|_| None),
+        find_ports: Box::new(|| vec![PORT.to_string()]),
+        open_link: Box::new(move |_| Link::with_transport(d.transport())),
+        trigger_1200_baud: Box::new(|_| Ok(())),
+        copy_uf2: Box::new(|_, _| Ok(())),
+        sync: Box::new(|| {}),
+        sleep: Box::new(|_| {}),
+    }
+}
+
+/// `rule_for`, güncelleme dünyası ve (verilirse) pencere kapatma isteğiyle.
+fn rule_with_flash(
+    dev: FakeDevice,
+    name: &str,
+    env: FlashEnv,
+    close: Option<CloseRequest>,
+) -> (KompozTestRule, Arc<ManagerHandle>, PathBuf) {
+    let handle = Arc::new(Manager::start_with_flash_env(
+        FakeSource { dev: Some(dev) },
+        env,
+    ));
+    let dir = temp_dir(name);
+    let config = AppConfig {
+        profile_dir: dir.join("profiller"),
+        settings_path: dir.join("ayarlar.json"),
+    };
+    let h = handle.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || AppWindowContent(h.clone(), config.clone(), close.clone())),
+        IntSize::new(1100, 800),
+    );
+    (rule, handle, dir)
+}
+
+/// Profil klasörüne `steer.trim = 30` olan "Test" profili yazar.
+fn write_test_profile(name: &str) {
+    let dir = temp_dir_path(name).join("profiller");
+    std::fs::create_dir_all(&dir).unwrap();
+    let json = r##"{
+  "surum": 1,
+  "ad": "Test",
+  "olusturma": "2026-12-25T10:00:00Z",
+  "firmware": "0.2.1",
+  "parametreler": {
+    "steer.trim": {"deger": 30, "tip": "i16", "min": -500, "max": 500, "varsayilan": 0}
+  }
+}"##;
+    std::fs::write(dir.join("Test.json"), json).unwrap();
+}
+
+fn open_profiles(rule: &KompozTestRule) {
+    wait_connected(rule);
+    rule.on_node_with_tag("nav-profiller").perform_click();
+}
+
+fn karttan_profil_olustur() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev), "profil-olustur");
+    open_profiles(&rule);
+    rule.on_node_with_text("Karttan oluştur").perform_click();
+    wait(&rule, "ad diyaloğu", || has_tag(&rule, "profil-adi"));
+    rule.on_node_with_tag("profil-adi")
+        .perform_text_replacement("Saha");
+    rule.on_node_with_tag("ad-onayla").perform_click();
+    let file = temp_dir_path("profil-olustur")
+        .join("profiller")
+        .join("Saha.json");
+    wait(&rule, "Saha.json ve listede profil-Saha", || {
+        file.exists() && has_tag(&rule, "profil-Saha")
+    });
+    let p: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(p["ad"], "Saha");
+    assert_eq!(p["parametreler"]["steer.trim"]["deger"], 0);
+    // Kartla aynı.
+    assert!(has_text(&rule, "karttakiyle aynı", true));
+}
+
+fn profil_farki_gosterilir() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "profil-fark");
+    // `rule_for` klasörü boşaltır; sayfa açılınca okunur.
+    write_test_profile("profil-fark");
+    open_profiles(&rule);
+    wait(&rule, "profil-Test", || has_tag(&rule, "profil-Test"));
+    wait(&rule, "1 fark", || has_text(&rule, "1 fark", true));
+    rule.on_node_with_tag("uygula-Test").perform_click();
+    wait(&rule, "fark satırı 0 → 30", || {
+        exists(
+            &rule,
+            has_test_tag("fark-satiri-steer.trim")
+                .and(has_any_descendant(has_text_exactly(&["0 → 30"], false))),
+        )
+    });
+    assert_eq!(dev.values().get(&TRIM_ID), Some(&0), "onaysız uygulandı");
+}
+
+fn profil_uygula_kaydeder() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "profil-uygula");
+    // `rule_for` klasörü boşaltır; sayfa açılınca okunur.
+    write_test_profile("profil-uygula");
+    open_profiles(&rule);
+    wait(&rule, "profil-Test", || has_tag(&rule, "profil-Test"));
+    rule.on_node_with_tag("uygula-Test").perform_click();
+    wait(&rule, "fark diyaloğu", || has_tag(&rule, "uygula-onayla"));
+    rule.on_node_with_tag("uygula-onayla").perform_click();
+    wait(&rule, "cihazda 30, kayıtlı, ayar modu kapalı", || {
+        dev.values().get(&TRIM_ID) == Some(&30) && !dev.unsaved() && !dev.config_mode()
+    });
+    wait(&rule, "bildirim", || has_tag(&rule, "profil-mesaji"));
+    wait(&rule, "artık karttakiyle aynı", || {
+        has_text(&rule, "karttakiyle aynı", true)
+    });
+}
+
+/// Kartta olmayan parametre atlananlar listesinde, ARMED'de uygulama durumu temizlenir.
+fn profil_atlananlar_ve_armed() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "profil-armed");
+    let dir = temp_dir_path("profil-armed").join("profiller");
+    std::fs::create_dir_all(&dir).unwrap();
+    let json = r##"{"surum": 1, "ad": "Test", "olusturma": "2026-12-25T10:00:00Z",
+      "firmware": "0.2.1", "parametreler": {
+        "steer.trim": {"deger": 30, "tip": "i16", "min": -500, "max": 500, "varsayilan": 0},
+        "yok.boyle": {"deger": 1, "tip": "u8", "min": 0, "max": 5, "varsayilan": 0}}}"##;
+    std::fs::write(dir.join("Test.json"), json).unwrap();
+    open_profiles(&rule);
+    wait(&rule, "profil-Test", || has_tag(&rule, "profil-Test"));
+    dev.set_armed(true);
+    rule.on_node_with_tag("uygula-Test").perform_click();
+    wait(&rule, "atlanan satırı", || {
+        has_tag(&rule, "atlanan-yok.boyle")
+    });
+    rule.on_node_with_tag("uygula-onayla").perform_click();
+    wait(&rule, "ARMED bildirimi", || {
+        has_text(&rule, "Araç hareket halinde: gazı ortala", true)
+    });
+    // "Uygulanıyor" kalmadı: düğme yeniden açık.
+    wait(&rule, "uygula düğmesi açık", || {
+        exists(&rule, has_test_tag("uygula-Test").and(test::is_enabled()))
+    });
+    assert_eq!(dev.values().get(&TRIM_ID), Some(&0));
+}
+
+fn gecersiz_uf2_reddedilir() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev), "uf2-bozuk");
+    let bad = temp_dir_path("uf2-bozuk").join("bozuk.uf2");
+    std::fs::write(&bad, b"bu bir uf2 degil").unwrap();
+    let _g = choose_file(&bad);
+    wait_connected(&rule);
+    rule.on_node_with_tag("nav-firmware").perform_click();
+    rule.on_node_with_tag("uf2-sec").perform_click();
+    wait(&rule, "UF2 hatası", || has_tag(&rule, "uf2-hata"));
+    assert!(has_text(&rule, "Geçersiz UF2 dosyası", true));
+    rule.on_node_with_tag("guncelle").assert_is_not_enabled();
+}
+
+fn guncelleme_ilerlemesi() {
+    let dev = device();
+    let gate = Arc::new(AtomicBool::new(true));
+    let (rule, _h, dir) =
+        rule_with_flash(dev.clone(), "guncelle", fake_flash_env(&dev, gate), None);
+    let uf2 = dir.join("fw.uf2");
+    write_uf2(&uf2);
+    let _g = choose_file(&uf2);
+    wait_connected(&rule);
+    // Karttaki sürüm.
+    rule.on_node_with_tag("nav-firmware").perform_click();
+    wait(&rule, "karttaki sürüm", || {
+        has_tag(&rule, "karttaki-surum")
+    });
+    rule.on_node_with_tag("uf2-sec").perform_click();
+    wait(&rule, "güncelle açık", || {
+        exists(&rule, has_test_tag("guncelle").and(test::is_enabled()))
+    });
+    rule.on_node_with_tag("guncelle").perform_click();
+    wait(&rule, "onay diyaloğu", || {
+        has_text(
+            &rule,
+            "Kart yeniden başlayacak. Tekerlekler havada olsun.",
+            false,
+        )
+    });
+    assert!(!has_text(&rule, "Araç armed!", false));
+    rule.on_node_with_tag("guncelle-onayla").perform_click();
+    wait(&rule, "Kopyalanıyor ve Güncellendi: fw 0.2.1", || {
+        has_text(&rule, "Kopyalanıyor", false) && has_text(&rule, "Güncellendi: fw 0.2.1", false)
+    });
+    wait_connected(&rule);
+}
+
+/// Güncelleme sürerken şerit ilerlemeyi gösterir; pencere kapatma sorulur.
+fn guncellemede_serit_ve_kapatma() {
+    let dev = device();
+    let gate = Arc::new(AtomicBool::new(false));
+    let exited = Rc::new(Cell::new(false));
+    let asked = mutable_state_of(false);
+    let close = CloseRequest {
+        asked: asked.clone(),
+        exit: {
+            let e = exited.clone();
+            Rc::new(move || e.set(true))
+        },
+    };
+    let (rule, _h, dir) = rule_with_flash(
+        dev.clone(),
+        "guncelle-kapat",
+        fake_flash_env(&dev, gate.clone()),
+        Some(close),
+    );
+    let uf2 = dir.join("fw.uf2");
+    write_uf2(&uf2);
+    let _g = choose_file(&uf2);
+    wait_connected(&rule);
+    rule.on_node_with_tag("nav-firmware").perform_click();
+    rule.on_node_with_tag("uf2-sec").perform_click();
+    wait(&rule, "güncelle açık", || {
+        exists(&rule, has_test_tag("guncelle").and(test::is_enabled()))
+    });
+    rule.on_node_with_tag("guncelle").perform_click();
+    wait(&rule, "onay", || has_tag(&rule, "guncelle-onayla"));
+    rule.on_node_with_tag("guncelle-onayla").perform_click();
+    wait(&rule, "şeritte güncelleme", || {
+        has_text(&rule, "Firmware güncelleniyor", true) && has_text(&rule, "Kopyalanıyor", true)
+    });
+    assert!(!has_text(&rule, "Kart bulunamadı", false));
+    // Pencere kapatılmak istenir: sorulur, kapanmaz.
+    asked.set(true);
+    wait(&rule, "kapatma sorusu", || has_tag(&rule, "kapat-bekle"));
+    assert!(!exited.get(), "güncelleme sürerken soru sorulmadan kapandı");
+    rule.on_node_with_tag("kapat-bekle").perform_click();
+    wait(&rule, "soru kapandı", || !has_tag(&rule, "kapat-bekle"));
+    assert!(!exited.get());
+    asked.set(true);
+    wait(&rule, "kapatma sorusu yine", || {
+        has_tag(&rule, "kapat-yine-de")
+    });
+    rule.on_node_with_tag("kapat-yine-de").perform_click();
+    wait(&rule, "kapandı", || exited.get());
+    gate.store(true, Ordering::SeqCst);
+    wait(&rule, "Güncellendi", || {
+        has_text(&rule, "Güncellendi: fw 0.2.1", false)
+    });
+}
+
+/// Kart BOOTSEL'i ARMED ile reddeder: Firmware sayfasında hata metni.
+fn guncelleme_armed_reddi() {
+    let dev = device();
+    let (rule, _h, dir) = rule_with_flash(
+        dev.clone(),
+        "guncelle-armed",
+        protocol_flash_env(&dev),
+        None,
+    );
+    let uf2 = dir.join("fw.uf2");
+    write_uf2(&uf2);
+    let _g = choose_file(&uf2);
+    wait_connected(&rule);
+    rule.on_node_with_tag("nav-firmware").perform_click();
+    rule.on_node_with_tag("uf2-sec").perform_click();
+    wait(&rule, "güncelle açık", || {
+        exists(&rule, has_test_tag("guncelle").and(test::is_enabled()))
+    });
+    dev.set_armed(true);
+    wait(&rule, "armed rozeti işlendi", || {
+        dev.send_status(&status(1));
+        rule.on_node_with_tag("guncelle").perform_click();
+        let shown = has_text(&rule, "Araç armed!", false);
+        if !shown && has_tag(&rule, "guncelle-vazgec") {
+            rule.on_node_with_tag("guncelle-vazgec").perform_click();
+        }
+        shown
+    });
+    rule.on_node_with_tag("guncelle-onayla").perform_click();
+    wait(&rule, "ret metni", || {
+        exists(
+            &rule,
+            has_test_tag("guncelleme-hatasi").and(has_any_descendant(test::has_text(
+                "Araç hareket halinde: gazı ortala",
+                true,
+                false,
+            ))),
+        )
+    });
+}
+
+/// Kartsız düzenleme, yeniden adlandırma ve silme.
+fn profil_duzenle_adlandir_sil() {
+    let (rule, _h) = rule_for(None, "profil-duzenle");
+    write_test_profile("profil-duzenle");
+    let dir = temp_dir_path("profil-duzenle").join("profiller");
+    rule.on_node_with_tag("nav-profiller").perform_click();
+    wait(&rule, "profil-Test", || has_tag(&rule, "profil-Test"));
+    rule.on_node_with_tag("uygula-Test").assert_is_not_enabled();
+    rule.on_node_with_tag("duzenle-Test").perform_click();
+    wait(&rule, "düzenleyici", || has_tag(&rule, "param-steer.trim"));
+    type_value(&rule, "param-steer.trim", "45");
+    rule.on_node_with_tag("profil-kaydet").perform_click();
+    wait(&rule, "listeye dönüldü", || {
+        has_tag(&rule, "profil-Test")
+    });
+    let p: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("Test.json")).unwrap()).unwrap();
+    assert_eq!(p["parametreler"]["steer.trim"]["deger"], 45);
+    rule.on_node_with_tag("adlandir-Test").perform_click();
+    wait(&rule, "ad diyaloğu", || has_tag(&rule, "profil-adi"));
+    rule.on_node_with_tag("profil-adi")
+        .perform_text_replacement("Yeni");
+    rule.on_node_with_tag("ad-onayla").perform_click();
+    wait(&rule, "profil-Yeni", || has_tag(&rule, "profil-Yeni"));
+    assert!(dir.join("Yeni.json").exists() && !dir.join("Test.json").exists());
+    rule.on_node_with_tag("sil-Yeni").perform_click();
+    wait(&rule, "silme onayı", || has_tag(&rule, "sil-onayla"));
+    assert!(dir.join("Yeni.json").exists(), "onaysız silindi");
+    rule.on_node_with_tag("sil-onayla").perform_click();
+    wait(&rule, "silindi", || !has_tag(&rule, "profil-Yeni"));
+    assert!(!dir.join("Yeni.json").exists());
+}
+
+/// Dışa aktarılan profil silinip içe aktarılınca geri gelir; aynı adla ikinci kez alınmaz.
+fn profil_disa_ice_aktar() {
+    let (rule, _h) = rule_for(None, "profil-aktar");
+    write_test_profile("profil-aktar");
+    let out = temp_dir_path("profil-aktar").join("disari.json");
+    let _g = choose_file(&out);
+    rule.on_node_with_tag("nav-profiller").perform_click();
+    wait(&rule, "profil-Test", || has_tag(&rule, "profil-Test"));
+    rule.on_node_with_tag("disa-aktar-Test").perform_click();
+    wait(&rule, "dışa aktarıldı", || out.exists());
+    rule.on_node_with_tag("ice-aktar").perform_click();
+    wait(&rule, "aynı ad reddedildi", || {
+        has_text(&rule, "\"Test\" adlı profil zaten var", true)
+    });
+    rule.on_node_with_tag("sil-Test").perform_click();
+    wait(&rule, "silme onayı", || has_tag(&rule, "sil-onayla"));
+    rule.on_node_with_tag("sil-onayla").perform_click();
+    wait(&rule, "silindi", || !has_tag(&rule, "profil-Test"));
+    rule.on_node_with_tag("ice-aktar").perform_click();
+    wait(&rule, "içe aktarıldı", || has_tag(&rule, "profil-Test"));
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -642,6 +1060,19 @@ fn main() {
             "armed_iken_ust_dugmeler_kapali",
             armed_iken_ust_dugmeler_kapali,
         ),
+        ("karttan_profil_olustur", karttan_profil_olustur),
+        ("profil_farki_gosterilir", profil_farki_gosterilir),
+        ("profil_uygula_kaydeder", profil_uygula_kaydeder),
+        ("profil_atlananlar_ve_armed", profil_atlananlar_ve_armed),
+        ("gecersiz_uf2_reddedilir", gecersiz_uf2_reddedilir),
+        ("guncelleme_ilerlemesi", guncelleme_ilerlemesi),
+        (
+            "guncellemede_serit_ve_kapatma",
+            guncellemede_serit_ve_kapatma,
+        ),
+        ("guncelleme_armed_reddi", guncelleme_armed_reddi),
+        ("profil_duzenle_adlandir_sil", profil_duzenle_adlandir_sil),
+        ("profil_disa_ice_aktar", profil_disa_ice_aktar),
     ];
     let filters: Vec<String> = std::env::args()
         .skip(1)
