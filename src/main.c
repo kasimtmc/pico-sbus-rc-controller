@@ -1,5 +1,8 @@
 #include "pico/stdlib.h"
 #include "pico/bootrom.h"
+#if PICO_RP2350
+#include "boot/picoboot_constants.h"
+#endif
 #include "hardware/watchdog.h"
 #include "config.h"
 #include "control.h"
@@ -96,6 +99,11 @@ static void __attribute__((noreturn)) reboot(proto_action_t act) {
     if (act == PROTO_ACT_BOOTSEL) {
         rom_reset_usb_boot(0, 0);
     }
+#if PICO_RP2350
+    /* Donanim testinde watchdog_reboot bir kez BOOTSEL'de kaldi; ROM cagrisi acilis turunu
+     * acikca normal yapar. Hata donerse (basarida donmez) watchdog'a dusulur. */
+    rom_reboot(REBOOT2_FLAG_REBOOT_TYPE_NORMAL | REBOOT2_FLAG_NO_RETURN_ON_SUCCESS, 10, 0, 0);
+#endif
     watchdog_reboot(0, 0, 0);
     for (;;) {
         tight_loop_contents();

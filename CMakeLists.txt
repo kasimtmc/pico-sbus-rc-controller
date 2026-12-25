@@ -34,7 +34,7 @@ target_compile_options(rc_controller PRIVATE -Wall -Wextra)
 target_compile_definitions(rc_controller PRIVATE
     PICO_STDIO_ENABLE_CRLF_SUPPORT=0
     PICO_STDIO_USB_STDOUT_TIMEOUT_US=2000
-    FW_VERSION="0.2.0"
+    FW_VERSION="0.2.1"
     RC_BOARD_NAME="${PICO_BOARD}"
 )
 target_link_libraries(rc_controller
