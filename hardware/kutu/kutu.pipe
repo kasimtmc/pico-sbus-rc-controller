@@ -79,6 +79,42 @@ def oval(y, z, w, h) = union([bx(-et - 1, 1, y - (w - h) / 2, y + (w - h) / 2, z
 govde = govde | cut(bx(-et - 1, 1, -(fis_en + fis_pay) / 2, (fis_en + fis_pay) / 2, z_usb - (fis_yuk + fis_pay) / 2, z_usb + (fis_yuk + fis_pay) / 2))
 govde = govde | cut(oval(-kablo_y, z_kablo, kablo_en, kablo_yuk)) | cut(oval(kablo_y, z_kablo, kablo_en, kablo_yuk))
 
+# --- Soket yuvalari ---
+# Uzun duvarlar: 5'er adet 1x3, Pico seviyesinde. Uzak kisa duvar (x=ic_boy): 2 adet 1x4, PDB seviyesinde
+# (orada PDB yok; uzun duvar soketlerinin pinleriyle carpismaz).
+soket_aralik = 12
+z_sok = z_pico + pico_kalin + 2
+z_sok_uzak = z_pdb + pdb_kalin + 3
+uzak_y = 7.5             # 1x4 soketlerin y uzakligi
+etiket_boy = 3.5
+etiket_derin = 0.4
+wh = soket_kalin + 2 * soket_bosluk
+def wl(n) = 2.54 * n + 0.1 + 2 * soket_bosluk
+def sx(i) = ic_boy / 2 + (i - 2) * soket_aralik
+def kama(L) = extrude2d([(0, 0), (cerceve_d, 0), (0, -cerceve_d)], 0, L) | rot(90, 0, 0) | move(0, L / 2, 0)
+# -y duvari (ic yuz y=-H, iceri +y)
+def cer_m(x, z, n) = union([bx(x - wl(n) / 2 - et, x + wl(n) / 2 + et, -H, -H + cerceve_d, z - wh / 2 - et, z + wh / 2 + et), kama(wl(n) + 2 * et) | rot(0, 0, 90) | move(x, -H, z - wh / 2 - et)])
+def pen_m(x, z, n) = bx(x - wl(n) / 2, x + wl(n) / 2, -H - et - 1, -H + cerceve_d + 1, z - wh / 2, z + wh / 2)
+def yaz_m(x, z, s) = text3d(s, height=etiket_boy, depth=etiket_derin) | rot(90, 0, 0) | move(x, -H - et + etiket_derin, z)
+# +y duvari (ic yuz y=+H, iceri -y)
+def cer_p(x, z, n) = union([bx(x - wl(n) / 2 - et, x + wl(n) / 2 + et, H - cerceve_d, H, z - wh / 2 - et, z + wh / 2 + et), kama(wl(n) + 2 * et) | rot(0, 0, -90) | move(x, H, z - wh / 2 - et)])
+def pen_p(x, z, n) = bx(x - wl(n) / 2, x + wl(n) / 2, H - cerceve_d - 1, H + et + 1, z - wh / 2, z + wh / 2)
+def yaz_p(x, z, s) = text3d(s, height=etiket_boy, depth=etiket_derin) | rot(90, 0, 180) | move(x, H + et - etiket_derin, z)
+# uzak kisa duvar (ic yuz x=ic_boy, iceri -x)
+def cer_u(y, z, n) = union([bx(ic_boy - cerceve_d, ic_boy, y - wl(n) / 2 - et, y + wl(n) / 2 + et, z - wh / 2 - et, z + wh / 2 + et), kama(wl(n) + 2 * et) | rot(0, 0, 180) | move(ic_boy, y, z - wh / 2 - et)])
+def pen_u(y, z, n) = bx(ic_boy - cerceve_d - 1, ic_boy + et + 1, y - wl(n) / 2, y + wl(n) / 2, z - wh / 2, z + wh / 2)
+def yaz_u(y, z, s) = text3d(s, height=etiket_boy, depth=etiket_derin) | rot(90, 0, 90) | move(ic_boy + et - etiket_derin, y, z)
+
+z_yaz = z_sok - wh / 2 - et - etiket_boy / 2 - 0.8
+z_yaz_uzak = z_sok_uzak - wh / 2 - et - etiket_boy / 2 - 0.8
+govde = govde | add(union([cer_m(sx(i), z_sok, 3) for i in range(5)])) | add(union([cer_p(sx(i), z_sok, 3) for i in range(5)]))
+govde = govde | add(union([cer_u(s * uzak_y, z_sok_uzak, 4) for s in [-1, 1]]))
+govde = govde | cut(union([pen_m(sx(i), z_sok, 3) for i in range(5)])) | cut(union([pen_p(sx(i), z_sok, 3) for i in range(5)]))
+govde = govde | cut(union([pen_u(s * uzak_y, z_sok_uzak, 4) for s in [-1, 1]]))
+govde = govde | cut(union([yaz_m(sx(i), z_yaz, s) for (i, s) in [(0, "FL"), (1, "FR"), (2, "RL"), (3, "RR"), (4, "SBUS")]]))
+govde = govde | cut(union([yaz_p(sx(i), z_yaz, s) for (i, s) in [(0, "STR"), (1, "ESC"), (2, "G1"), (3, "G2"), (4, "FAN")]]))
+govde = govde | cut(union([yaz_u(y, z_yaz_uzak, s) for (y, s) in [(-uzak_y, "SD"), (uzak_y, "GPS")]]))
+
 # --- Referanslar (yalniz kontrol; STL'ye girmez) ---
 ref_pdb = bx(x_pdb - pdb_boy / 2, x_pdb + pdb_boy / 2, -pdb_en / 2, pdb_en / 2, z_pdb, z_pdb + pdb_kalin)
 ref_pico = bx(x_pico0, x_pico0 + pico_boy, -pico_en / 2, pico_en / 2, z_pico, z_pico + pico_kalin) | add(bx(usb_bosluk, x_pico0 + 5, -usb_en / 2, usb_en / 2, z_pico + pico_kalin, z_pico + pico_kalin + usb_yuk))
