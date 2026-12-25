@@ -108,6 +108,38 @@ fn role_entry(name: &str) -> Option<Entry> {
     Some(e(Group::KoseLed, ROLE_LABELS[c][i], "", Widget::RolePicker))
 }
 
+/// Sıralı çiftin hangi ucu: firmware `alt < üst` ister (`src/settings.c`, `settings_validate`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bound {
+    Low,
+    High,
+}
+
+/// Firmware'in `alt < üst` istediği parametre çiftleri: (alt, üst) adı ya da `*` ile ad
+/// kalıbı (`*.min` / `*.max`: steer, thr, gimbal1, gimbal2 kanalları). Kartta ara durumda
+/// `alt >= üst` oluşursa kart `INVALID_COMBO` ile reddeder.
+pub const ORDERED_PAIRS: &[(&str, &str)] = &[("*.min", "*.max"), ("switch.low", "switch.high")];
+
+fn matches_pattern(pattern: &str, name: &str) -> bool {
+    match pattern.strip_prefix('*') {
+        Some(suffix) => name.len() > suffix.len() && name.ends_with(suffix),
+        None => pattern == name,
+    }
+}
+
+/// Parametre bir sıralı çiftin ucu mu ([`ORDERED_PAIRS`]).
+pub fn bound_of(name: &str) -> Option<Bound> {
+    ORDERED_PAIRS.iter().find_map(|(lo, hi)| {
+        if matches_pattern(lo, name) {
+            Some(Bound::Low)
+        } else if matches_pattern(hi, name) {
+            Some(Bound::High)
+        } else {
+            None
+        }
+    })
+}
+
 /// Bilinen parametrenin sunumu; tanınmayan ad için `None` (arayüz onu "Diğer"e koyar).
 pub fn entry(name: &str) -> Option<Entry> {
     use Group::*;

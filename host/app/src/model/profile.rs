@@ -1,6 +1,7 @@
 //! Profil dosyaları: biçim, saklama, karta göre fark ve uygulama sırası.
 
 use super::card::{format_value, parse_value, type_from_name, type_name, CardParams};
+use super::catalog::{bound_of, Bound};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -333,7 +334,8 @@ pub fn diff(p: &Profile, card: &CardParams) -> Vec<DiffItem> {
 }
 
 /// `Change`'lerin gönderim sırası: önce aralığı genişleten, sonra diğerleri, en son
-/// daraltan min/max yazımları; böylece kartta min > max ara durumu oluşmaz.
+/// daraltan sıralı çift yazımları ([`ORDERED_PAIRS`](super::catalog::ORDERED_PAIRS):
+/// `*.min`/`*.max`, `switch.low`/`switch.high`); böylece kartta alt >= üst ara durumu oluşmaz.
 pub fn apply_order(changes: &[DiffItem], card: &CardParams) -> Vec<(u16, i32)> {
     let (mut widen, mut other, mut narrow) = (Vec::new(), Vec::new(), Vec::new());
     for c in changes {
@@ -348,14 +350,11 @@ pub fn apply_order(changes: &[DiffItem], card: &CardParams) -> Vec<(u16, i32)> {
         };
         let current = card.values.get(id).copied().unwrap_or(*seen);
         let entry = (*id, *profile);
-        let is_min = name.ends_with(".min");
-        let is_max = name.ends_with(".max");
-        if (is_min && *profile < current) || (is_max && *profile > current) {
-            widen.push(entry);
-        } else if is_min || is_max {
-            narrow.push(entry);
-        } else {
-            other.push(entry);
+        match bound_of(name) {
+            Some(Bound::Low) if *profile < current => widen.push(entry),
+            Some(Bound::High) if *profile > current => widen.push(entry),
+            Some(_) => narrow.push(entry),
+            None => other.push(entry),
         }
     }
     widen.extend(other);
@@ -545,6 +544,58 @@ mod tests {
         // yalnız bir sınır oynar
         assert_eq!(order_for(1000, 2000, 1000, 1500), vec![(2, 1500)]);
         assert_eq!(order_for(1000, 2000, 1200, 2000), vec![(1, 1200)]);
+    }
+
+    /// switch.low / switch.high (kimlik 60/61): kart `low < high` ister.
+    fn switch_order(card_low: i32, card_high: i32, p_low: i32, p_high: i32) -> Vec<(u16, i32)> {
+        let descs = vec![
+            desc(60, ParamType::U16, 1000, 2000, 1300, "switch.low"),
+            desc(61, ParamType::U16, 1000, 2000, 1700, "switch.high"),
+            desc(3, ParamType::I16, -500, 500, 0, "steer.trim"),
+        ];
+        let values = [(60, card_low), (61, card_high), (3, 0)]
+            .into_iter()
+            .collect();
+        let c = CardParams { descs, values };
+        let mut p = Profile::from_card("p", "f", &c, "t");
+        p.parametreler.get_mut("switch.low").unwrap().deger = Value::from(p_low);
+        p.parametreler.get_mut("switch.high").unwrap().deger = Value::from(p_high);
+        p.parametreler.get_mut("steer.trim").unwrap().deger = Value::from(5);
+        apply_order(&diff(&p, &c), &c)
+    }
+
+    #[test]
+    fn uygulama_sirasi_switch_low_high_cakismaz() {
+        // ikisi de eski high'ın üstüne çıkar: önce high
+        assert_eq!(
+            switch_order(1300, 1500, 1600, 1900),
+            vec![(61, 1900), (3, 5), (60, 1600)]
+        );
+        // ikisi de eski low'un altına iner: önce low
+        assert_eq!(
+            switch_order(1500, 1700, 1100, 1400),
+            vec![(60, 1100), (3, 5), (61, 1400)]
+        );
+        // yalnız biri oynar
+        assert_eq!(
+            switch_order(1300, 1700, 1300, 1800),
+            vec![(61, 1800), (3, 5)]
+        );
+        assert_eq!(
+            switch_order(1300, 1700, 1400, 1700),
+            vec![(3, 5), (60, 1400)]
+        );
+    }
+
+    #[test]
+    fn sirali_ciftler_tablosu() {
+        use crate::model::catalog::{bound_of, Bound};
+        assert_eq!(bound_of("steer.min"), Some(Bound::Low));
+        assert_eq!(bound_of("gimbal2.max"), Some(Bound::High));
+        assert_eq!(bound_of("switch.low"), Some(Bound::Low));
+        assert_eq!(bound_of("switch.high"), Some(Bound::High));
+        assert_eq!(bound_of("steer.trim"), None);
+        assert_eq!(bound_of("led.low"), None);
     }
 
     #[test]
