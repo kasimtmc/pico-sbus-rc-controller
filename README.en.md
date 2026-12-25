@@ -68,6 +68,8 @@ Onboard LED: slow blink = no signal, solid = linked, fast blink = failsafe.
 Detailed wiring, power distribution and fan driver (Turkish):
 [docs/baglanti-semasi.md](docs/baglanti-semasi.md)
 
+3D-printed enclosure for the PDB and Pico, with socket slots (Turkish): [hardware/kutu](hardware/kutu/README.md)
+
 ### Things to watch out for
 
 The numbers match the red `[n]` markers in the diagram.
@@ -292,6 +294,7 @@ test/             host tests (gcc + ctest)
 host/             host side (Rust): picolink (library), picoctl (command line)
   app/            desktop app pico-rc (KompozR, Material 3)
 docs/             wiring diagram, design document (Turkish)
+hardware/kutu/    3D-printed enclosure for the PDB + Pico (Sculta source and STLs)
 build.sh          build / test / flash script
 ```
 

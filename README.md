@@ -64,6 +64,8 @@ Karttaki LED: yavaş yanıp sönme = sinyal yok, sabit = bağlı, hızlı yanıp
 
 Ayrıntılı bağlantılar, güç dağıtımı ve fan sürücüsü: [docs/baglanti-semasi.md](docs/baglanti-semasi.md)
 
+PDB ve Pico için soket yuvalı 3D baskı kutu: [hardware/kutu](hardware/kutu/README.md)
+
 ### Dikkat edilmesi gerekenler
 
 Numaralar şemadaki kırmızı `[n]` işaretleriyle eşleşir.
@@ -281,6 +283,7 @@ test/             host testleri (gcc + ctest)
 host/             bilgisayar tarafı (Rust): picolink (kütüphane), picoctl (komut satırı)
   app/            masaüstü uygulaması pico-rc (KompozR, Material 3)
 docs/             bağlantı şeması, tasarım belgesi
+hardware/kutu/    PDB + Pico için 3D baskı kutu (Sculta kaynağı ve STL'ler)
 build.sh          derleme / test / yükleme betiği
 ```
 

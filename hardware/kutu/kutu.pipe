@@ -152,6 +152,17 @@ kapak = kapak | cut(cyl(kapak_vida_d / 2, et + 2, at=(vida_x, vida_y, 0), z0=z_u
 kapak = kapak | cut(cyl(bootsel_d / 2, et + 2, at=(x_pico0 + bootsel_x, bootsel_y, 0), z0=z_ust - 1))
 kapak = kapak | cut(cyl(led_d / 2, et + 2, at=(x_pico0 + led_x, led_y, 0), z0=z_ust - 1))
 
+# --- Kor tapalar (kullanilmayan soket yuvasi icin; flans asagida basilir) ---
+tapa_bosluk = 0.1
+tapa_boy = 5
+flans_kalin = 0.8
+def tapa_n(n) = bx(-wl(n) / 2 - 1, wl(n) / 2 + 1, -wh / 2 - 1, wh / 2 + 1, 0, flans_kalin) | add(bx(-wl(n) / 2 + tapa_bosluk, wl(n) / 2 - tapa_bosluk, -wh / 2 + tapa_bosluk, wh / 2 - tapa_bosluk, flans_kalin, flans_kalin + tapa_boy))
+tapa = tapa_n(3)
+tapa4 = tapa_n(4)
+
+# --- Baski konumlari ---
+kapak_baski = kapak | rot(180, 0, 0) | align_z0(0)
+
 # --- Referanslar (yalniz kontrol; STL'ye girmez) ---
 ref_pdb = bx(x_pdb - pdb_boy / 2, x_pdb + pdb_boy / 2, -pdb_en / 2, pdb_en / 2, z_pdb, z_pdb + pdb_kalin)
 ref_pico = bx(x_pico0, x_pico0 + pico_boy, -pico_en / 2, pico_en / 2, z_pico, z_pico + pico_kalin) | add(bx(usb_bosluk, x_pico0 + 5, -usb_en / 2, usb_en / 2, z_pico + pico_kalin, z_pico + pico_kalin + usb_yuk))
