@@ -24,3 +24,5 @@ target_compile_definitions(test_frame PRIVATE VECTORS="${CMAKE_CURRENT_SOURCE_DI
 
 host_test(test_params ${SRC}/params.c ${SRC}/settings.c)
 host_test(test_store ${SRC}/store.c ${SRC}/params.c ${SRC}/settings.c ${SRC}/crc.c)
+
+host_test(test_proto ${SRC}/proto.c ${SRC}/frame.c ${SRC}/crc.c ${SRC}/cobs.c ${SRC}/params.c ${SRC}/settings.c)
