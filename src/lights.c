@@ -2,38 +2,34 @@
 #include "config.h"
 
 static const rgb_t C_OFF = {0, 0, 0};
-static const rgb_t C_WHITE = COLOR_WHITE;
-static const rgb_t C_PARK = COLOR_PARK;
-static const rgb_t C_BRAKE = COLOR_BRAKE;
-static const rgb_t C_AMBER = COLOR_AMBER;
 
 static bool is_front(corner_t c) { return c == CORNER_FL || c == CORNER_FR; }
 static bool is_left(corner_t c) { return c == CORNER_FL || c == CORNER_RL; }
 
-static rgb_t lamp_color(corner_t c, const control_out_t *o) {
+static rgb_t lamp_color(corner_t c, const control_out_t *o, const settings_t *cfg) {
     if (is_front(c)) {
-        return o->headlights ? C_WHITE : C_OFF;
+        return o->headlights ? cfg->color_white : C_OFF;
     }
-    if (o->braking) return C_BRAKE;
-    return o->headlights ? C_PARK : C_OFF;
+    if (o->braking) return cfg->color_brake;
+    return o->headlights ? cfg->color_park : C_OFF;
 }
 
-static bool signal_on(corner_t c, const control_out_t *o, uint32_t now_ms) {
+static bool signal_on(corner_t c, const control_out_t *o, uint32_t now_ms, const settings_t *cfg) {
     bool active = o->link == LINK_FAILSAFE
                || (o->turn == -1 && is_left(c))
                || (o->turn == 1 && !is_left(c));
-    return active && (now_ms % BLINK_PERIOD_MS) < BLINK_PERIOD_MS / 2;
+    return active && (now_ms % cfg->blink_ms) < cfg->blink_ms / 2;
 }
 
-rgb_t lights_pixel(corner_t c, led_role_t role, const control_out_t *o, uint32_t now_ms) {
+rgb_t lights_pixel(corner_t c, led_role_t role, const control_out_t *o, uint32_t now_ms, const settings_t *cfg) {
     switch (role) {
     case ROLE_LAMP:
-        return lamp_color(c, o);
+        return lamp_color(c, o, cfg);
     case ROLE_SIGNAL:
-        return signal_on(c, o, now_ms) ? C_AMBER : C_OFF;
+        return signal_on(c, o, now_ms, cfg) ? cfg->color_amber : C_OFF;
     case ROLE_BOTH:
     default:
-        return signal_on(c, o, now_ms) ? C_AMBER : lamp_color(c, o);
+        return signal_on(c, o, now_ms, cfg) ? cfg->color_amber : lamp_color(c, o, cfg);
     }
 }
 

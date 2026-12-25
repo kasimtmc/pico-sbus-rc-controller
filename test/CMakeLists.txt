@@ -13,8 +13,9 @@ function(host_test name)
 endfunction()
 
 host_test(test_sbus ${SRC}/sbus.c)
-host_test(test_control ${SRC}/control.c)
-host_test(test_lights ${SRC}/lights.c)
+host_test(test_control ${SRC}/control.c ${SRC}/settings.c)
+host_test(test_lights ${SRC}/lights.c ${SRC}/settings.c)
+host_test(test_settings ${SRC}/settings.c)
 host_test(test_debug ${SRC}/debug.c)
 host_test(test_fan ${SRC}/fan.c)
 
