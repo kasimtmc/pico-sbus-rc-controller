@@ -31,4 +31,24 @@
 #define SWITCH_LOW_US 1250
 #define SWITCH_HIGH_US 1750
 
+/* ---------- Farlar (WS2812B) ---------- */
+#define LED_BRIGHTNESS_PCT 40 /* global parlaklık; BEC akımını sınırlar */
+#define BLINK_PERIOD_MS 667   /* 1,5 Hz sinyal; ilk yarı yanık */
+#define LIGHTS_UPDATE_MS 20   /* ~50 Hz */
+#define COLOR_WHITE {255, 255, 255}
+#define COLOR_PARK  {60, 0, 0}
+#define COLOR_BRAKE {255, 0, 0}
+#define COLOR_AMBER {255, 100, 0}
+
+/* Köşe sırası: ön sol, ön sağ, arka sol, arka sağ */
+#define CORNER_MAX_LEDS 8
+#define CORNER_LED_COUNT {1, 1, 1, 1}
+/* Her köşedeki LED'lerin rolü: ROLE_LAMP (far/park/stop), ROLE_SIGNAL, ROLE_BOTH */
+#define CORNER_ROLES { \
+    {ROLE_BOTH}, /* ön sol */   \
+    {ROLE_BOTH}, /* ön sağ */   \
+    {ROLE_BOTH}, /* arka sol */ \
+    {ROLE_BOTH}, /* arka sağ */ \
+}
+
 #endif
