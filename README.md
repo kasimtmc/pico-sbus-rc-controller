@@ -1,5 +1,7 @@
 # Pico 2 SBUS RC Araba Kontrolcüsü
 
+**Türkçe** · [English](README.en.md)
+
 **GitHub:** [kasimtmc/pico-sbus-rc-controller](https://github.com/kasimtmc/pico-sbus-rc-controller)
 · **İndir:** [son sürüm](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/latest)
 · **Lisans:** [GPL-3.0](LICENSE)
@@ -111,7 +113,8 @@ git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git ~
 git -C ~/pico-sdk submodule update --init --depth 1
 ```
 
-`PICO_SDK_PATH` ayarlı değilse `build.sh` `~/pico-sdk` klasörünü kullanır.
+Yukarıdaki komutlar Arch tabanlı dağıtımlar içindir; diğer sistemlerde aynı araçları kendi paket
+yöneticinle kur. `PICO_SDK_PATH` ayarlı değilse `build.sh` `~/pico-sdk` klasörünü kullanır.
 
 Seri porta erişim için (karta düğmesiz yükleme ve `monitor` bunu ister) kullanıcını `uucp`
 grubuna ekle, sonra oturumu kapatıp yeniden aç:
@@ -119,6 +122,8 @@ grubuna ekle, sonra oturumu kapatıp yeniden aç:
 ```bash
 sudo usermod -aG uucp $USER
 ```
+
+Seri portların `dialout` grubuna ait olduğu dağıtımlarda bunun yerine o grubu kullan.
 
 ## Derleme ve yükleme
 
