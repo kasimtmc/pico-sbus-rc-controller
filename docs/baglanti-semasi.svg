@@ -51,7 +51,7 @@
   <!-- PDB -> ESC -->
   <line x1="95" y1="120" x2="95" y2="160" class="bat"/>
   <line x1="155" y1="120" x2="155" y2="160" class="batg"/>
-  <text x="101" y="145" class="small">ESC pedi +</text><text x="161" y="145" class="small">−</text>
+  <text x="89" y="145" class="small" text-anchor="end">ESC pedi</text><text x="101" y="145" class="small">+</text><text x="161" y="145" class="small">−</text>
 
   <!-- ESC -->
   <rect x="60" y="160" width="150" height="110" class="box"/>
@@ -72,10 +72,11 @@
   <text x="300" y="249" class="small">ESC sinyal (beyaz/sarı)</text>
 
   <!-- ESC BEC -> raylar -->
-  <line x1="80" y1="270" x2="80" y2="700" class="v5"/>
-  <line x1="110" y1="270" x2="110" y2="740" class="gnd"/>
-  <text x="76" y="300" class="small" transform="rotate(-90 76 300)" text-anchor="end">BEC + (kırmızı)</text>
-  <text x="128" y="300" class="small" transform="rotate(-90 128 300)" text-anchor="end">BEC − (siyah)</text>
+  <!-- O4 kutusunun içinden geçmesin diye sağdan dolaşır -->
+  <polyline points="110,270 110,290 232,290 232,700" class="v5"/>
+  <polyline points="80,270 80,306 222,306 222,740" class="gnd"/>
+  <text x="118" y="285" class="small">BEC + (kırmızı)</text>
+  <text x="118" y="320" class="small">BEC − (siyah)</text>
 
   <!-- PDB -> O4 güç -->
   <polyline points="40,62 14,62 14,470 40,470" class="bat"/>
@@ -86,7 +87,7 @@
   <rect x="40" y="430" width="170" height="100" class="box"/>
   <text x="125" y="458" text-anchor="middle" class="title">DJI O4 Air Unit</text>
   <text x="125" y="476" text-anchor="middle" class="small">Lite: giriş 3,7–13,2V</text>
-  <text x="125" y="491" text-anchor="middle" class="small">2S'ten doğrudan beslenir</text>
+  <text x="125" y="491" text-anchor="middle" class="small">PDB'den beslenir (2S)</text>
   <text x="125" y="512" text-anchor="middle" class="small">SBUS çıkışı + GND</text>
 
   <!-- O4 SBUS -> GP5 -->
@@ -94,7 +95,7 @@
   <text x="300" y="464" class="small">SBUS</text>
   <!-- O4 GND -> GND rayı -->
   <line x1="160" y1="530" x2="160" y2="740" class="gnd"/>
-  <text x="166" y="560" class="small">O4 SBUS GND</text>
+  <text x="154" y="560" class="small" text-anchor="end">O4 SBUS GND</text>
 
   <!-- Servo -->
   <rect x="240" y="570" width="140" height="70" class="box"/>
@@ -235,25 +236,25 @@
   <text x="1172" y="684" class="small" text-anchor="end">LED girişine</text>
 
   <!-- Raylar -->
-  <line x1="80" y1="700" x2="1180" y2="700" class="v5" stroke-width="4"/>
-  <line x1="110" y1="740" x2="1198" y2="740" class="gnd" stroke-width="4"/>
+  <line x1="232" y1="700" x2="1180" y2="700" class="v5" stroke-width="4"/>
+  <line x1="160" y1="740" x2="1198" y2="740" class="gnd" stroke-width="4"/>
   <text x="640" y="692" class="small" fill="#d62728">+5V rayı (ESC BEC)</text>
   <text x="640" y="760" class="small">Ortak GND rayı — tüm GND'ler birleşik</text>
 
   <!-- Bağlantı noktaları -->
   <g fill="#d62728">
-    <circle cx="80" cy="700" r="4"/><circle cx="285" cy="700" r="4"/><circle cx="545" cy="700" r="4"/>
+    <circle cx="232" cy="700" r="4"/><circle cx="285" cy="700" r="4"/><circle cx="545" cy="700" r="4"/>
     <circle cx="830" cy="700" r="4"/><circle cx="985" cy="700" r="4"/><circle cx="1180" cy="700" r="4"/>
   </g>
   <g fill="#111">
-    <circle cx="110" cy="740" r="4"/><circle cx="160" cy="740" r="4"/><circle cx="335" cy="740" r="4"/>
+    <circle cx="222" cy="740" r="4"/><circle cx="160" cy="740" r="4"/><circle cx="335" cy="740" r="4"/>
     <circle cx="635" cy="740" r="4"/><circle cx="895" cy="740" r="4"/><circle cx="1050" cy="740" r="4"/><circle cx="1198" cy="740" r="4"/>
   </g>
 
 
   <!-- Dipnot işaretleri -->
   <text x="186" y="37" class="fn">[16]</text>
-  <text x="214" y="442" class="fn">[5][13]</text>
+  <text x="240" y="444" class="fn">[5][13]</text>
   <text x="335" y="464" class="fn">[11]</text>
   <text x="590" y="668" class="fn">[6]</text>
   <text x="608" y="692" class="fn" text-anchor="end">[12]</text>
