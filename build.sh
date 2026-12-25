@@ -37,15 +37,21 @@ run_tests() {
     cmake -S "$ROOT/test" -B "$BUILD_HOST" >/dev/null
     cmake --build "$BUILD_HOST" -j"$(nproc)"
     ctest --test-dir "$BUILD_HOST" --output-on-failure
-    command -v cargo >/dev/null || die "cargo yok: rustup ile Rust kur (https://rustup.rs)"
-    info "Rust testleri çalışıyor"
-    cargo test --manifest-path "$HOST_MANIFEST"
+    if command -v cargo >/dev/null; then
+        info "Rust testleri çalışıyor"
+        cargo test --manifest-path "$HOST_MANIFEST"
+    else
+        info "cargo yok, Rust testleri atlandı (rustup: https://rustup.rs)"
+    fi
 }
 
 build_host() {
-    command -v cargo >/dev/null || die "cargo yok: rustup ile Rust kur (https://rustup.rs)"
+    if ! command -v cargo >/dev/null; then
+        echo "UYARI: cargo yok: rustup ile Rust kur (https://rustup.rs)" >&2
+        return 1
+    fi
     info "picoctl derleniyor"
-    cargo build --release --manifest-path "$HOST_MANIFEST"
+    cargo build --release --manifest-path "$HOST_MANIFEST" || return 1
 }
 
 pico_tty() {
@@ -109,6 +115,7 @@ flash_legacy() {
 
 monitor() {
     [ -x "$PICOCTL" ] || build_host || die "picoctl derlenemedi"
+    case "${1:-}" in /dev/*) set -- --port "$@" ;; esac
     "$PICOCTL" "$@" status
 }
 
@@ -117,7 +124,7 @@ case "${1:-build}" in
     test)    run_tests ;;
     all)     run_tests; build_fw ;;
     flash)   run_tests; build_fw; flash ;;
-    host)    build_host ;;
+    host)    build_host || die "picoctl derlenemedi" ;;
     monitor) shift; monitor "$@" ;;
     clean)   rm -rf "$BUILD" "$BUILD_HOST"; info "Temizlendi" ;;
     -h|--help|help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
