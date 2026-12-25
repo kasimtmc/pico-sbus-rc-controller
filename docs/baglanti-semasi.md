@@ -7,6 +7,7 @@
 | Pico 2 pini | Fiziksel pin | Bağlantı |
 |---|---|---|
 | GP5 (UART1 RX) | 7 | DJI O4 SBUS çıkışı |
+| GP10 | 14 | Fan MOSFET gate (100 Ω seri, 10 kΩ gate→GND) |
 | GP12 | 16 | Gimbal servo 1 sinyal (CH7) |
 | GP13 | 17 | Gimbal servo 2 sinyal (CH8, şimdilik kapalı: darbe üretmez) |
 | GP14 | 19 | Direksiyon servosu sinyal |
@@ -30,12 +31,29 @@
 
 Çipin VCC–GND pinleri arasına, çipe yakın 100 nF seramik kondansatör koy.
 
+## Fan sürücü (O4 soğutması)
+
+| Parça | Bağlantı |
+|---|---|
+| AO3400 (N-MOSFET, lojik seviye) Gate | 100 Ω üzerinden GP10; ayrıca 10 kΩ ile GND'ye |
+| AO3400 Source | GND |
+| AO3400 Drain | Fan − |
+| Fan + | +5V rayı |
+| 1N5819 Schottky diyot | Fan uçlarına ters: anot fan −, katot fan + |
+
+Fan 25–30 mm, 5V; O4'ün üstüne hava üfleyecek şekilde. Hız `config.h` içinde
+`FAN_DUTY_PCT` ile ayarlanır (varsayılan %100, açılışta hemen başlar; PWM 25 kHz).
+Firmware çalışmazsa 10 kΩ gate direnci MOSFET'i kapalı tutar.
+
 ## Güç
 
 - **Batarya → ESC:** kalın güç kabloları.
-- **ESC BEC (5V) → +5V rayı:** Pico VSYS, direksiyon ve gimbal servolarının +, 74AHCT125 VCC ve dört LED zincirinin +5V'u.
+- **ESC BEC (5V) → +5V rayı:** Pico VSYS, direksiyon ve gimbal servolarının +, fan +, 74AHCT125 VCC ve dört LED zincirinin +5V'u.
 - **Ortak GND:** ESC BEC −, Pico GND, tüm servoların −, O4 GND, 74AHCT125 GND ve LED GND'leri hepsi birleşik.
-- **DJI O4:** Güç doğrudan bataryadan alınır, BEC'ten değil. Modelin kabul ettiği giriş voltajını O4 etiketinden ya da DJI dokümanından kontrol et. Kablo renkleri ve pin sırası için DJI'ın pin şemasına bak.
+- **DJI O4 Air Unit Lite:** Giriş aralığı **3,7–13,2V**. 2S batarya (6,0–8,4V) bu aralıkta, o yüzden O4 doğrudan bataryadan beslenir, BEC'ten değil. Kablo renkleri ve pin sırası için DJI'ın pin şemasına bak.
+  - 3S'e geçersen tam şarjda 12,6V olur: limite yakın ama içinde. 4S ve üstünde mutlaka ayrı bir regülatör (ör. 9V BEC) kullan; 13,2V üstü ünitenin aşırı ısınmasına ve yanmasına yol açar.
+  - Uçuş kontrolcülerindeki "DJI" güç padleri çoğu zaman doğrudan batarya voltajı verir; Lite'ı oraya bağlamadan önce voltajı ölç.
+- **O4 ısınması:** Ünite pervane rüzgârıyla soğumak üzere tasarlanmış; arabada hava akışı yok. Fanı kullan, mümkünse soğutucu/CNC kasa ekle ve gövdede hava alan bir yere monte et.
 - **LED besleme girişi:** +5V ile GND arasına 470–1000 µF elektrolitik kondansatör koy.
 
 ## Dikkat

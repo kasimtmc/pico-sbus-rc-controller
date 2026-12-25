@@ -1,5 +1,6 @@
 #include "hw_pwm.h"
 #include "config.h"
+#include "fan.h"
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
 #include "hardware/pwm.h"
@@ -32,4 +33,15 @@ void hw_pwm_write(uint16_t steer_us, uint16_t throttle_us) {
 void hw_pwm_write_gimbal(uint16_t g1_us, uint16_t g2_us) {
     pwm_set_gpio_level(PIN_GIMBAL1, g1_us);
     pwm_set_gpio_level(PIN_GIMBAL2, g2_us);
+}
+
+void hw_fan_init(void) {
+    gpio_set_function(PIN_FAN, GPIO_FUNC_PWM);
+    uint slice = pwm_gpio_to_slice_num(PIN_FAN); /* GP10: slice 5, servolardan bağımsız */
+    uint16_t wrap = (uint16_t)(clock_get_hz(clk_sys) / FAN_PWM_HZ - 1); /* bölücü 1 */
+    pwm_config cfg = pwm_get_default_config();
+    pwm_config_set_wrap(&cfg, wrap);
+    pwm_init(slice, &cfg, false);
+    pwm_set_gpio_level(PIN_FAN, fan_pwm_level(FAN_DUTY_PCT, wrap));
+    pwm_set_enabled(slice, true);
 }

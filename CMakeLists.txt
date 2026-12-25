@@ -13,6 +13,7 @@ add_executable(rc_controller
     src/control.c
     src/lights.c
     src/debug.c
+    src/fan.c
     src/hw_sbus.c
     src/hw_pwm.c
     src/hw_ws2812.c

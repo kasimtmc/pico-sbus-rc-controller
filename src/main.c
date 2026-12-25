@@ -29,6 +29,7 @@ static void update_lights(const control_out_t *o, uint32_t now) {
 
 int main(void) {
     hw_pwm_init(); /* önce: servo/ESC hemen nötr görür */
+    hw_fan_init();
     stdio_init_all();
     hw_sbus_init();
     hw_ws2812_init();

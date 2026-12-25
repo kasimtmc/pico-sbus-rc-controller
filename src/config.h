@@ -7,6 +7,7 @@
 #define PIN_ESC 15   /* PWM7 B */
 #define PIN_GIMBAL1 12 /* PWM6 A */
 #define PIN_GIMBAL2 13 /* PWM6 B */
+#define PIN_FAN 10      /* PWM5 A, N-MOSFET gate (O4 soğutma fanı) */
 #define PIN_LED_CORNER {16, 17, 18, 19} /* ön sol, ön sağ, arka sol, arka sağ */
 
 /* ---------- SBUS ---------- */
@@ -85,6 +86,10 @@
     {ROLE_BOTH}, /* arka sol */ \
     {ROLE_BOTH}, /* arka sağ */ \
 }
+
+/* ---------- Fan (O4 Air Unit soğutması) ---------- */
+#define FAN_DUTY_PCT 100 /* 0 = kapalı, 100 = tam hız; açılışta hemen başlar */
+#define FAN_PWM_HZ 25000 /* duyulabilir aralığın üstü */
 
 /* ---------- Debug (USB seri port) ---------- */
 #define DEBUG_PRINT_ENABLED true

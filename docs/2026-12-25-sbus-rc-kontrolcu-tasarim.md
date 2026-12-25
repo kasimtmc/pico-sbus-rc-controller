@@ -37,13 +37,14 @@ Seçim kullanıcı tarafından tasarımcıya bırakıldı; 1 numara seçildi.
 | ESC | GP15 (PWM7 B) | 50 Hz |
 | Gimbal servo 1 | GP12 (PWM6 A) | 50 Hz |
 | Gimbal servo 2 | GP13 (PWM6 B) | 50 Hz, şimdilik kapalı |
+| O4 soğutma fanı | GP10 (PWM5 A) | 25 kHz, N-MOSFET üzerinden |
 | WS2812B ön sol | GP16 (PIO0 SM0) | her hatta 330 Ω seri direnç |
 | WS2812B ön sağ | GP17 (PIO0 SM1) | |
 | WS2812B arka sol | GP18 (PIO0 SM2) | |
 | WS2812B arka sağ | GP19 (PIO0 SM3) | |
 | Durum LED'i | Dahili LED | |
 
-- **Besleme:** ESC BEC 5V → Pico VSYS ve LED şeridi. Şerit girişine 470–1000 µF kondansatör.
+- **Besleme:** ESC BEC 5V → Pico VSYS, servolar, fan ve LED şeridi. O4 Air Unit Lite (3,7–13,2V) 2S bataryadan doğrudan. Şerit girişine 470–1000 µF kondansatör.
 - **Seviye:** 3.3V veri 5V WS2812B için sınırda; önerilen tek bir 74AHCT125 — 4 kanalı
   olduğu için dört köşe hattını birden çevirir. Kısa kabloda doğrudan da çoğunlukla çalışır.
 - **Akım:** Yazılımda global parlaklık sınırı (varsayılan %40). LED sayısı × parlaklık BEC
