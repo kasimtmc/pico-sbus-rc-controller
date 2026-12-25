@@ -1,7 +1,10 @@
 #include "pico/stdlib.h"
 #include "hardware/watchdog.h"
+#include "pico/stdio_usb.h"
+#include <stdio.h>
 #include "config.h"
 #include "control.h"
+#include "debug.h"
 #include "hw_pwm.h"
 #include "hw_sbus.h"
 #include "hw_ws2812.h"
@@ -39,6 +42,7 @@ int main(void) {
     control_state_t ctl;
     control_init(&ctl);
     uint32_t next_lights_ms = 0;
+    uint32_t next_debug_ms = 0;
 
     /* Döngü takılırsa (hard fault, kilitlenme) kart sıfırlanır: PWM durur, ESC kendi failsafe'ine geçer. */
     watchdog_enable(WATCHDOG_MS, true);
@@ -65,5 +69,14 @@ int main(void) {
             next_lights_ms = now + LIGHTS_UPDATE_MS;
             update_lights(&out, now);
         }
+#if DEBUG_PRINT_ENABLED
+        /* USB yazımı en fazla PICO_STDIO_USB_STDOUT_TIMEOUT_US (CMake'te 2 ms) bekler: watchdog'a takılmaz. */
+        if ((int32_t)(now - next_debug_ms) >= 0 && stdio_usb_connected()) {
+            next_debug_ms = now + DEBUG_PRINT_MS;
+            char line[DEBUG_LINE_MAX];
+            debug_format(line, sizeof line, &ctl.last, &out, ctl.armed);
+            fputs(line, stdout);
+        }
+#endif
     }
 }

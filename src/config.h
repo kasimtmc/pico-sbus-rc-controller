@@ -86,4 +86,8 @@
     {ROLE_BOTH}, /* arka sağ */ \
 }
 
+/* ---------- Debug (USB seri port) ---------- */
+#define DEBUG_PRINT_ENABLED true
+#define DEBUG_PRINT_MS 100 /* 10 satır/sn; sadece seri port açıkken yazılır */
+
 #endif

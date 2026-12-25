@@ -12,6 +12,7 @@ add_executable(rc_controller
     src/sbus.c
     src/control.c
     src/lights.c
+    src/debug.c
     src/hw_sbus.c
     src/hw_pwm.c
     src/hw_ws2812.c
@@ -19,6 +20,8 @@ add_executable(rc_controller
 pico_generate_pio_header(rc_controller ${CMAKE_CURRENT_LIST_DIR}/src/ws2812.pio)
 target_include_directories(rc_controller PRIVATE src)
 target_compile_options(rc_controller PRIVATE -Wall -Wextra)
+# USB çıktısı bilgisayar okumuyorsa en fazla 2 ms beklesin (varsayılan 500 ms watchdog'u tetiklerdi).
+target_compile_definitions(rc_controller PRIVATE PICO_STDIO_USB_STDOUT_TIMEOUT_US=2000)
 target_link_libraries(rc_controller
     pico_stdlib
     hardware_uart
