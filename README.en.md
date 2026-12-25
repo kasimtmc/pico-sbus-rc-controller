@@ -45,6 +45,7 @@ Onboard LED: slow blink = no signal, solid = linked, fast blink = failsafe.
 - Raspberry Pi Pico 2
 - DJI O4 Air Unit Lite + DJI radio (for the SBUS output)
 - 2S LiPo, ESC (with 5V BEC), steering servo, gimbal servos
+- Power distribution board (PDB): Matek Mini Power Hub V3.1 (distribution only on 2S)
 - WS2812B LEDs, 74AHCT125 level shifter, 330 Ω resistors, 470–1000 µF capacitor
 - 25–30 mm 5V fan, AO3400 N-MOSFET, 1N5819 diode, 100 Ω and 10 kΩ resistors
 
@@ -91,8 +92,13 @@ The numbers match the red `[n]` markers in the diagram.
 13. **O4 heating:** The unit overheats without propeller airflow. Use the fan and a heatsink, and
     mount it where the body gets airflow.
 14. **Battery negative:** Inside the ESC, battery − and BEC − are common; the O4's power negative
-    goes to the GND rail.
+    goes to the PDB − pad.
 15. **Testing:** On first power-up and after any setting change, test with the wheels off the ground.
+16. **PDB (Matek Mini Power Hub V3.1):** Input range is 9–26V (3S–6S). On 2S its 5V/12V BECs can't
+    regulate, so use it only for pad distribution: battery → `Batt`, ESC and O4 → ESC pads; the
+    5V rail stays on the ESC's BEC. On 3S the PDB's 5V output (3A) can power the Pico, LEDs and fan;
+    the ESC's BEC stays on the servos, and the + leads of the two 5V sources are never joined.
+    On 4S and above, power the O4 from the PDB's 12V output.
 
 ## Prebuilt firmware
 

@@ -52,10 +52,13 @@ Fan dönmüyorsa sırayla kontrol et:
 
 ## Güç
 
-- **Batarya → ESC:** kalın güç kabloları.
+- **Batarya → PDB → ESC:** kalın güç kabloları. PDB: Matek Mini Power Hub V3.1. Batarya `Batt` pedlerine, ESC bir ESC ped çiftine, O4'ün güç kablosu (+ ve −) başka bir ESC ped çiftine.
+  - PDB'nin girişi **9–26V (3S–6S)**. 2S'te (6,0–8,4V) 5V ve 12V BEC'leri regülasyonda kalamaz; bu çıkışlar boşta bırakılır, PDB sadece dağıtım yapar. Her ESC pedi sürekli 20A taşır.
+  - 3S'e geçersen PDB'nin 5V çıkışı (5,0V ±0,1V, sürekli 3A) Pico, LED'ler, fan ve 74AHCT125'i besleyebilir; ESC BEC'i sadece servolara kalır. İki 5V kaynağının + uçlarını birleştirme, sadece GND'ler ortak.
+  - 4S ve üstünde O4'ü batarya pedinden değil PDB'nin 12V çıkışından (2A) besle.
 - **ESC BEC (5V) → +5V rayı:** Pico VSYS, direksiyon ve gimbal servolarının +, fan +, 74AHCT125 VCC ve dört LED zincirinin +5V'u.
 - **Ortak GND:** ESC BEC −, Pico GND, tüm servoların −, O4 GND, 74AHCT125 GND ve LED GND'leri hepsi birleşik.
-- **DJI O4 Air Unit Lite:** Giriş aralığı **3,7–13,2V**. 2S batarya (6,0–8,4V) bu aralıkta, o yüzden O4 doğrudan bataryadan beslenir, BEC'ten değil. Kablo renkleri ve pin sırası için DJI'ın pin şemasına bak.
+- **DJI O4 Air Unit Lite:** Giriş aralığı **3,7–13,2V**. 2S batarya (6,0–8,4V) bu aralıkta, o yüzden O4 PDB'nin batarya voltajındaki pedinden beslenir, BEC'ten değil. Kablo renkleri ve pin sırası için DJI'ın pin şemasına bak.
   - 3S'e geçersen tam şarjda 12,6V olur: limite yakın ama içinde. 4S ve üstünde mutlaka ayrı bir regülatör (ör. 9V BEC) kullan; 13,2V üstü ünitenin aşırı ısınmasına ve yanmasına yol açar.
   - Uçuş kontrolcülerindeki "DJI" güç padleri çoğu zaman doğrudan batarya voltajı verir; Lite'ı oraya bağlamadan önce voltajı ölç.
 - **O4 ısınması:** Ünite pervane rüzgârıyla soğumak üzere tasarlanmış; arabada hava akışı yok. Fanı kullan, mümkünse soğutucu/CNC kasa ekle ve gövdede hava alan bir yere monte et.

@@ -42,6 +42,7 @@ Karttaki LED: yavaş yanıp sönme = sinyal yok, sabit = bağlı, hızlı yanıp
 - Raspberry Pi Pico 2
 - DJI O4 Air Unit Lite + DJI kumanda (SBUS çıkışı için)
 - 2S LiPo, ESC (5V BEC'li), direksiyon servosu, gimbal servoları
+- Güç dağıtım kartı (PDB): Matek Mini Power Hub V3.1 (2S'te sadece dağıtım için)
 - WS2812B LED'ler, 74AHCT125 seviye dönüştürücü, 330 Ω dirençler, 470–1000 µF kondansatör
 - 25–30 mm 5V fan, AO3400 N-MOSFET, 1N5819 diyot, 100 Ω ve 10 kΩ dirençler
 
@@ -84,9 +85,14 @@ Numaralar şemadaki kırmızı `[n]` işaretleriyle eşleşir.
 12. **Akım bütçesi:** Servolar, LED'ler (%40 parlaklık) ve fan birlikte BEC kapasitesini aşmamalı.
 13. **O4 ısınması:** Ünite pervane rüzgârı olmadan ısınır. Fan ve soğutucu kullan, gövdede hava
     alan bir yere monte et.
-14. **Batarya eksisi:** ESC içinde batarya − ile BEC − ortaktır; O4'ün güç eksisi GND rayına
+14. **Batarya eksisi:** ESC içinde batarya − ile BEC − ortaktır; O4'ün güç eksisi PDB − pedine
     bağlanır.
 15. **Test:** İlk açılışta ve ayar değişikliklerinden sonra tekerlekler havadayken test et.
+16. **PDB (Matek Mini Power Hub V3.1):** Girişi 9–26V'tur (3S–6S). 2S'te 5V/12V BEC'leri regüle
+    edemez, o yüzden sadece ped dağıtımı için kullan: batarya → `Batt`, ESC ve O4 → ESC pedleri;
+    5V rayı ESC BEC'inden beslenir. 3S'e geçersen PDB'nin 5V çıkışı (3A) Pico, LED'ler ve fanı
+    besleyebilir; ESC BEC'i servolarda kalır ve iki 5V kaynağının + uçları birleştirilmez.
+    4S ve üstünde O4'ü PDB'nin 12V çıkışından besle.
 
 ## Hazır firmware
 

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 1030" font-family="Helvetica, Arial, sans-serif" font-size="13">
-  <rect width="1220" height="1030" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 1060" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <rect width="1220" height="1060" fill="#ffffff"/>
   <style>
     .box { fill: #f6f7f9; stroke: #333; stroke-width: 1.5; rx: 6; }
     .pico { fill: #e8f3ea; stroke: #2e6b3a; stroke-width: 2; }
@@ -32,14 +32,26 @@
   </g>
 
   <!-- Batarya -->
-  <rect x="40" y="45" width="170" height="60" class="box"/>
-  <text x="125" y="72" text-anchor="middle" class="title">Batarya</text>
-  <text x="125" y="91" text-anchor="middle" class="small">2S LiPo (6,0–8,4V)</text>
+  <rect x="270" y="45" width="170" height="60" class="box"/>
+  <text x="355" y="72" text-anchor="middle" class="title">Batarya</text>
+  <text x="355" y="91" text-anchor="middle" class="small">2S LiPo (6,0–8,4V)</text>
 
-  <!-- Batarya -> ESC -->
-  <line x1="95" y1="105" x2="95" y2="160" class="bat"/>
-  <line x1="155" y1="105" x2="155" y2="160" class="batg"/>
-  <text x="101" y="138" class="small">+</text><text x="161" y="138" class="small">−</text>
+  <!-- Batarya -> PDB -->
+  <line x1="210" y1="62" x2="270" y2="62" class="bat"/>
+  <line x1="210" y1="90" x2="270" y2="90" class="batg"/>
+  <text x="222" y="56" class="small">Batt +</text><text x="222" y="84" class="small">Batt −</text>
+
+  <!-- PDB -->
+  <rect x="40" y="40" width="170" height="80" class="box"/>
+  <text x="125" y="58" text-anchor="middle" class="title">PDB</text>
+  <text x="125" y="74" text-anchor="middle" class="small">Matek Mini Power Hub V3.1</text>
+  <text x="125" y="89" text-anchor="middle" class="small">2S: sadece dağıtım</text>
+  <text x="125" y="104" text-anchor="middle" class="small">5V / 12V çıkışları boşta</text>
+
+  <!-- PDB -> ESC -->
+  <line x1="95" y1="120" x2="95" y2="160" class="bat"/>
+  <line x1="155" y1="120" x2="155" y2="160" class="batg"/>
+  <text x="101" y="145" class="small">ESC pedi +</text><text x="161" y="145" class="small">−</text>
 
   <!-- ESC -->
   <rect x="40" y="160" width="170" height="110" class="box"/>
@@ -65,9 +77,10 @@
   <text x="58" y="300" class="small" transform="rotate(-90 58 300)" text-anchor="end">BEC + (kırmızı)</text>
   <text x="128" y="300" class="small" transform="rotate(-90 128 300)" text-anchor="end">BEC − (siyah)</text>
 
-  <!-- Batarya -> O4 güç -->
-  <polyline points="40,75 22,75 22,470 40,470" class="bat"/>
-  <text x="26" y="400" class="small" transform="rotate(-90 26 400)">2S VBAT → O4 güç girişi</text>
+  <!-- PDB -> O4 güç -->
+  <polyline points="40,70 22,70 22,470 40,470" class="bat"/>
+  <polyline points="40,100 31,100 31,500 40,500" class="batg"/>
+  <text x="17" y="420" class="small" transform="rotate(-90 17 420)">PDB ESC pedi → O4 güç (+ / −)</text>
 
   <!-- DJI O4 -->
   <rect x="40" y="430" width="170" height="100" class="box"/>
@@ -81,7 +94,7 @@
   <text x="300" y="464" class="small">SBUS</text>
   <!-- O4 GND -> GND rayı -->
   <line x1="160" y1="530" x2="160" y2="740" class="gnd"/>
-  <text x="166" y="560" class="small">O4 GND (güç − dahil)</text>
+  <text x="166" y="560" class="small">O4 SBUS GND</text>
 
   <!-- Servo -->
   <rect x="240" y="570" width="140" height="70" class="box"/>
@@ -239,6 +252,7 @@
 
 
   <!-- Dipnot işaretleri -->
+  <text x="186" y="37" class="fn">[16]</text>
   <text x="214" y="442" class="fn">[5][13]</text>
   <text x="335" y="464" class="fn">[11]</text>
   <text x="590" y="668" class="fn">[6]</text>
@@ -280,7 +294,10 @@
   <text x="630" y="948" class="noten">[13]</text>
   <text x="662" y="948" class="note">O4 pervane rüzgârı olmadan ısınır: fan + soğutucu, gövdede hava alan bir yer.</text>
   <text x="630" y="970" class="noten">[14]</text>
-  <text x="662" y="970" class="note">ESC içinde batarya − ile BEC − ortaktır; O4'ün güç eksisi GND rayına bağlanır.</text>
+  <text x="662" y="970" class="note">ESC içinde batarya − ile BEC − ortaktır; O4'ün güç eksisi PDB − pedine bağlanır.</text>
   <text x="630" y="992" class="noten">[15]</text>
   <text x="662" y="992" class="note">İlk açılışta ve ayar değişikliklerinden sonra tekerlekler havada test et.</text>
+  <text x="40" y="1014" class="noten">[16]</text>
+  <text x="72" y="1014" class="note">PDB (Matek Mini Power Hub) girişi 9–26V (3S–6S). 2S'te 5V/12V BEC'leri regüle edemez: sadece ped dağıtımı için kullan, 5V'u ESC BEC'inden al.</text>
+  <text x="72" y="1036" class="note">3S'e geçersen PDB 5V'u (3A) Pico + LED + fanı besleyebilir; ESC BEC servolarda kalır, iki 5V'un + uçlarını birleştirme. 4S+ ile O4'ü PDB 12V çıkışından besle.</text>
 </svg>
