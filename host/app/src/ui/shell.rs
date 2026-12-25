@@ -1,6 +1,6 @@
 //! Kabuk: üstte bağlantı şeridi ve ayar bandı, solda gezinme, sağda seçili sayfa.
 
-use super::device_page::DevicePage;
+use super::device_page::{DevicePage, DeviceUi};
 use super::firmware_page::{FirmwarePage, FlashUi};
 use super::profiles_page::{ProfilesPage, ProfilesUi};
 use super::settings_page::{needs_leave_question, Leave, LeaveDialog, SettingsPage, SettingsUi};
@@ -76,6 +76,7 @@ pub fn Shell(
     let ui = remember(SettingsUi::new());
     let flash = remember(FlashUi::new());
     let profiles = remember(ProfilesUi::new());
+    let device = remember(DeviceUi::new());
     let conn = state.get();
     let shown = shown_page(&conn, selected.get());
     let st = status.get();
@@ -112,10 +113,11 @@ pub fn Shell(
     // Yöneticinin olayları: tek döngü, her sayfanın durumuna dağıtılır (sayfa seçili olmasa
     // da: güncelleme ve profil sonucu sayfadan çıkılınca da gelir).
     {
-        let (u, f, p, h, go, events) = (
+        let (u, f, p, d, h, go, events) = (
             ui.clone(),
             flash.clone(),
             profiles.clone(),
+            device.clone(),
             handle.clone(),
             go.clone(),
             handle.events.clone(),
@@ -127,6 +129,7 @@ pub fn Shell(
                 u.on_event(&e);
                 f.on_event(&e);
                 p.on_event(&e, &h);
+                d.on_event(&e);
                 if matches!(e, Event::Saved) {
                     if let Some(t) = u.pending_leave.get() {
                         u.pending_leave.set(None);
@@ -141,12 +144,13 @@ pub fn Shell(
 
     // Bağlantı koptuysa yarım düzenlemeler bırakılır (kart yeniden okununca ondan gelir).
     {
-        let (u, p) = (ui.clone(), profiles.clone());
+        let (u, p, d) = (ui.clone(), profiles.clone(), device.clone());
         LaunchedEffect(connected, {
             if !connected {
                 u.clear_edits();
                 u.pending_leave.set(None);
                 p.on_lost();
+                d.on_lost();
             }
         });
     }
@@ -234,6 +238,7 @@ pub fn Shell(
                                         status.get(),
                                         dark,
                                         on_dark_change.clone(),
+                                        device.clone(),
                                     );
                                 }
                                 Page::Profiles => {

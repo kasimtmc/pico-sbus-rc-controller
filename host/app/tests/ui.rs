@@ -275,6 +275,35 @@ fn cihaz_sayfasi_onayla_yeniden_baslatir() {
     });
 }
 
+/// Araç armed iken yeniden başlatma reddedilir: ret Cihaz sayfasında görünür.
+fn cihaz_sayfasi_armed_reddi_gorunur() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "cihaz-armed");
+    wait_connected(&rule);
+    rule.on_node_with_tag("nav-cihaz").perform_click();
+    wait(&rule, "yeniden başlat açık", || {
+        exists(&rule, has_test_tag("yeniden-baslat").and(test::is_enabled()))
+    });
+    dev.set_armed(true);
+    rule.on_node_with_tag("yeniden-baslat").perform_click();
+    rule.on_node_with_tag("onayla").perform_click();
+    wait(&rule, "ret metni Cihaz sayfasında", || {
+        exists(
+            &rule,
+            has_test_tag("cihaz-mesaji").and(has_text_exactly(
+                &["Araç hareket halinde: gazı ortala"],
+                false,
+            )),
+        )
+    });
+    assert!(!dev.requests().contains(&Request::Reboot));
+    // BOOTSEL de aynı; yeni istekte eski metin silinip yenisi gelir.
+    rule.on_node_with_tag("bootsel").perform_click();
+    rule.on_node_with_tag("onayla").perform_click();
+    wait(&rule, "BOOTSEL reddi", || has_tag(&rule, "cihaz-mesaji"));
+    assert!(!dev.requests().contains(&Request::RebootBootsel));
+}
+
 /// Tema seçimi `ayarlar.json`'a yazılır ve sonraki açılışta okunur.
 fn tema_secimi_hatirlanir() {
     let path = {
@@ -1086,6 +1115,10 @@ fn main() {
         (
             "cihaz_sayfasi_onayla_yeniden_baslatir",
             cihaz_sayfasi_onayla_yeniden_baslatir,
+        ),
+        (
+            "cihaz_sayfasi_armed_reddi_gorunur",
+            cihaz_sayfasi_armed_reddi_gorunur,
         ),
         ("gruplar_ve_diger", gruplar_ve_diger),
         ("kaydirici_set_gonderir", kaydirici_set_gonderir),

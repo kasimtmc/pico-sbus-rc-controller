@@ -1,11 +1,62 @@
 //! Cihaz sayfası: kart bilgileri, yeniden başlatma / BOOTSEL (onaylı) ve tema anahtarı.
+//!
+//! Komutların sonucu ([`DeviceUi`]) kabukta tutulur: ret (ör. ARMED) kabuğun tek olay
+//! döngüsünden gelir ve bu sayfada gösterilir.
 
-use crate::conn::{Command, ConnState, ManagerHandle};
+use crate::conn::{Command, ConnState, Event, ManagerHandle};
 use crate::Res;
 use kompoz::prelude::*;
 use picolink::Status;
 use std::rc::Rc;
 use std::sync::Arc;
+
+/// Cihaz sayfasının kabukta tutulan durumu.
+#[derive(Clone)]
+pub struct DeviceUi {
+    /// Bu sayfadan `Reboot`/`Bootsel` gönderildi, sonucu bekleniyor (kart yeniden başlayınca
+    /// bağlantı düşer: [`DeviceUi::on_lost`]).
+    pending: MutableState<bool>,
+    /// Kartın reddi ya da hata metni.
+    pub note: MutableState<Option<String>>,
+}
+
+impl Default for DeviceUi {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DeviceUi {
+    pub fn new() -> Self {
+        DeviceUi {
+            pending: mutable_state_of(false),
+            note: mutable_state_of(None),
+        }
+    }
+
+    /// Bu sayfanın komutunu gönderir; eski metin silinir.
+    pub fn send(&self, h: &ManagerHandle, cmd: Command) {
+        self.note.set(None);
+        self.pending.set(true);
+        h.send(cmd);
+    }
+
+    /// Yöneticiden gelen olay: bekleyen komut reddedildiyse (ARMED'de `ConfigDenied`, başka
+    /// hatada `Info`) metni tutulur. Başka sayfaların olaylarına dokunmaz.
+    pub fn on_event(&self, e: &Event) {
+        if let Event::ConfigDenied(t) | Event::Info(t) = e {
+            if self.pending.get() {
+                self.pending.set(false);
+                self.note.set(Some(t.clone()));
+            }
+        }
+    }
+
+    /// Bağlantı düştü (yeniden başlatma başarılıysa da düşer): bekleyen komut kalmaz.
+    pub fn on_lost(&self) {
+        self.pending.set(false);
+    }
+}
 
 /// Açık olan onay sorusu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +89,9 @@ pub fn DevicePage(
     status: Option<Status>,
     dark: bool,
     on_dark_change: impl Fn(bool) + 'static,
+    ui: DeviceUi,
 ) {
+    let note = ui.note.get();
     let mut ask = remember(mutable_state_of(Ask::None));
     let connected = matches!(conn, ConnState::Connected(_));
     let none = string_resource(Res::string::deger_yok());
@@ -110,6 +163,14 @@ pub fn DevicePage(
                     );
                 },
             );
+            if let Some(t) = note.clone() {
+                Text(
+                    t,
+                    color = MaterialTheme::color_scheme().error,
+                    style = MaterialTheme::typography().body_medium,
+                    modifier = Modifier.test_tag("cihaz-mesaji"),
+                );
+            }
             Spacer(Modifier.height(8.dp()));
             Row(
                 horizontal_arrangement = Arrangement::spaced_by(12.dp()),
@@ -146,14 +207,14 @@ pub fn DevicePage(
             )
         };
         let cancel = string_resource(Res::string::vazgec());
-        let h = handle.clone();
+        let (h, u) = (handle.clone(), ui.clone());
         AlertDialog(
             on_dismiss_request = ask = Ask::None,
             confirm_button = {
-                let (h, cmd) = (h.clone(), cmd.clone());
+                let (h, u, cmd) = (h.clone(), u.clone(), cmd.clone());
                 TextButton(
                     on_click = {
-                        h.send(cmd.clone());
+                        u.send(&h, cmd.clone());
                         ask = Ask::None;
                     },
                     modifier = Modifier.test_tag("onayla"),
@@ -170,5 +231,31 @@ pub fn DevicePage(
             title = Some(Rc::new(move || Text(title.clone()))),
             text = Some(Rc::new(move || Text(text.clone()))),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn yalniz_bekleyen_komutun_reddi_tutulur() {
+        let ui = DeviceUi::new();
+        // Başka sayfanın reddi buraya düşmez.
+        ui.on_event(&Event::ConfigDenied("x".into()));
+        assert_eq!(ui.note.get(), None);
+        ui.pending.set(true);
+        ui.on_event(&Event::ConfigDenied("Araç hareket halinde: gazı ortala".into()));
+        assert_eq!(
+            ui.note.get(),
+            Some("Araç hareket halinde: gazı ortala".to_string())
+        );
+        assert!(!ui.pending.get());
+        // Kart yeniden başladı: bekleyen kalmaz, sonraki bilgi buraya düşmez.
+        ui.note.set(None);
+        ui.pending.set(true);
+        ui.on_lost();
+        ui.on_event(&Event::Info("y".into()));
+        assert_eq!(ui.note.get(), None);
     }
 }
