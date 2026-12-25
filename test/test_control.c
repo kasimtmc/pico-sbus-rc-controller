@@ -280,6 +280,66 @@ static void test_runtime_failsafe_ms(void) {
     CHECK_EQ(control_update(&s, 301, &cfg, false).link, LINK_FAILSAFE);
 }
 
+static void test_config_mode_holds_esc_neutral(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    control_state_t s; control_init(&s);
+    arm(&s, 0, &cfg);
+    CHECK(s.armed);
+    sbus_frame_t f = frame(RAW_MID, RAW_MAX);
+    feed(&s, &f, 0, &cfg);
+    control_out_t o = control_update(&s, 0, &cfg, true);
+    CHECK_EQ(o.throttle_us, 1500);
+    CHECK(!s.armed);
+    CHECK(!o.braking);
+}
+
+static void test_config_mode_steering_live(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame(RAW_MAX, RAW_MID);
+    feed(&s, &f, 0, &cfg);
+    CHECK_EQ(control_update(&s, 0, &cfg, true).steer_us, 2000);
+    cfg.steer.trim_us = 20;
+    f = frame(RAW_MID, RAW_MID);
+    feed(&s, &f, 0, &cfg);
+    CHECK_EQ(control_update(&s, 0, &cfg, true).steer_us, 1520);
+}
+
+static void test_config_mode_blocks_arming(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame(RAW_MID, RAW_MID);
+    feed(&s, &f, 0, &cfg);
+    control_update(&s, 0, &cfg, true);
+    CHECK(!s.armed);
+}
+
+static void test_config_exit_requires_neutral_to_rearm(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame(RAW_MID, RAW_MAX);
+    feed(&s, &f, 0, &cfg);
+    control_update(&s, 0, &cfg, true);
+    CHECK_EQ(control_update(&s, 0, &cfg, false).throttle_us, 1500);
+    CHECK(!s.armed);
+    f = frame(RAW_MID, RAW_MID);
+    feed(&s, &f, 10, &cfg);
+    control_update(&s, 10, &cfg, false);
+    CHECK(s.armed);
+    f = frame(RAW_MID, RAW_MAX);
+    feed(&s, &f, 20, &cfg);
+    CHECK(control_update(&s, 20, &cfg, false).throttle_us > 1500);
+}
+
+static void test_config_mode_failsafe_still_works(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame(RAW_MID, RAW_MID);
+    feed(&s, &f, 0, &cfg);
+    CHECK_EQ(control_update(&s, 0, &cfg, true).link, LINK_OK);
+    CHECK_EQ(control_update(&s, 200, &cfg, true).link, LINK_FAILSAFE);
+}
+
 int main(void) {
     RUN(test_map_endpoints);
     RUN(test_map_clamps_out_of_range);
@@ -306,5 +366,10 @@ int main(void) {
     RUN(test_failsafe_then_clean_frames_without_update_disarms);
     RUN(test_runtime_channel_map);
     RUN(test_runtime_failsafe_ms);
+    RUN(test_config_mode_holds_esc_neutral);
+    RUN(test_config_mode_steering_live);
+    RUN(test_config_mode_blocks_arming);
+    RUN(test_config_exit_requires_neutral_to_rearm);
+    RUN(test_config_mode_failsafe_still_works);
     return TEST_RESULT();
 }

@@ -60,7 +60,6 @@ static int8_t turn_from_us(uint16_t us, const settings_t *cfg) {
 }
 
 control_out_t control_update(control_state_t *s, uint32_t now_ms, const settings_t *cfg, bool config_mode) {
-    (void)config_mode; /* Task 3 */
     const uint8_t gimbal_ch[2] = {cfg->ch.gimbal1, cfg->ch.gimbal2};
     control_out_t o = {
         .steer_us = US_NEUTRAL, .throttle_us = US_NEUTRAL, .link = LINK_NONE,
@@ -85,7 +84,9 @@ control_out_t control_update(control_state_t *s, uint32_t now_ms, const settings
 
     uint16_t thr_in = sbus_to_us(s->last.ch[cfg->ch.throttle]);
     int32_t thr_dev = (int32_t)thr_in - US_NEUTRAL;
-    if (!s->armed && thr_dev >= -cfg->arm_deadband_us && thr_dev <= cfg->arm_deadband_us) {
+    if (config_mode) {
+        s->armed = false; /* ayar modu: arm yok, ESC nötr; çıkışta gaz nötre gelmeden arm olmaz */
+    } else if (!s->armed && thr_dev >= -cfg->arm_deadband_us && thr_dev <= cfg->arm_deadband_us) {
         s->armed = true; /* gaz nötr görüldü: kilit açılır */
     }
     if (s->armed) {
