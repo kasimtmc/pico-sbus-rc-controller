@@ -21,3 +21,5 @@ host_test(test_fan ${SRC}/fan.c)
 
 host_test(test_frame ${SRC}/crc.c ${SRC}/cobs.c ${SRC}/frame.c)
 target_compile_definitions(test_frame PRIVATE VECTORS="${CMAKE_CURRENT_SOURCE_DIR}/vectors/frames.txt")
+
+host_test(test_params ${SRC}/params.c ${SRC}/settings.c)
