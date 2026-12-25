@@ -54,11 +54,11 @@
   <text x="101" y="145" class="small">ESC pedi +</text><text x="161" y="145" class="small">−</text>
 
   <!-- ESC -->
-  <rect x="40" y="160" width="170" height="110" class="box"/>
-  <text x="125" y="190" text-anchor="middle" class="title">ESC</text>
-  <text x="125" y="208" text-anchor="middle" class="small">BEC çıkışı 5V olmalı</text>
-  <text x="125" y="224" text-anchor="middle" class="small">3 telli kablo:</text>
-  <text x="125" y="240" text-anchor="middle" class="small">sinyal / + / −</text>
+  <rect x="60" y="160" width="150" height="110" class="box"/>
+  <text x="135" y="190" text-anchor="middle" class="title">ESC</text>
+  <text x="135" y="208" text-anchor="middle" class="small">BEC çıkışı 5V olmalı</text>
+  <text x="135" y="224" text-anchor="middle" class="small">3 telli kablo:</text>
+  <text x="135" y="240" text-anchor="middle" class="small">sinyal / + / −</text>
 
   <!-- Motor -->
   <rect x="250" y="170" width="120" height="55" class="box"/>
@@ -74,13 +74,13 @@
   <!-- ESC BEC -> raylar -->
   <line x1="80" y1="270" x2="80" y2="700" class="v5"/>
   <line x1="110" y1="270" x2="110" y2="740" class="gnd"/>
-  <text x="58" y="300" class="small" transform="rotate(-90 58 300)" text-anchor="end">BEC + (kırmızı)</text>
+  <text x="76" y="300" class="small" transform="rotate(-90 76 300)" text-anchor="end">BEC + (kırmızı)</text>
   <text x="128" y="300" class="small" transform="rotate(-90 128 300)" text-anchor="end">BEC − (siyah)</text>
 
   <!-- PDB -> O4 güç -->
-  <polyline points="40,70 22,70 22,470 40,470" class="bat"/>
-  <polyline points="40,100 31,100 31,500 40,500" class="batg"/>
-  <text x="17" y="420" class="small" transform="rotate(-90 17 420)">PDB ESC pedi → O4 güç (+ / −)</text>
+  <polyline points="40,62 14,62 14,470 40,470" class="bat"/>
+  <polyline points="40,96 26,96 26,500 40,500" class="batg"/>
+  <text x="46" y="422" class="small" transform="rotate(-90 46 422)">PDB pedi → O4 güç (ESC'ye bağlı değil)</text>
 
   <!-- DJI O4 -->
   <rect x="40" y="430" width="170" height="100" class="box"/>
