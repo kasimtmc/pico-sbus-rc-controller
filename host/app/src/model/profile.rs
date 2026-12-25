@@ -115,12 +115,18 @@ impl ProfileStore {
         Self { dir }
     }
 
-    fn path_of(&self, ad: &str) -> PathBuf {
+    fn path_of(&self, ad: &str) -> io::Result<PathBuf> {
         let clean: String = ad
             .chars()
             .filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
             .collect();
-        self.dir.join(format!("{clean}.json"))
+        if clean.trim().is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Profil adı boş olamaz",
+            ));
+        }
+        Ok(self.dir.join(format!("{clean}.json")))
     }
 
     /// Klasördeki tüm profiller (dosya adına göre sıralı); okunamayanlar `Err` olarak.
@@ -138,18 +144,23 @@ impl ProfileStore {
 
     pub fn save(&self, p: &Profile) -> io::Result<()> {
         std::fs::create_dir_all(&self.dir)?;
-        write_file(&self.path_of(&p.ad), p)
+        write_file(&self.path_of(&p.ad)?, p)
     }
 
     pub fn delete(&self, ad: &str) -> io::Result<()> {
-        std::fs::remove_file(self.path_of(ad))
+        std::fs::remove_file(self.path_of(ad)?)
     }
 
     pub fn rename(&self, eski: &str, yeni: &str) -> io::Result<()> {
-        let mut p = read_file(&self.path_of(eski))
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        let (old, new) = (self.path_of(eski)?, self.path_of(yeni)?);
+        if old != new && new.exists() {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                format!("\"{yeni}\" adlı profil zaten var"),
+            ));
+        }
+        let mut p = read_file(&old).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         p.ad = yeni.to_string();
-        let (old, new) = (self.path_of(eski), self.path_of(yeni));
         self.save(&p)?;
         if old != new {
             std::fs::remove_file(old)?;
@@ -170,12 +181,21 @@ impl ProfileStore {
 fn read_file(path: &Path) -> Result<Profile, String> {
     let text =
         std::fs::read_to_string(path).map_err(|e| format!("{} okunamadı: {e}", path.display()))?;
-    Profile::parse(&text)
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    Profile::parse(&text).map_err(|e| format!("{name}: {e}"))
 }
 
 fn write_file(path: &Path, p: &Profile) -> io::Result<()> {
     let text = serde_json::to_string_pretty(p).map_err(io::Error::other)?;
-    std::fs::write(path, text)
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, path).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
 }
 
 /// Profili karta uygularken bir parametrenin akıbeti.
@@ -189,6 +209,8 @@ pub enum DiffItem {
     },
     UnknownOnCard(String),
     TypeMismatch(String),
+    /// Kartın bu parametrenin değeri henüz okunmadı; atlanır.
+    UnreadOnCard(String),
     OutOfRange {
         name: String,
         value: i32,
@@ -223,11 +245,12 @@ pub fn diff(p: &Profile, card: &CardParams) -> Vec<DiffItem> {
             continue;
         }
         match card.values.get(&desc.id) {
+            None => out.push(DiffItem::UnreadOnCard(name.clone())),
             Some(&cv) if cv == value => {}
-            cv => out.push(DiffItem::Change {
+            Some(&cv) => out.push(DiffItem::Change {
                 name: name.clone(),
                 id: desc.id,
-                card: cv.copied().unwrap_or(desc.default),
+                card: cv,
                 profile: value,
             }),
         }
@@ -237,22 +260,23 @@ pub fn diff(p: &Profile, card: &CardParams) -> Vec<DiffItem> {
 
 /// `Change`'lerin gönderim sırası: önce aralığı genişleten, sonra diğerleri, en son
 /// daraltan min/max yazımları; böylece kartta min > max ara durumu oluşmaz.
-pub fn apply_order(changes: &[DiffItem], _card: &CardParams) -> Vec<(u16, i32)> {
+pub fn apply_order(changes: &[DiffItem], card: &CardParams) -> Vec<(u16, i32)> {
     let (mut widen, mut other, mut narrow) = (Vec::new(), Vec::new(), Vec::new());
     for c in changes {
         let DiffItem::Change {
             name,
             id,
-            card,
+            card: seen,
             profile,
         } = c
         else {
             continue;
         };
+        let current = card.values.get(id).copied().unwrap_or(*seen);
         let entry = (*id, *profile);
         let is_min = name.ends_with(".min");
         let is_max = name.ends_with(".max");
-        if (is_min && profile < card) || (is_max && profile > card) {
+        if (is_min && *profile < current) || (is_max && *profile > current) {
             widen.push(entry);
         } else if is_min || is_max {
             narrow.push(entry);
@@ -398,6 +422,67 @@ mod tests {
             vec![(2, 2000), (1, 1600)]
         );
         assert_eq!(order_for(1000, 2000, 900, 1100), vec![(1, 900), (2, 1100)]);
+        // ikisi de eski min'in altına iner
+        assert_eq!(order_for(1000, 2000, 600, 800), vec![(1, 600), (2, 800)]);
+        // yalnız bir sınır oynar
+        assert_eq!(order_for(1000, 2000, 1000, 1500), vec![(2, 1500)]);
+        assert_eq!(order_for(1000, 2000, 1200, 2000), vec![(1, 1200)]);
+    }
+
+    #[test]
+    fn okunmamis_deger_atlanir_ve_sira_karttan_gelir() {
+        let mut c = card();
+        let mut p = Profile::from_card("p", "f", &c, "t");
+        p.parametreler.get_mut("thr.fwd_pct").unwrap().deger = Value::from(80);
+        c.values.remove(&4);
+        assert_eq!(
+            diff(&p, &c),
+            vec![DiffItem::UnreadOnCard("thr.fwd_pct".into())]
+        );
+        // Change.card yanlış olsa da sınıflama card.values'a göre yapılır
+        let mut c2 = card();
+        c2.values.insert(2, 1400);
+        let ch = [
+            DiffItem::Change {
+                name: "steer.min".into(),
+                id: 1,
+                card: 0,
+                profile: 1200,
+            },
+            DiffItem::Change {
+                name: "steer.max".into(),
+                id: 2,
+                card: 9999,
+                profile: 1500,
+            },
+        ];
+        // max 1400->1500 genişletir, min 1000->1200 daraltır
+        assert_eq!(apply_order(&ch, &c2), vec![(2, 1500), (1, 1200)]);
+    }
+
+    #[test]
+    fn rename_cakisma_ve_bos_ad() {
+        let dir = tmp_dir();
+        let st = ProfileStore::new(dir.clone());
+        st.save(&Profile::from_card("ab", "f", &card(), "t"))
+            .unwrap();
+        st.save(&Profile::from_card("x", "f", &card(), "t"))
+            .unwrap();
+        let e = st.rename("x", "a/b").unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
+        assert!(dir.join("x.json").exists());
+        let e = st
+            .save(&Profile::from_card("/:*", "f", &card(), "t"))
+            .unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidInput);
+        let e = st.rename("x", "?").unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidInput);
+        std::fs::write(dir.join("bozuk.json"), "{").unwrap();
+        let errs: Vec<String> = st.list().into_iter().filter_map(Result::err).collect();
+        assert_eq!(errs.len(), 1);
+        assert!(errs[0].contains("bozuk.json"), "{}", errs[0]);
+        assert!(!dir.join("x.json.tmp").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
