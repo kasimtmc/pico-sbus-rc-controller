@@ -1,0 +1,85 @@
+#include "control.h"
+#include "config.h"
+
+static const chan_cfg_t steer_cfg = STEER_CFG;
+static const chan_cfg_t throttle_cfg = THROTTLE_CFG;
+
+static int32_t clamp(int32_t v, int32_t lo, int32_t hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+
+uint16_t sbus_to_us(uint16_t raw) {
+    int32_t us = US_MIN + ((int32_t)raw - SBUS_RAW_MIN) * (US_MAX - US_MIN) / (SBUS_RAW_MAX - SBUS_RAW_MIN);
+    return (uint16_t)clamp(us, US_MIN, US_MAX);
+}
+
+uint16_t apply_channel(uint16_t us, const chan_cfg_t *cfg) {
+    int32_t v = us;
+    if (cfg->reverse) {
+        v = 2 * US_NEUTRAL - v;
+    }
+    v += cfg->trim_us;
+    return (uint16_t)clamp(v, cfg->min_us, cfg->max_us);
+}
+
+uint16_t apply_throttle_limit(uint16_t us, uint8_t fwd_pct, uint8_t rev_pct) {
+    int32_t d = (int32_t)us - US_NEUTRAL;
+    d = d * (d >= 0 ? fwd_pct : rev_pct) / 100;
+    return (uint16_t)(US_NEUTRAL + d);
+}
+
+void control_init(control_state_t *s) {
+    *s = (control_state_t){0};
+}
+
+void control_on_frame(control_state_t *s, const sbus_frame_t *f, uint32_t now_ms) {
+    if (f->failsafe) {
+        s->last.failsafe = true; /* kanal verisi güvenilmez: sadece bayrağı tut */
+        return;
+    }
+    if (f->frame_lost) {
+        return; /* geçerli sayılmaz, bağlantıyı yenilemez */
+    }
+    s->last = *f;
+    s->have_frame = true;
+    s->last_valid_ms = now_ms;
+}
+
+static int8_t turn_from_us(uint16_t us) {
+    if (us < SWITCH_LOW_US) return -1;
+    if (us > SWITCH_HIGH_US) return 1;
+    return 0;
+}
+
+control_out_t control_update(control_state_t *s, uint32_t now_ms) {
+    control_out_t o = {
+        .steer_us = US_NEUTRAL, .throttle_us = US_NEUTRAL, .link = LINK_NONE,
+        .braking = false, .headlights = false, .turn = 0,
+    };
+    if (!s->have_frame) {
+        s->armed = false;
+        return o;
+    }
+    if (s->last.failsafe || (uint32_t)(now_ms - s->last_valid_ms) > FAILSAFE_MS) {
+        s->armed = false;
+        o.link = LINK_FAILSAFE;
+        return o;
+    }
+    o.link = LINK_OK;
+
+    o.steer_us = apply_channel(sbus_to_us(s->last.ch[CH_STEER]), &steer_cfg);
+
+    uint16_t thr_in = sbus_to_us(s->last.ch[CH_THROTTLE]);
+    int32_t thr_dev = (int32_t)thr_in - US_NEUTRAL;
+    if (!s->armed && thr_dev >= -ARM_DEADBAND_US && thr_dev <= ARM_DEADBAND_US) {
+        s->armed = true; /* gaz nötr görüldü: kilit açılır */
+    }
+    if (s->armed) {
+        o.throttle_us = apply_throttle_limit(apply_channel(thr_in, &throttle_cfg), THROTTLE_FWD_PCT, THROTTLE_REV_PCT);
+    }
+    o.braking = o.throttle_us < US_NEUTRAL - ARM_DEADBAND_US;
+
+    o.headlights = sbus_to_us(s->last.ch[CH_LIGHTS]) > US_NEUTRAL;
+    o.turn = turn_from_us(sbus_to_us(s->last.ch[CH_TURN]));
+    return o;
+}

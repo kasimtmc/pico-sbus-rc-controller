@@ -13,3 +13,4 @@ function(host_test name)
 endfunction()
 
 host_test(test_sbus ${SRC}/sbus.c)
+host_test(test_control ${SRC}/control.c)

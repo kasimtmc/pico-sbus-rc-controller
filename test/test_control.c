@@ -1,0 +1,177 @@
+#include <stdint.h>
+#include <stdbool.h>
+#include "check.h"
+#include "config.h"
+#include "control.h"
+
+#define RAW_MIN 172
+#define RAW_MID 992
+#define RAW_MAX 1811
+
+static sbus_frame_t frame(uint16_t steer, uint16_t thr) {
+    sbus_frame_t f = {0};
+    for (int i = 0; i < SBUS_NUM_CH; i++) f.ch[i] = RAW_MID;
+    f.ch[CH_STEER] = steer;
+    f.ch[CH_THROTTLE] = thr;
+    return f;
+}
+
+/* Feeds a neutral frame at t and runs update so the state is armed. */
+static void arm(control_state_t *s, uint32_t t) {
+    sbus_frame_t f = frame(RAW_MID, RAW_MID);
+    control_on_frame(s, &f, t);
+    control_update(s, t);
+}
+
+static void test_map_endpoints(void) {
+    CHECK_EQ(sbus_to_us(172), 1000);
+    CHECK_EQ(sbus_to_us(1811), 2000);
+    int mid = sbus_to_us(992);
+    CHECK(mid >= 1499 && mid <= 1501);
+}
+
+static void test_map_clamps_out_of_range(void) {
+    CHECK_EQ(sbus_to_us(0), 1000);
+    CHECK_EQ(sbus_to_us(2047), 2000);
+}
+
+static void test_apply_channel(void) {
+    chan_cfg_t rev = {0, 1000, 2000, true};
+    CHECK_EQ(apply_channel(1600, &rev), 1400);
+    chan_cfg_t trim = {20, 1000, 2000, false};
+    CHECK_EQ(apply_channel(1500, &trim), 1520);
+    chan_cfg_t lim = {0, 1100, 2000, false};
+    CHECK_EQ(apply_channel(1000, &lim), 1100);
+}
+
+static void test_throttle_limit(void) {
+    CHECK_EQ(apply_throttle_limit(2000, 50, 100), 1750);
+    CHECK_EQ(apply_throttle_limit(1000, 100, 50), 1250);
+    CHECK_EQ(apply_throttle_limit(1500, 50, 50), 1500);
+}
+
+static void test_link_none_at_boot(void) {
+    control_state_t s; control_init(&s);
+    control_out_t o = control_update(&s, 0);
+    CHECK_EQ(o.link, LINK_NONE);
+    CHECK_EQ(o.steer_us, 1500);
+    CHECK_EQ(o.throttle_us, 1500);
+}
+
+static void test_arms_on_neutral(void) {
+    control_state_t s; control_init(&s);
+    arm(&s, 0);
+    CHECK(s.armed);
+    sbus_frame_t f = frame(RAW_MID, RAW_MAX);
+    control_on_frame(&s, &f, 10);
+    control_out_t o = control_update(&s, 10);
+    CHECK_EQ(o.link, LINK_OK);
+    CHECK_EQ(o.throttle_us, 2000);
+}
+
+static void test_no_arm_when_throttle_held(void) {
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame(RAW_MAX, RAW_MAX);
+    control_on_frame(&s, &f, 0);
+    control_out_t o = control_update(&s, 0);
+    CHECK(!s.armed);
+    CHECK_EQ(o.throttle_us, 1500);
+    CHECK_EQ(o.steer_us, 2000);
+}
+
+static void test_failsafe_timeout(void) {
+    control_state_t s; control_init(&s);
+    arm(&s, 0);
+    CHECK_EQ(control_update(&s, 99).link, LINK_OK);
+    control_out_t o = control_update(&s, 101);
+    CHECK_EQ(o.link, LINK_FAILSAFE);
+    CHECK_EQ(o.steer_us, 1500);
+    CHECK_EQ(o.throttle_us, 1500);
+}
+
+static void test_failsafe_bit_immediate(void) {
+    control_state_t s; control_init(&s);
+    arm(&s, 0);
+    sbus_frame_t f = frame(RAW_MAX, RAW_MAX);
+    f.failsafe = true;
+    control_on_frame(&s, &f, 10);
+    control_out_t o = control_update(&s, 10);
+    CHECK_EQ(o.link, LINK_FAILSAFE);
+    CHECK_EQ(o.throttle_us, 1500);
+    CHECK_EQ(o.steer_us, 1500);
+}
+
+static void test_frame_lost_frames_do_not_refresh_link(void) {
+    control_state_t s; control_init(&s);
+    arm(&s, 0);
+    for (uint32_t t = 20; t <= 120; t += 20) {
+        sbus_frame_t f = frame(RAW_MID, RAW_MID);
+        f.frame_lost = true;
+        control_on_frame(&s, &f, t);
+    }
+    CHECK_EQ(control_update(&s, 120).link, LINK_FAILSAFE);
+}
+
+static void test_rearm_requires_neutral_after_failsafe(void) {
+    control_state_t s; control_init(&s);
+    arm(&s, 0);
+    CHECK_EQ(control_update(&s, 200).link, LINK_FAILSAFE);
+    sbus_frame_t f = frame(RAW_MID, RAW_MAX);
+    control_on_frame(&s, &f, 200);
+    control_out_t o = control_update(&s, 200);
+    CHECK_EQ(o.link, LINK_OK);
+    CHECK_EQ(o.throttle_us, 1500);
+    arm(&s, 210);
+    CHECK(s.armed);
+    f = frame(RAW_MID, RAW_MAX);
+    control_on_frame(&s, &f, 220);
+    CHECK_EQ(control_update(&s, 220).throttle_us, 2000);
+}
+
+static void test_switches(void) {
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame(RAW_MID, RAW_MID);
+    f.ch[CH_LIGHTS] = RAW_MAX;
+    f.ch[CH_TURN] = RAW_MIN;
+    control_on_frame(&s, &f, 0);
+    control_out_t o = control_update(&s, 0);
+    CHECK(o.headlights);
+    CHECK_EQ(o.turn, -1);
+    f.ch[CH_LIGHTS] = RAW_MIN;
+    f.ch[CH_TURN] = RAW_MAX;
+    control_on_frame(&s, &f, 10);
+    o = control_update(&s, 10);
+    CHECK(!o.headlights);
+    CHECK_EQ(o.turn, 1);
+    f.ch[CH_TURN] = RAW_MID;
+    control_on_frame(&s, &f, 20);
+    CHECK_EQ(control_update(&s, 20).turn, 0);
+}
+
+static void test_braking_flag(void) {
+    control_state_t s; control_init(&s);
+    arm(&s, 0);
+    sbus_frame_t f = frame(RAW_MID, RAW_MIN);
+    control_on_frame(&s, &f, 10);
+    CHECK(control_update(&s, 10).braking);
+    f = frame(RAW_MID, RAW_MID);
+    control_on_frame(&s, &f, 20);
+    CHECK(!control_update(&s, 20).braking);
+}
+
+int main(void) {
+    RUN(test_map_endpoints);
+    RUN(test_map_clamps_out_of_range);
+    RUN(test_apply_channel);
+    RUN(test_throttle_limit);
+    RUN(test_link_none_at_boot);
+    RUN(test_arms_on_neutral);
+    RUN(test_no_arm_when_throttle_held);
+    RUN(test_failsafe_timeout);
+    RUN(test_failsafe_bit_immediate);
+    RUN(test_frame_lost_frames_do_not_refresh_link);
+    RUN(test_rearm_requires_neutral_after_failsafe);
+    RUN(test_switches);
+    RUN(test_braking_flag);
+    return TEST_RESULT();
+}
