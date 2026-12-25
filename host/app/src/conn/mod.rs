@@ -6,5 +6,6 @@ mod manager;
 
 pub use device::{DeviceSource, SerialDevices};
 pub use manager::{
-    Command, ConnState, Connected, Event, Manager, ManagerHandle, Page, PROFILE_LOST,
+    Command, ConnState, Connected, Event, FlashFail, Manager, ManagerHandle, Page,
+    PROFILE_LOST,
 };

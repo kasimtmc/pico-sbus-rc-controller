@@ -2,7 +2,7 @@
 //! Bekleyişler durum akışını / olay kanalını zaman aşımıyla yoklar; uzun uyku yok.
 
 use pico_rc_app::conn::{
-    Command, ConnState, Connected, DeviceSource, Event, Manager, ManagerHandle, Page,
+    Command, ConnState, Connected, DeviceSource, Event, FlashFail, Manager, ManagerHandle, Page,
 };
 use pico_rc_app::model::text::nack_text;
 use picolink::fake::FakeDevice;
@@ -700,4 +700,42 @@ fn iki_flash_ilki_bitince_hala_suruyor() {
     assert!(!h.handle().is_flashing());
     assert_eq!(copies.load(Ordering::SeqCst), 2);
     let _ = std::fs::remove_file(&uf2);
+}
+
+/// Yükleme tamam ama kart başka protokol ana sürümüyle döndü: başarısızlık değil, "yüklendi
+/// ama uyumsuz" olarak bildirilir.
+#[test]
+fn flash_sonrasi_protokol_uyumsuz() {
+    let (src, mut h) = H::new(device());
+    let d = h.dev.clone();
+    let d2 = h.dev.clone();
+    let env = FlashEnv {
+        find_boot_drive: Box::new(|| Some(PathBuf::from("/mnt/RP2350"))),
+        wait_for_boot_drive: Box::new(|_| None),
+        find_ports: Box::new(|| vec![PORT.to_string()]),
+        open_link: Box::new(move |_| Link::with_transport(d.transport())),
+        trigger_1200_baud: Box::new(|_| Ok(())),
+        copy_uf2: Box::new(move |_, _| {
+            // Yeni firmware başka protokol ana sürümü konuşur.
+            d2.set_proto_major(2);
+            Ok(())
+        }),
+        sync: Box::new(|| {}),
+        sleep: Box::new(|_| {}),
+    };
+    h.h = Some(Manager::start_with_flash_env(src, env));
+    h.connected();
+    let uf2 = temp_uf2_named("uyumsuz");
+    h.send(Command::Flash(uf2.clone()));
+    let ev = h.events_until("FlashDone", |e| matches!(e, Event::FlashDone(_)));
+    let _ = std::fs::remove_file(&uf2);
+    match ev.last().unwrap() {
+        Event::FlashDone(Err(FlashFail::Mismatch(t))) => {
+            assert!(
+                t.starts_with("Yükleme tamam, kart geri geldi ama protokol uyumsuz"),
+                "{t}"
+            );
+        }
+        e => panic!("{e:?}"),
+    }
 }

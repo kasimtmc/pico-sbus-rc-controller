@@ -5,7 +5,7 @@
 //! gelir, şerit ve pencere kapatma sorusu da onu okur.
 
 use super::theme;
-use crate::conn::{Command, ConnState, Event, ManagerHandle};
+use crate::conn::{Command, ConnState, Event, FlashFail, ManagerHandle};
 use crate::model::text::{error_text, flash_step_text};
 use crate::Res;
 use kompoz::filekit::{remember_file_picker_launcher, FileKitType, PlatformFile};
@@ -42,8 +42,8 @@ pub struct FlashUi {
     pub running: MutableState<bool>,
     /// Gelen adımların metinleri, sırayla.
     pub steps: MutableState<Vec<String>>,
-    /// Son güncellemenin hatası.
-    pub error: MutableState<Option<String>>,
+    /// Son güncellemenin hatası (ya da "yüklendi ama protokol uyumsuz").
+    pub error: MutableState<Option<FlashFail>>,
     pub file: MutableState<Option<SelectedUf2>>,
     /// Güncelleme sürerken pencere kapatılmak istendi: soru açık.
     pub close_ask: MutableState<bool>,
@@ -283,9 +283,15 @@ pub fn FirmwarePage(
     }
 }
 
-/// Güncelleme hatası: kırmızı bant (kartın reddi de burada, ör. ARMED).
+/// Güncelleme hatası: kırmızı bant (kartın reddi de burada, ör. ARMED). Yükleme olup kart
+/// başka protokolle döndüyse başlık "yapılamadı" demez.
 #[kompozable]
-fn ErrorBand(text: String) {
+fn ErrorBand(fail: FlashFail) {
+    let title = match &fail {
+        FlashFail::Failed(_) => string_resource(Res::string::fw_basarisiz()),
+        FlashFail::Mismatch(_) => string_resource(Res::string::fw_yuklendi_uyumsuz()),
+    };
+    let text = fail.text().to_string();
     let tone = theme::alarm();
     Column(
         modifier = Modifier
@@ -296,7 +302,7 @@ fn ErrorBand(text: String) {
         vertical_arrangement = Arrangement::spaced_by(4.dp()),
         content = {
             Text(
-                string_resource(Res::string::fw_basarisiz()),
+                title.clone(),
                 color = tone.fg,
                 style = MaterialTheme::typography().title_small,
             );
@@ -320,9 +326,14 @@ mod tests {
         assert_eq!(ui.current(), Some("UF2 denetleniyor".to_string()));
         ui.on_event(&Event::Flash(FlashStep::WaitingForBoard));
         assert_eq!(ui.current(), Some("Kart bekleniyor".to_string()));
-        ui.on_event(&Event::FlashDone(Err("x".into())));
+        ui.on_event(&Event::FlashDone(Err(FlashFail::Failed("x".into()))));
         assert!(!ui.running.get());
-        assert_eq!(ui.error.get(), Some("x".to_string()));
+        assert_eq!(ui.error.get(), Some(FlashFail::Failed("x".into())));
+        // Yüklendi ama protokol uyumsuz: ayrı tutulur (başlık "yapılamadı" demez).
+        ui.running.set(true);
+        ui.on_event(&Event::FlashDone(Err(FlashFail::Mismatch("y".into()))));
+        assert!(!ui.running.get());
+        assert_eq!(ui.error.get(), Some(FlashFail::Mismatch("y".into())));
         assert_eq!(ui.current(), None);
     }
 

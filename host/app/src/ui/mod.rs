@@ -130,7 +130,7 @@ struct OffUiThreadDrop {
     handle: Option<Arc<ManagerHandle>>,
 }
 
-/// Kapanan yöneticinin iş parçacığı ve "güncelleme sürüyor" bayrağı.
+/// Kapanan yöneticinin iş parçacığı ve "güncelleme sürüyor" sayacı.
 static SHUTDOWN: Mutex<Option<(JoinHandle<()>, Arc<AtomicUsize>)>> = Mutex::new(None);
 
 /// Güncelleme sürerken kapanışta en çok bu kadar beklenir. `flash_firmware`'in kendi süre
@@ -220,6 +220,18 @@ fn wait_thread(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Kapatma sorusunun söylediği süre kapanışın beklediği üst sınırla aynı.
+    #[test]
+    fn kapatma_metni_bekleme_suresiyle_uyumlu() {
+        let xml = include_str!("../../resources/values/strings.xml");
+        let line = xml
+            .lines()
+            .find(|l| l.contains("name=\"kapat_guncelleme_aciklama\""))
+            .unwrap();
+        assert_eq!(FLASH_SHUTDOWN_WAIT, Duration::from_secs(120));
+        assert!(line.contains("en çok iki dakika"), "{line}");
+    }
 
     #[test]
     fn guncelleme_surerken_kapanis_bekler() {

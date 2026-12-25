@@ -68,6 +68,18 @@ pub fn error_text(e: &Error) -> String {
     }
 }
 
+/// Firmware güncellemesinin hata metni. Kart yeni firmware'le geri gelip başka protokol
+/// ana sürümü konuşuyorsa yükleme olmuştur: bu söylenir (picoctl'deki gibi).
+pub fn flash_error_text(e: &Error) -> String {
+    match e {
+        Error::ProtoMismatch { device, host } => format!(
+            "Yükleme tamam, kart geri geldi ama protokol uyumsuz: kartın protokolü {device}.x, \
+             bu uygulamanınki {host}.x; uygulamayı ya da firmware'i güncelleyin"
+        ),
+        e => error_text(e),
+    }
+}
+
 /// Alıcı bağlantı durumunun metni.
 pub fn link_text(l: LinkState) -> &'static str {
     match l {
@@ -172,6 +184,20 @@ mod tests {
             profile: 1
         })
         .is_none());
+    }
+
+    #[test]
+    fn guncelleme_hatasi_metni() {
+        let t = flash_error_text(&Error::ProtoMismatch { device: 2, host: 1 });
+        assert!(
+            t.starts_with("Yükleme tamam, kart geri geldi ama protokol uyumsuz: "),
+            "{t}"
+        );
+        assert!(t.contains("2.x") && t.contains("1.x"), "{t}");
+        assert_eq!(
+            flash_error_text(&Error::Timeout),
+            error_text(&Error::Timeout)
+        );
     }
 
     #[test]

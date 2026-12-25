@@ -108,7 +108,7 @@
     <string name="serit_guncelleniyor">Firmware güncelleniyor: %1$s</string>
     <string name="serit_guncelleniyor_ipucu">Kabloyu çekmeyin; kart yeniden başlayınca kendiliğinden bağlanılır.</string>
     <string name="kapat_guncelleme_soru">Firmware güncellemesi sürüyor</string>
-    <string name="kapat_guncelleme_aciklama">Kopyalama yarıda kesilirse kart BOOTSEL'de, flash'ı yarım yazılmış kalır ve yalnız BOOTSEL düğmesiyle kurtarılır. Pencereyi yine de kapatırsanız uygulama güncelleme bitene kadar (en çok yaklaşık bir dakika) arka planda bekler.</string>
+    <string name="kapat_guncelleme_aciklama">Kopyalama yarıda kesilirse kart BOOTSEL'de, flash'ı yarım yazılmış kalır ve yalnız BOOTSEL düğmesiyle kurtarılır. Pencereyi yine de kapatırsanız uygulama güncelleme bitene kadar (en çok iki dakika) arka planda bekler.</string>
     <string name="kapat_bekle">Bekle</string>
     <string name="kapat_yine_de">Yine de kapat</string>
 
@@ -165,4 +165,5 @@
     <string name="fw_armed">Araç armed!</string>
     <string name="fw_ilerleme">İlerleme</string>
     <string name="fw_basarisiz">Güncelleme yapılamadı</string>
+    <string name="fw_yuklendi_uyumsuz">Firmware yüklendi, ama kart bu uygulamayla konuşamıyor</string>
 </resources>

@@ -4,7 +4,7 @@
 use super::device::DeviceSource;
 use crate::model::card::CardParams;
 use crate::model::profile::{apply_order, DiffItem};
-use crate::model::text::error_text;
+use crate::model::text::{error_text, flash_error_text};
 use kompoz::coroutines::{BufferOverflow, Channel, MutableStateFlow};
 use picolink::{
     flash_firmware, ConfigSession, DeviceInfo, Error, FlashEnv, FlashStep, Link, NackCode,
@@ -127,8 +127,26 @@ pub enum Event {
         saved: bool,
     },
     Flash(FlashStep),
-    FlashDone(Result<String, String>),
+    /// Güncelleme bitti: kartın yeni firmware sürümü ya da neden olmadığı.
+    FlashDone(Result<String, FlashFail>),
     Info(String),
+}
+
+/// Güncelleme neden tamamlanmadı.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FlashFail {
+    /// Yükleme olmadı ya da olup olmadığı bilinmiyor (metin).
+    Failed(String),
+    /// Yükleme tamam, kart geri geldi ama başka protokol ana sürümü konuşuyor (metin).
+    Mismatch(String),
+}
+
+impl FlashFail {
+    pub fn text(&self) -> &str {
+        match self {
+            FlashFail::Failed(t) | FlashFail::Mismatch(t) => t,
+        }
+    }
 }
 
 /// Yöneticiyi başlatan yer.
@@ -872,9 +890,12 @@ impl<S: DeviceSource> Worker<S> {
         });
         // Sayaç: bu güncelleme bitti; kuyrukta başka `Flash` varsa hâlâ sürüyor sayılır.
         self.flashing.fetch_sub(1, Ordering::SeqCst);
-        self.emit(Event::FlashDone(
-            r.map(|d| d.fw_version).map_err(|e| error_text(&e)),
-        ));
+        self.emit(Event::FlashDone(r.map(|d| d.fw_version).map_err(|e| {
+            match e {
+                Error::ProtoMismatch { .. } => FlashFail::Mismatch(flash_error_text(&e)),
+                e => FlashFail::Failed(flash_error_text(&e)),
+            }
+        })));
         self.next_find = Instant::now();
     }
 
