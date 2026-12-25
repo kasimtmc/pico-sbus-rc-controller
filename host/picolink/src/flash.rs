@@ -85,7 +85,8 @@ fn expect_ack(r: Result<Response>) -> Result<()> {
 const DRIVE_WAIT: Duration = Duration::from_secs(15);
 const BUTTON_WAIT: Duration = Duration::from_secs(30);
 const POLL: Duration = Duration::from_millis(500);
-const BOARD_POLLS: u32 = 30; // 30 x 500 ms = 15 s
+const BOARD_WAIT: Duration = Duration::from_secs(15);
+const HELLO_T: Duration = Duration::from_millis(500);
 
 /// Updates the firmware: check the UF2, get the board into BOOTSEL (copying
 /// directly when the drive is already there), copy, then wait up to 15 s for
@@ -110,17 +111,21 @@ pub fn flash_firmware(
     (env.sync)();
     progress(FlashStep::WaitingForBoard);
 
-    for _ in 0..BOARD_POLLS {
+    // Budget counted through the env so the total stays about 15 s: every
+    // poll costs the sleep, plus the hello timeout when a hello failed.
+    let mut elapsed = Duration::ZERO;
+    while elapsed < BOARD_WAIT {
         (env.sleep)(POLL);
+        elapsed += POLL;
         let Some(port) = (env.find_ports)().into_iter().next() else { continue };
         let Ok(link) = (env.open_link)(&port) else { continue };
-        match link.hello(Duration::from_millis(500)) {
+        match link.hello(HELLO_T) {
             Ok(d) => {
                 progress(FlashStep::Done(d.clone()));
                 return Ok(d);
             }
             Err(e @ Error::ProtoMismatch { .. }) => return Err(e),
-            Err(_) => {}
+            Err(_) => elapsed += HELLO_T,
         }
     }
     Err(Error::Other(
@@ -144,12 +149,17 @@ fn enter_bootsel(
         match link {
             Some(l) => {
                 progress(FlashStep::EnteringBootselProtocol);
-                // If the board refuses (e.g. armed), fall through to the button prompt.
-                if reboot_flow(|r| l.request(r, Duration::from_millis(1000)), Request::RebootBootsel).is_ok() {
-                    progress(FlashStep::WaitingForDrive);
-                    if let Some(d) = (env.wait_for_boot_drive)(DRIVE_WAIT) {
-                        return Ok(d);
+                match reboot_flow(|r| l.request(r, Duration::from_millis(1000)), Request::RebootBootsel) {
+                    Ok(()) => {
+                        progress(FlashStep::WaitingForDrive);
+                        if let Some(d) = (env.wait_for_boot_drive)(DRIVE_WAIT) {
+                            return Ok(d);
+                        }
                     }
+                    // The board refused (e.g. ARMED): report it, no 1200 baud / button prompt.
+                    Err(e @ Error::Nack(_)) => return Err(e),
+                    // Other errors: fall through to the button prompt.
+                    Err(_) => {}
                 }
             }
             None => {
@@ -281,7 +291,17 @@ mod tests {
         link_ok: bool,
         trigger_err: bool,
     ) -> FlashEnv {
-        let device = dev();
+        env_with(calls, drive_now, drive_after_wait, link_ok, trigger_err, dev())
+    }
+
+    fn env_with(
+        calls: &Arc<Mutex<Calls>>,
+        drive_now: bool,
+        drive_after_wait: bool,
+        link_ok: bool,
+        trigger_err: bool,
+        device: FakeDevice,
+    ) -> FlashEnv {
         let drive = PathBuf::from("/mnt/RP2350");
         let c = calls.clone();
         let (d1, d2) = (drive.clone(), drive);
@@ -425,5 +445,55 @@ mod tests {
         let (r, _) = run(&mut e, &f, None);
         let msg = r.unwrap_err().to_string();
         assert!(msg.contains("kart 15 sn içinde geri gelmedi"), "{msg}");
+    }
+
+    #[test]
+    fn protokol_yolu_calisirsa_1200_baud_kullanilmaz() {
+        let calls = Arc::new(Mutex::new(Calls::default()));
+        let mut e = env(&calls, false, true, true, false);
+        let f = temp_uf2(true);
+        let (r, steps) = run(&mut e, &f, Some("/dev/ttyACM0"));
+        assert!(r.is_ok(), "{r:?}");
+        assert_eq!(
+            kinds(&steps),
+            ["Checking", "Protocol", "Drive", "Copying", "Board", "Done"]
+        );
+        let c = calls.lock().unwrap();
+        assert!(c.triggers.is_empty());
+        assert_eq!(c.waits, [Duration::from_secs(15)]);
+    }
+
+    #[test]
+    fn armed_kart_nack_doner_ve_devam_etmez() {
+        let calls = Arc::new(Mutex::new(Calls::default()));
+        let device = dev();
+        device.set_armed(true);
+        let mut e = env_with(&calls, false, true, true, false, device);
+        let f = temp_uf2(true);
+        let (r, steps) = run(&mut e, &f, Some("/dev/ttyACM0"));
+        assert!(matches!(r, Err(Error::Nack(NackCode::Armed))), "{r:?}");
+        let k = kinds(&steps);
+        assert!(!k.contains(&"Button") && !k.contains(&"1200"), "{steps:?}");
+        let c = calls.lock().unwrap();
+        assert!(c.triggers.is_empty() && c.copies.is_empty() && c.waits.is_empty());
+    }
+
+    #[test]
+    fn kart_bekleme_15_sn_ile_sinirli() {
+        let calls = Arc::new(Mutex::new(Calls::default()));
+        let mut e = env(&calls, true, false, false, false);
+        e.find_ports = Box::new(|| vec!["/dev/ttyACM0".into()]);
+        e.open_link = Box::new(|_| {
+            // Board present but silent: hello times out every poll.
+            let d = FakeDevice::new(vec![]);
+            let t = d.transport();
+            d.disconnect();
+            Link::with_transport(t)
+        });
+        let f = temp_uf2(true);
+        let (r, _) = run(&mut e, &f, None);
+        assert!(r.is_err());
+        let n = calls.lock().unwrap().sleeps;
+        assert!(n <= 15, "{n} uyku: 15 sn'yi aşmamalı");
     }
 }
