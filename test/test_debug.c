@@ -13,13 +13,13 @@ static void test_debug_line_contents(void) {
     CHECK(strstr(buf, "link=OK") != NULL);
     CHECK(strstr(buf, "arm=1") != NULL);
     CHECK(strstr(buf, "ch=172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187") != NULL);
-    CHECK(strstr(buf, "dir=1600") != NULL);
-    CHECK(strstr(buf, "gaz=1400") != NULL);
+    CHECK(strstr(buf, "steer=1600") != NULL);
+    CHECK(strstr(buf, "thr=1400") != NULL);
     CHECK(strstr(buf, "g1=1550") != NULL);
     CHECK(strstr(buf, "g2=0") != NULL);
-    CHECK(strstr(buf, "far=1") != NULL);
-    CHECK(strstr(buf, "sinyal=L") != NULL);
-    CHECK(strstr(buf, "fren=1") != NULL);
+    CHECK(strstr(buf, "lights=1") != NULL);
+    CHECK(strstr(buf, "turn=L") != NULL);
+    CHECK(strstr(buf, "brake=1") != NULL);
     CHECK_EQ(buf[n - 1], '\n');
 }
 
@@ -27,10 +27,10 @@ static void test_debug_link_names(void) {
     sbus_frame_t f = {0};
     control_out_t o = {0};
     char buf[DEBUG_LINE_MAX];
-    o.link = LINK_NONE;     debug_format(buf, sizeof buf, &f, &o, false); CHECK(strstr(buf, "link=YOK") != NULL);
+    o.link = LINK_NONE;     debug_format(buf, sizeof buf, &f, &o, false); CHECK(strstr(buf, "link=NONE") != NULL);
     o.link = LINK_FAILSAFE; debug_format(buf, sizeof buf, &f, &o, false); CHECK(strstr(buf, "link=FAILSAFE") != NULL);
-    o.turn = 1;             debug_format(buf, sizeof buf, &f, &o, false); CHECK(strstr(buf, "sinyal=R") != NULL);
-    o.turn = 0;             debug_format(buf, sizeof buf, &f, &o, false); CHECK(strstr(buf, "sinyal=-") != NULL);
+    o.turn = 1;             debug_format(buf, sizeof buf, &f, &o, false); CHECK(strstr(buf, "turn=R") != NULL);
+    o.turn = 0;             debug_format(buf, sizeof buf, &f, &o, false); CHECK(strstr(buf, "turn=-") != NULL);
 }
 
 static void test_debug_never_overflows_small_buffer(void) {

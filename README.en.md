@@ -171,14 +171,14 @@ The build stops with an error if an endpoint is outside 1000–2000 µs or a thr
 With `./build.sh monitor`, a line like this arrives every 100 ms:
 
 ```
-link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... dir=1500 gaz=1000 g1=1500 g2=0 far=1 sinyal=L fren=1
+link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=1500 g2=0 lights=1 turn=L brake=1
 ```
 
-- `link`: `YOK` (no link) / `OK` / `FAILSAFE`
+- `link`: `NONE` (no link) / `OK` / `FAILSAFE`
 - `arm`: whether the arming lock is open
 - `ch`: raw SBUS values of all 16 channels (for calibration; typical range 172–1811)
-- Then the outputs: `dir` steering, `gaz` throttle, `g1`/`g2` gimbal (µs), `far` headlights,
-  `sinyal` turn signal (`L`/`R`/`-`), `fren` brake
+- Then the outputs: `steer` steering, `thr` throttle, `g1`/`g2` gimbal (µs), `lights` headlights,
+  `turn` turn signal (`L`/`R`/`-`), `brake` brake
 
 Lines are only written while the serial port is open. A USB write blocks for at most 2 ms, so
 the control loop never stalls even if the port is left open and unread.

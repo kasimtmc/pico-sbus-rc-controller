@@ -164,13 +164,14 @@ durur.
 `./build.sh monitor` ile her 100 ms'de bir şu satır gelir:
 
 ```
-link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... dir=1500 gaz=1000 g1=1500 g2=0 far=1 sinyal=L fren=1
+link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=1500 g2=0 lights=1 turn=L brake=1
 ```
 
-- `link`: `YOK` / `OK` / `FAILSAFE`
+- `link`: `NONE` (sinyal yok) / `OK` / `FAILSAFE`
 - `arm`: gaz kilidi açık mı
 - `ch`: 16 kanalın ham SBUS değerleri (kalibrasyon için; tipik aralık 172–1811)
-- Sonrası çıkışlar: direksiyon, gaz ve gimbal µs değerleri, far, sinyal, fren
+- Sonrası çıkışlar: `steer` direksiyon, `thr` gaz, `g1`/`g2` gimbal (µs), `lights` farlar,
+  `turn` sinyal (`L`/`R`/`-`), `brake` fren
 
 Satırlar sadece seri port açıkken yazılır. USB yazımı en fazla 2 ms bekler, böylece port
 açık bırakılıp okunmasa bile kontrol döngüsü takılmaz.

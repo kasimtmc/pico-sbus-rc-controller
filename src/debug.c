@@ -6,7 +6,7 @@ static const char *link_name(link_t l) {
     case LINK_OK: return "OK";
     case LINK_FAILSAFE: return "FAILSAFE";
     case LINK_NONE:
-    default: return "YOK";
+    default: return "NONE";
     }
 }
 
@@ -27,7 +27,7 @@ int debug_format(char *buf, size_t n, const sbus_frame_t *f, const control_out_t
     for (int i = 0; i < SBUS_NUM_CH; i++) {
         APPEND(i ? ",%u" : "%u", (unsigned)f->ch[i]);
     }
-    APPEND(" dir=%u gaz=%u g1=%u g2=%u far=%d sinyal=%c fren=%d\n",
+    APPEND(" steer=%u thr=%u g1=%u g2=%u lights=%d turn=%c brake=%d\n",
            (unsigned)o->steer_us, (unsigned)o->throttle_us,
            (unsigned)o->gimbal_us[0], (unsigned)o->gimbal_us[1],
            o->headlights ? 1 : 0, o->turn < 0 ? 'L' : (o->turn > 0 ? 'R' : '-'),
