@@ -17,3 +17,6 @@ host_test(test_control ${SRC}/control.c)
 host_test(test_lights ${SRC}/lights.c)
 host_test(test_debug ${SRC}/debug.c)
 host_test(test_fan ${SRC}/fan.c)
+
+host_test(test_frame ${SRC}/crc.c ${SRC}/cobs.c ${SRC}/frame.c)
+target_compile_definitions(test_frame PRIVATE VECTORS="${CMAKE_CURRENT_SOURCE_DIR}/vectors/frames.txt")
