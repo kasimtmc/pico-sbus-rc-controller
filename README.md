@@ -56,12 +56,31 @@ Karttaki LED: yavaş yanıp sönme = sinyal yok, sabit = bağlı, hızlı yanıp
 
 Ayrıntılı bağlantılar, güç dağıtımı ve fan sürücüsü: [docs/baglanti-semasi.md](docs/baglanti-semasi.md)
 
-> **O4 Air Unit Lite giriş aralığı 3,7–13,2V'tur.** 2S bataryadan doğrudan beslenir. 4S ve
-> üstünde ayrı bir regülatör şarttır. Uçuş kontrolcülerindeki "DJI" padleri çoğu zaman
-> doğrudan batarya voltajı verir, bağlamadan önce ölç.
->
-> **Pico VSYS en fazla 5,5V alır.** ESC'nin BEC'i 5V'tan yüksekse Pico ve LED'ler için ayrı
-> bir 5V regülatör kullan.
+### Dikkat edilmesi gerekenler
+
+Numaralar şemadaki kırmızı `[n]` işaretleriyle eşleşir.
+
+1. **Fan:** GP10 ile MOSFET gate'i arasına 100 Ω seri direnç koy; gate ile GND arasına 10 kΩ.
+2. **Fan:** Fanın artısı 5V rayına, eksisi MOSFET'in drain bacağına bağlanır.
+3. **Fan:** MOSFET'in source bacağı GND'ye bağlanır. Fan dönmezse önce 1–3'ü kontrol et.
+4. **Fan:** 1N5819 diyot fan uçlarına ters bağlanır: katot fan +, anot fan −.
+5. **O4 Air Unit Lite:** Giriş aralığı 3,7–13,2V'tur. 2S bataryadan doğrudan beslenir; 4S ve
+   üstünde ayrı regülatör şarttır. Uçuş kontrolcüsünün "DJI" padine bağlamadan önce voltajı ölç.
+6. **Pico VSYS:** En fazla 5,5V alır. ESC'nin BEC'i 5V'tan yüksekse Pico ve LED'ler için ayrı
+   bir 5V regülatör kullan.
+7. **Ortak GND:** ESC, Pico, servolar, O4, 74AHCT125, LED'ler ve fanın GND'leri birleşik olmalı.
+8. **Kondansatörler:** LED besleme girişine 470–1000 µF; 74AHCT125'in VCC–GND pinleri arasına
+   100 nF.
+9. **74AHCT125:** OE pinleri (1, 4, 10, 13) GND'ye bağlanmalı, boşta bırakılmamalı.
+10. **LED veri hattı:** 330 Ω dirençleri ve seviye dönüştürücüyü LED girişine yakın koy; veri
+    kablosu kısa olsun.
+11. **SBUS:** Pico'ya güç gelmeden SBUS hattına sinyal verme.
+12. **Akım bütçesi:** Servolar, LED'ler (%40 parlaklık) ve fan birlikte BEC kapasitesini aşmamalı.
+13. **O4 ısınması:** Ünite pervane rüzgârı olmadan ısınır. Fan ve soğutucu kullan, gövdede hava
+    alan bir yere monte et.
+14. **Batarya eksisi:** ESC içinde batarya − ile BEC − ortaktır; O4'ün güç eksisi GND rayına
+    bağlanır.
+15. **Test:** İlk açılışta ve ayar değişikliklerinden sonra tekerlekler havadayken test et.
 
 ## Kurulum
 
@@ -95,7 +114,7 @@ sudo usermod -aG uucp $USER
 yoksa BOOTSEL düğmesine basılı tutarak kartı takmanı 30 saniye bekler, `RP2350` sürücüsünü
 bağlar ve `.uf2` dosyasını kopyalar.
 
-İlk denemelerde ve ayar değişikliklerinden sonra **tekerlekleri havaya kaldır.**
+İlk denemelerde ve ayar değişikliklerinden sonra **tekerlekleri havaya kaldır** (dipnot 15).
 
 ## Ayarlar
 
