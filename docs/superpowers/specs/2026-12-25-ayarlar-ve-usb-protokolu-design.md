@@ -243,6 +243,9 @@ kumandayı kapatmadan yapılabilmesi için ayrı bir **ayar modu** var:
   - Tampon doluysa `STATUS` mesajı atlanır. Yanıtlar için yer ayrılır.
 - **Protokol sürümü:** Bilgisayar `DEVICE_INFO`'daki protokol sürümünü kontrol eder. Ana
   sürüm farklıysa bağlanmayı reddeder.
+- **İleriye uyumluluk:** Aynı ana sürüm içinde mesajlar sadece sona alan eklenerek büyür.
+  Bilgisayar, cihazdan gelen mesajlarda bilinen uzunluktan uzun yükü kabul eder ve fazlasını
+  yok sayar (kısa yük reddedilir); cihaz, bilgisayardan gelen mesajlarda tam uzunluk ister.
 
 ## Firmware güncelleme
 

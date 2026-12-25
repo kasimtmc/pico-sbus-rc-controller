@@ -140,6 +140,10 @@ fn err_text(e: &Error) -> String {
         Error::Disconnected => "cihazla bağlantı koptu".into(),
         Error::Nack(c) => format!("cihaz reddetti: {} ({c})", nack_text(*c)),
         Error::Unexpected(r) => format!("beklenmeyen yanıt: {r:?}"),
+        Error::ProtoMismatch { device, host } => format!(
+            "protokol sürümü uyumsuz: kart {device}.x, picoctl {host}.x konuşuyor \
+             (picoctl'ü ya da firmware'i güncelle)"
+        ),
         Error::Uf2(m) => format!("geçersiz UF2 dosyası: {m}"),
         Error::Other(m) => m.clone(),
     }
@@ -158,17 +162,13 @@ fn pick_port(cli: &Cli) -> Result<String, String> {
     })
 }
 
-fn open(cli: &Cli) -> Result<Link, String> {
+/// Portu açar ve HELLO ile protokol ana sürümünü denetler: uyumsuz kartla hiçbir
+/// komut (durum okuma dahil) konuşulmaz.
+fn connect(cli: &Cli) -> Result<(Link, DeviceInfo), String> {
     let port = pick_port(cli)?;
-    Link::open(&port).map_err(|e| format!("{port} açılamadı: {}", err_text(&e)))
-}
-
-fn hello(link: &Link, timeout: Duration) -> Result<DeviceInfo, String> {
-    match link.request_ok(Request::Hello, timeout) {
-        Ok(Response::DeviceInfo(d)) => Ok(d),
-        Ok(r) => Err(err_text(&Error::Unexpected(r))),
-        Err(e) => Err(err_text(&e)),
-    }
+    let link = Link::open(&port).map_err(|e| format!("{port} açılamadı: {}", err_text(&e)))?;
+    let info = link.hello(T).map_err(|e| err_text(&e))?;
+    Ok((link, info))
 }
 
 /// Açılışta `PARAM_DESC` taraması: ad -> kimlik eşlemesi için.
@@ -200,17 +200,35 @@ fn get_value(link: &Link, id: u16) -> Result<i32, String> {
 fn expect_ack(r: picolink::Result<Response>) -> Result<(), String> {
     match r {
         Ok(Response::Ack) => Ok(()),
+        Ok(Response::Nack(c)) => Err(err_text(&Error::Nack(c))),
         Ok(r) => Err(err_text(&Error::Unexpected(r))),
         Err(e) => Err(err_text(&e)),
     }
 }
 
-/// `Reboot`/`RebootBootsel` sonrası kart gider; `ConfigExit` başarısız olabilir.
+/// `Reboot`/`RebootBootsel`'i ayar modunda gönderir.
 fn reboot_in_config(link: &Link, req: Request) -> Result<(), String> {
-    match with_config(link, |l| expect_ack(l.request_ok(req, T)).map_err(Error::Other)) {
-        Ok(()) | Err(Error::Timeout) | Err(Error::Disconnected) | Err(Error::Io(_)) => Ok(()),
-        Err(Error::Other(m)) => Err(m),
-        Err(e) => Err(err_text(&e)),
+    reboot_flow(|r| link.request(r, T), req)
+}
+
+/// `ConfigEnter` hataları olduğu gibi bildirilir. `ConfigEnter` ACK aldıktan sonra kart
+/// yeniden başlarken bağlantı kopabilir: yeniden başlatma isteğinin kendisi için
+/// Timeout/Disconnected/Io başarı sayılır. Kart isteği reddederse ayar modundan çıkılır.
+fn reboot_flow(
+    mut send: impl FnMut(Request) -> picolink::Result<Response>,
+    req: Request,
+) -> Result<(), String> {
+    expect_ack(send(Request::ConfigEnter))?;
+    match send(req) {
+        Ok(Response::Ack) | Err(Error::Timeout) | Err(Error::Disconnected) | Err(Error::Io(_)) => Ok(()),
+        other => {
+            let _ = send(Request::ConfigExit);
+            Err(match other {
+                Ok(Response::Nack(c)) => err_text(&Error::Nack(c)),
+                Ok(r) => err_text(&Error::Unexpected(r)),
+                Err(e) => err_text(&e),
+            })
+        }
     }
 }
 
@@ -220,8 +238,7 @@ fn run(cli: &Cli) -> Result<(), String> {
     match &cli.cmd {
         Cmd::Flash { uf2 } => flash(cli, uf2),
         Cmd::Info => {
-            let link = open(cli)?;
-            let d = hello(&link, T)?;
+            let (_link, d) = connect(cli)?;
             println!("Firmware : {}", d.fw_version);
             println!("Kart     : {}", d.board);
             println!("Protokol : {}.{}", d.proto_major, d.proto_minor);
@@ -233,7 +250,7 @@ fn run(cli: &Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Status => {
-            let link = open(cli)?;
+            let (link, _) = connect(cli)?;
             let rx = link.status_rx();
             loop {
                 match rx.recv_timeout(Duration::from_secs(3)) {
@@ -246,8 +263,7 @@ fn run(cli: &Cli) -> Result<(), String> {
             }
         }
         Cmd::Params => {
-            let link = open(cli)?;
-            let d = hello(&link, T)?;
+            let (link, d) = connect(cli)?;
             for p in scan_params(&link, d.param_count)? {
                 let v = get_value(&link, p.id)?;
                 println!(
@@ -262,16 +278,14 @@ fn run(cli: &Cli) -> Result<(), String> {
             Ok(())
         }
         Cmd::Get { name } => {
-            let link = open(cli)?;
-            let d = hello(&link, T)?;
+            let (link, d) = connect(cli)?;
             let params = scan_params(&link, d.param_count)?;
             let p = find_param(&params, name)?;
             println!("{}", format_value(p.ty, get_value(&link, p.id)?));
             Ok(())
         }
         Cmd::Set { name, value } => {
-            let link = open(cli)?;
-            let d = hello(&link, T)?;
+            let (link, d) = connect(cli)?;
             let params = scan_params(&link, d.param_count)?;
             let p = find_param(&params, name)?;
             let v = parse_value(p.ty, value)?;
@@ -300,13 +314,13 @@ fn run(cli: &Cli) -> Result<(), String> {
             "Varsayılanlar yüklendi (kalıcı olması için: picoctl save)",
         ),
         Cmd::Reboot => {
-            let link = open(cli)?;
+            let (link, _) = connect(cli)?;
             reboot_in_config(&link, Request::Reboot)?;
             println!("Kart yeniden başlatılıyor");
             Ok(())
         }
         Cmd::Bootsel => {
-            let link = open(cli)?;
+            let (link, _) = connect(cli)?;
             reboot_in_config(&link, Request::RebootBootsel)?;
             println!("Kart BOOTSEL moduna geçiyor");
             Ok(())
@@ -315,7 +329,7 @@ fn run(cli: &Cli) -> Result<(), String> {
 }
 
 fn simple_config(cli: &Cli, req: Request, msg: &str) -> Result<(), String> {
-    let link = open(cli)?;
+    let (link, _) = connect(cli)?;
     with_config(&link, |l| match l.request_ok(req, T)? {
         Response::Ack => Ok(()),
         r => Err(Error::Unexpected(r)),
@@ -345,9 +359,15 @@ fn flash(cli: &Cli, uf2: &PathBuf) -> Result<(), String> {
         std::thread::sleep(Duration::from_millis(500));
         let Some(port) = find_ports().into_iter().next() else { continue };
         let Ok(link) = Link::open(&port) else { continue };
-        if let Ok(d) = hello(&link, Duration::from_millis(500)) {
-            println!("Kart geri geldi: firmware {} ({})", d.fw_version, d.board);
-            return Ok(());
+        match link.hello(Duration::from_millis(500)) {
+            Ok(d) => {
+                println!("Kart geri geldi: firmware {} ({})", d.fw_version, d.board);
+                return Ok(());
+            }
+            Err(e @ Error::ProtoMismatch { .. }) => {
+                return Err(format!("yükleme tamam, kart geri geldi ama {}", err_text(&e)));
+            }
+            Err(_) => {}
         }
     }
     Err("kart 15 sn içinde geri gelmedi (yükleme yine de tamamlanmış olabilir)".into())
@@ -357,9 +377,11 @@ fn flash(cli: &Cli, uf2: &PathBuf) -> Result<(), String> {
 fn enter_bootsel(cli: &Cli) -> Result<PathBuf, String> {
     let wait = Duration::from_secs(15);
     if let Ok(port) = pick_port(cli) {
+        // Ana sürümü farklı (ya da protokolsüz v0.1) karta protokol komutu gönderilmez;
+        // 1200 baud yolu her firmware'de çalışır.
         let via_proto = Link::open(&port)
             .ok()
-            .filter(|l| hello(l, Duration::from_millis(500)).is_ok())
+            .filter(|l| l.hello(Duration::from_millis(500)).is_ok())
             .map(|l| {
                 println!("Kart çalışıyor ({port}): protokolle BOOTSEL'e alınıyor");
                 reboot_in_config(&l, Request::RebootBootsel)
@@ -372,7 +394,10 @@ fn enter_bootsel(cli: &Cli) -> Result<PathBuf, String> {
             }
             Some(Err(m)) => eprintln!("Uyarı: {m}"),
             None => {
-                println!("Kart protokole yanıt vermedi ({port}): 1200 baud ile BOOTSEL'e alınıyor");
+                println!(
+                    "Kart protokole yanıt vermedi ya da protokol sürümü uyumsuz ({port}): \
+                     1200 baud ile BOOTSEL'e alınıyor"
+                );
                 match trigger_1200_baud(&port) {
                     Ok(()) => {
                         if let Some(d) = wait_for_boot_drive(wait) {
@@ -401,6 +426,64 @@ fn main() {
 mod tests {
     use super::*;
     use picolink::LinkState;
+
+    /// Sahte cihaz: sıradaki yanıtları verir, gönderilen istekleri kaydeder.
+    fn fake(
+        replies: Vec<picolink::Result<Response>>,
+    ) -> (impl FnMut(Request) -> picolink::Result<Response>, std::rc::Rc<std::cell::RefCell<Vec<Request>>>) {
+        let sent = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let log = sent.clone();
+        let mut it = replies.into_iter();
+        let f = move |r: Request| {
+            log.borrow_mut().push(r);
+            it.next().unwrap_or(Err(Error::Timeout))
+        };
+        (f, sent)
+    }
+
+    #[test]
+    fn reboot_config_enter_errors_are_reported() {
+        let cases: Vec<picolink::Result<Response>> = vec![
+            Err(Error::Timeout),
+            Err(Error::Disconnected),
+            Err(Error::Io(std::io::Error::other("x"))),
+            Ok(Response::Nack(NackCode::Armed)),
+        ];
+        for enter in cases {
+            let label = format!("{enter:?}");
+            let (send, sent) = fake(vec![enter]);
+            assert!(reboot_flow(send, Request::Reboot).is_err(), "ConfigEnter {label} yutuldu");
+            assert_eq!(*sent.borrow(), vec![Request::ConfigEnter], "{label}");
+        }
+    }
+
+    #[test]
+    fn reboot_lost_link_after_ack_is_success() {
+        for reply in [
+            Ok(Response::Ack),
+            Err(Error::Timeout),
+            Err(Error::Disconnected),
+            Err(Error::Io(std::io::Error::other("x"))),
+        ] {
+            let label = format!("{reply:?}");
+            let (send, sent) = fake(vec![Ok(Response::Ack), reply]);
+            assert_eq!(reboot_flow(send, Request::RebootBootsel), Ok(()), "{label}");
+            assert_eq!(sent.borrow()[..2], [Request::ConfigEnter, Request::RebootBootsel]);
+        }
+    }
+
+    #[test]
+    fn reboot_refused_is_error_and_leaves_config() {
+        let (send, sent) = fake(vec![Ok(Response::Ack), Ok(Response::Nack(NackCode::NotInConfig)), Ok(Response::Ack)]);
+        assert!(reboot_flow(send, Request::Reboot).is_err());
+        assert_eq!(*sent.borrow(), vec![Request::ConfigEnter, Request::Reboot, Request::ConfigExit]);
+    }
+
+    #[test]
+    fn proto_mismatch_text() {
+        let t = err_text(&Error::ProtoMismatch { device: 2, host: 1 });
+        assert!(t.contains('2') && t.contains('1'), "{t}");
+    }
 
     #[test]
     fn parse_rgb_bool_ints() {

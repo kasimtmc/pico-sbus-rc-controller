@@ -16,11 +16,16 @@ pub use crc::{crc16_ccitt, crc32_ieee};
 pub use device::{find_ports, trigger_1200_baud, PICO_PID, PICO_VID};
 pub use drive::{copy_uf2, find_boot_drive, wait_for_boot_drive};
 pub use frame::{encode_frame, Frame, FrameDecoder};
-pub use link::{with_config, Link};
+pub use link::{check_proto, with_config, Link};
 pub use msg::{
     DeviceInfo, LinkState, NackCode, ParamDesc, ParamType, Request, Response, Status,
 };
 pub use uf2::uf2_check;
+
+/// Protocol major version this host speaks. A device reporting another
+/// major version in DEVICE_INFO is refused ([`Error::ProtoMismatch`]);
+/// minor versions only append fields and are accepted.
+pub const PROTO_MAJOR: u8 = 1;
 
 /// Errors returned by this crate.
 #[derive(Debug, thiserror::Error)]
@@ -37,6 +42,8 @@ pub enum Error {
     Nack(NackCode),
     #[error("unexpected response: {0:?}")]
     Unexpected(Response),
+    #[error("device speaks protocol {device}.x, this host speaks {host}.x")]
+    ProtoMismatch { device: u8, host: u8 },
     #[error("invalid UF2 image: {0}")]
     Uf2(String),
     #[error("{0}")]

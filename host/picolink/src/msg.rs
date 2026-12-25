@@ -21,7 +21,8 @@ pub const T_PARAM_VALUE: u8 = 0x91;
 pub const T_ACK: u8 = 0xF0;
 pub const T_NACK: u8 = 0xF1;
 
-/// Length of a STATUS payload.
+/// Length of the STATUS payload this host knows (protocol 1.0). Later minor
+/// versions may send a longer payload; the extra bytes are ignored.
 pub const STATUS_LEN: usize = 51;
 
 /// Host to device requests.
@@ -254,14 +255,16 @@ impl<'a> Rd<'a> {
         let n = self.u8()? as usize;
         Some(String::from_utf8_lossy(self.take(n)?).into_owned())
     }
-    fn done(&self) -> bool {
-        self.i == self.b.len()
-    }
 }
 
 impl Response {
     /// Decode a frame from the device; `None` if the type is unknown or the
-    /// payload is malformed.
+    /// payload is shorter than the known layout.
+    ///
+    /// Forward compatibility: within a major version, messages only grow by
+    /// appending fields. So a payload longer than the known layout is accepted
+    /// and the tail is ignored; a shorter one is rejected. (The device, in the
+    /// other direction, still requires exact lengths.)
     pub fn decode(f: &Frame) -> Option<Response> {
         let mut r = Rd { b: &f.payload, i: 0 };
         let resp = match f.ty {
@@ -275,7 +278,7 @@ impl Response {
                 board: r.str()?,
             }),
             T_STATUS => {
-                if f.payload.len() != STATUS_LEN {
+                if f.payload.len() < STATUS_LEN {
                     return None;
                 }
                 let uptime_ms = r.u32()?;
@@ -317,7 +320,7 @@ impl Response {
             T_NACK => Response::Nack(NackCode::from_u8(r.u8()?)),
             _ => return None,
         };
-        r.done().then_some(resp)
+        Some(resp)
     }
 }
 
@@ -421,6 +424,81 @@ mod tests {
         );
     }
 
+    fn status_payload() -> Vec<u8> {
+        let mut p = Vec::new();
+        p.extend_from_slice(&42u32.to_le_bytes());
+        p.extend_from_slice(&[2, 0b10000, 1]);
+        for c in 0..16u16 {
+            p.extend_from_slice(&(1100 + c).to_le_bytes());
+        }
+        for v in [1400u16, 1500, 1501, 1502, 99, 3] {
+            p.extend_from_slice(&v.to_le_bytes());
+        }
+        p
+    }
+
+    #[test]
+    fn status_with_appended_fields_decodes_known_prefix() {
+        let base = status_payload();
+        let Some(Response::Status(want)) = Response::decode(&fr(T_STATUS, base.clone())) else {
+            panic!("base status")
+        };
+        let mut p = base;
+        p.extend_from_slice(&[0xDE, 0xAD, 0xBE, 0xEF]);
+        assert_eq!(p.len(), 55);
+        let Some(Response::Status(got)) = Response::decode(&fr(T_STATUS, p)) else {
+            panic!("55-byte status rejected")
+        };
+        assert_eq!(got, want);
+        assert_eq!(got.link, LinkState::Failsafe);
+        assert!(got.defaults_loaded());
+        assert_eq!(got.ch[15], 1115);
+        assert_eq!(got.rx_crc_errors, 3);
+    }
+
+    #[test]
+    fn status_shorter_than_known_is_rejected() {
+        let mut p = status_payload();
+        p.pop();
+        assert_eq!(p.len(), 50);
+        assert!(Response::decode(&fr(T_STATUS, p)).is_none());
+    }
+
+    #[test]
+    fn device_info_param_desc_value_accept_trailing_bytes() {
+        let mut p = vec![1, 3, 75, 0, 0, 0, 0, 0, 0];
+        p.push(5);
+        p.extend_from_slice(b"0.3.0");
+        p.push(4);
+        p.extend_from_slice(b"pico");
+        p.extend_from_slice(&[7, 7, 7]);
+        let Some(Response::DeviceInfo(d)) = Response::decode(&fr(T_DEVICE_INFO, p)) else {
+            panic!("device info with tail rejected")
+        };
+        assert_eq!((d.proto_major, d.proto_minor, d.param_count), (1, 3, 75));
+        assert_eq!((d.fw_version.as_str(), d.board.as_str()), ("0.3.0", "pico"));
+
+        let mut p = vec![24, 0, 1];
+        for v in [0i32, 100, 100] {
+            p.extend_from_slice(&v.to_le_bytes());
+        }
+        p.push(11);
+        p.extend_from_slice(b"thr.fwd_pct");
+        p.extend_from_slice(&[1, 2]);
+        let Some(Response::ParamDesc(d)) = Response::decode(&fr(T_PARAM_DESC, p)) else {
+            panic!("param desc with tail rejected")
+        };
+        assert_eq!((d.id, d.ty, d.max, d.name.as_str()), (24, ParamType::U8, 100, "thr.fwd_pct"));
+
+        let mut v = vec![24, 0];
+        v.extend_from_slice(&50i32.to_le_bytes());
+        v.push(0xFF);
+        assert_eq!(
+            Response::decode(&fr(T_PARAM_VALUE, v)),
+            Some(Response::ParamValue { id: 24, value: 50 })
+        );
+    }
+
     #[test]
     fn nack_codes() {
         let names = [
@@ -439,7 +517,10 @@ mod tests {
         }
         assert_eq!(NackCode::from_u8(99), NackCode::Other(99));
         assert_eq!(Response::decode(&fr(T_ACK, vec![])), Some(Response::Ack));
-        assert!(Response::decode(&fr(T_ACK, vec![1])).is_none());
+        // longer than known: a later minor version appended fields
+        assert_eq!(Response::decode(&fr(T_ACK, vec![1])), Some(Response::Ack));
+        assert_eq!(Response::decode(&fr(T_NACK, vec![6, 0xAA])), Some(Response::Nack(NackCode::Armed)));
+        assert!(Response::decode(&fr(T_NACK, vec![])).is_none());
         assert!(Response::decode(&fr(0x55, vec![])).is_none());
     }
 }
