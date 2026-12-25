@@ -1,0 +1,74 @@
+# PDB (Matek Mini Power Hub V3.1) + Pico 2 kutusu — Sculta-Pipe kaynagi
+# Koordinatlar (mm): x = kutu boyu, x=0 USB duvarinin ic yuzu; y = en, merkez 0; z = yukari, z=0 taban alti.
+# Olculer bu blokta; "DOGRULA" yazanlari kumpasla olcup duzelt, dosyayi Sculta ile yeniden calistir.
+units("mm")
+
+# --- Genel ---
+et = 1.2                 # duvar, taban, kapak kalinligi
+
+# --- Pico 2 ---
+pico_boy = 51
+pico_en = 21
+pico_kalin = 1.0
+pico_delik_x = 47        # delik merkezleri arasi (boy)
+pico_delik_y = 11.4      # delik merkezleri arasi (en)
+pico_vida_d = 1.8        # M2 dogrudan plastige vida icin pilot delik
+pico_direk_d = 4.5
+usb_tasma = 1.3          # micro-USB'nin kart kenarindan tasmasi          DOGRULA
+usb_en = 7.5             # micro-USB govdesi                              DOGRULA
+usb_yuk = 2.6            #                                                DOGRULA
+usb_bosluk = 0.5         # USB agzi ile duvar ic yuzu arasi
+fis_en = 12              # kablo fisinin plastik kalibi                   DOGRULA
+fis_yuk = 8              #                                                DOGRULA
+fis_pay = 0.6
+bootsel_x = 12.5         # BOOTSEL dugmesi, USB'li kart kenarindan        DOGRULA
+bootsel_y = -3.5         #   kart merkezinden                             DOGRULA
+led_x = 5.5              # durum LED'i                                    DOGRULA
+led_y = 5.3              #                                                DOGRULA
+
+# --- PDB ---
+pdb_boy = 36
+pdb_en = 36
+pdb_kalin = 1.6
+pdb_delik = 30.5         # delik merkezleri arasi
+pdb_delik_d = 3.0        # M3                                             DOGRULA
+pdb_direk_d = 5.5
+
+# --- Yukseklik paylari ---
+pdb_alt = 3              # PDB alti bosluk
+pdb_ust = 10             # PDB ustu: lehim, kalin kablo, Pico altindaki parcalar
+pico_ust = 10            # Pico ustundeki parcalar (74AHCT125 vb.)
+
+# --- Soketler (2,54 mm 1xN disi) ---
+soket_kalin = 2.5        #                                                DOGRULA
+soket_derin = 8.5        # govde boyu (duvara dik)                        DOGRULA
+soket_bosluk = 0.15      # gecme boslugu
+cerceve_d = 3            # icerideki tutucu cercevenin derinligi
+pin_pay = 3              # soket arkasindaki pin
+kablo_pay = 2            # pine lehimli kablo
+
+# --- Turetilenler ---
+soket_ic = soket_derin - et + pin_pay + kablo_pay        # duvar ic yuzunden iceri uzanan
+x_pico0 = usb_bosluk + usb_tasma                         # Pico kartinin USB'li kenari
+uzak_bosluk = soket_ic + 1
+ic_boy = x_pico0 + pico_boy + uzak_bosluk
+ic_en = pico_en + 2 * (soket_ic + 1)
+z_pdb = et + pdb_alt                                     # PDB kartinin alti
+z_pico = z_pdb + pdb_kalin + pdb_ust                     # Pico kartinin alti
+z_ust = z_pico + pico_kalin + pico_ust                   # govde ust kenari
+H = ic_en / 2
+x_pdb = x_pico0 + pico_boy / 2                           # PDB merkezi (Pico direk ciftleri arasinda)
+pico_x1 = x_pico0 + (pico_boy - pico_delik_x) / 2              # Pico direkleri (boy)
+pico_x2 = x_pico0 + (pico_boy + pico_delik_x) / 2
+
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+def direk(x, y, d, delik, z1) = cyl(d / 2, z1 - et, at=(x, y, 0), z0=et) | cut(cyl(delik / 2, z1, at=(x, y, 0), z0=et + 0.6))
+
+# --- Govde ---
+govde = bx(-et, ic_boy + et, -H - et, H + et, 0, z_ust) | cut(bx(0, ic_boy, -H, H, et, z_ust + 1))
+govde = govde | add(union([direk(x_pdb + sx * pdb_delik / 2, sy * pdb_delik / 2, pdb_direk_d, pdb_delik_d - 0.4, z_pdb) for (sx, sy) in [(-1, -1), (-1, 1), (1, -1), (1, 1)]]))
+govde = govde | add(union([direk(x, sy * pico_delik_y / 2, pico_direk_d, pico_vida_d, z_pico) for (x, sy) in [(pico_x1, -1), (pico_x1, 1), (pico_x2, -1), (pico_x2, 1)]]))
+
+# --- Referanslar (yalniz kontrol; STL'ye girmez) ---
+ref_pdb = bx(x_pdb - pdb_boy / 2, x_pdb + pdb_boy / 2, -pdb_en / 2, pdb_en / 2, z_pdb, z_pdb + pdb_kalin)
+ref_pico = bx(x_pico0, x_pico0 + pico_boy, -pico_en / 2, pico_en / 2, z_pico, z_pico + pico_kalin) | add(bx(usb_bosluk, x_pico0 + 5, -usb_en / 2, usb_en / 2, z_pico + pico_kalin, z_pico + pico_kalin + usb_yuk))
