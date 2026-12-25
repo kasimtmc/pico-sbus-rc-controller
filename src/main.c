@@ -118,7 +118,9 @@ int main(void) {
     gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
 #endif
 
-    proto_init(&proto, &cfg, FW_VERSION, RC_BOARD_NAME, watchdog_caused_reboot() ? 1 : 0, defaults_loaded);
+    /* Sadece watchdog_enable sonrası gerçek zaman aşımı: watchdog_caused_reboot REBOOT komutunda
+     * (watchdog_reboot) ve UF2 yüklemesinde de true döner, beklenmeyen sıfırlamaları gizlerdi. */
+    proto_init(&proto, &cfg, FW_VERSION, RC_BOARD_NAME, watchdog_enable_caused_reboot() ? 1 : 0, defaults_loaded);
     frame_rx_init(&usb_rx);
 
     sbus_parser_t parser;
