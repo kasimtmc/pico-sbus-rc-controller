@@ -202,7 +202,8 @@ Parametre adları:
 | `telemetry.rate_hz` | Durum paketi sıklığı (0–50) |
 
 Toplam 75 parametre; tam liste, aralıklar ve varsayılanlar için `picoctl params`. Bir kanalda
-`min >= max` ya da `switch.low >= switch.high` yazmaya çalışırsan cihaz `INVALID_COMBO` ile
+`min >= max`, gazda 1500'ü dışarıda bırakan bir aralık (`thr.min < 1500 < thr.max` olmalı) ya da
+`switch.low >= switch.high` yazmaya çalışırsan cihaz `INVALID_COMBO` ile
 reddeder. Bool değerler `true`/`false` yazılır.
 
 ## Canlı durum (debug)

@@ -5,6 +5,8 @@ _Static_assert(CHAN_CFG_VALID(STEER), "STEER_MIN_US/MAX_US 1000-2000 araliginda 
 _Static_assert(CHAN_CFG_VALID(THROTTLE), "THROTTLE_MIN_US/MAX_US 1000-2000 araliginda ve MIN < MAX olmali");
 _Static_assert(CHAN_CFG_VALID(GIMBAL1), "GIMBAL1_MIN_US/MAX_US 1000-2000 araliginda ve MIN < MAX olmali");
 _Static_assert(CHAN_CFG_VALID(GIMBAL2), "GIMBAL2_MIN_US/MAX_US 1000-2000 araliginda ve MIN < MAX olmali");
+_Static_assert(THROTTLE_MIN_US < US_NEUTRAL && US_NEUTRAL < THROTTLE_MAX_US,
+               "THROTTLE_MIN_US < 1500 < THROTTLE_MAX_US olmali (gaz nötrü aralikta)");
 _Static_assert(THROTTLE_FWD_PCT <= 100 && THROTTLE_REV_PCT <= 100, "Gaz limiti en fazla %100 olabilir");
 
 void settings_defaults(settings_t *s) {
@@ -62,6 +64,8 @@ bool settings_validate(const settings_t *s) {
     if (!chan_ok(&s->steer) || !chan_ok(&s->thr) || !chan_ok(&s->gimbal[0]) || !chan_ok(&s->gimbal[1])) {
         return false;
     }
+    /* Gaz aralığı nötrü içermeli: yoksa ESC hiç 1500 göremez ve araç arm olamaz (ya da kaymış gazla gider). */
+    if (!(s->thr.min_us < US_NEUTRAL && US_NEUTRAL < s->thr.max_us)) return false;
     if (s->thr_fwd_pct > 100 || s->thr_rev_pct > 100) return false;
     if (!in_range(s->arm_deadband_us, 10, 200)) return false;
     if (!in_range(s->failsafe_ms, 20, 1000)) return false;

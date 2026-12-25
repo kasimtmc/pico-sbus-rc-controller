@@ -200,7 +200,9 @@ kumandayı kapatmadan yapılabilmesi için ayrı bir **ayar modu** var:
     en az saniyede bir `PING` gönderir.
 
   Çıkışta `armed` false kalır ve normal kural geçerli olur: araç ancak gaz nötr bandına
-  geldiğinde yeniden arm olur.
+  geldiğinde yeniden arm olur. Nötr bandı, ESC'ye gidecek hesaplanmış gaz çıkışına
+  (trim, min/max, ters çevirme ve limitler uygulandıktan sonra) bakılarak denetlenir; bu
+  yüzden `thr.min < 1500 < thr.max` kuralı da `INVALID_COMBO` ile korunur.
 - **Ayar modu gerektiren komutlar:** `PARAM_SET`, `SAVE`, `RESET_DEFAULTS`, `REBOOT`,
   `REBOOT_BOOTSEL`. Mod dışında `NACK(NOT_IN_CONFIG)` döner. Okuma komutları
   (`HELLO`, `PARAM_DESC_GET`, `PARAM_GET`, `TELEMETRY_RATE`, `PING`) her zaman çalışır.

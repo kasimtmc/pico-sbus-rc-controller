@@ -40,9 +40,21 @@ static void test_validate_rejects(void) {
     REJECT(c.led_role[0][0] = 3);
 }
 
+/* Gaz aralığı nötrü (1500) kesin içermeli: thr.min < 1500 < thr.max. */
+static void test_validate_throttle_range_must_contain_neutral(void) {
+    REJECT(c.thr.min_us = 1500);
+    REJECT(c.thr.min_us = 1600);
+    REJECT(c.thr.max_us = 1500);
+    REJECT(c.thr.max_us = 1400);
+    settings_t c; settings_defaults(&c);
+    c.thr.min_us = 1499; c.thr.max_us = 1501;
+    CHECK(settings_validate(&c));
+}
+
 int main(void) {
     RUN(test_defaults_match_config);
     RUN(test_defaults_valid);
     RUN(test_validate_rejects);
+    RUN(test_validate_throttle_range_must_contain_neutral);
     return TEST_RESULT();
 }

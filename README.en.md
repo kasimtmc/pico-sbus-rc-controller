@@ -211,7 +211,8 @@ Parameter names:
 | `telemetry.rate_hz` | Status packet rate (0–50) |
 
 75 parameters in total; run `picoctl params` for the full list, ranges and defaults. If you try
-to write `min >= max` on a channel or `switch.low >= switch.high`, the device refuses with
+to write `min >= max` on a channel, a throttle range that excludes 1500 (`thr.min < 1500 < thr.max`
+must hold) or `switch.low >= switch.high`, the device refuses with
 `INVALID_COMBO`. Bool values are written `true`/`false`.
 
 ## Live status (debug)

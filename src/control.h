@@ -36,8 +36,12 @@ uint16_t sbus_to_us(uint16_t raw);
 uint16_t apply_channel(uint16_t us, const chan_cfg_t *cfg);
 uint16_t apply_throttle_limit(uint16_t us, uint8_t fwd_pct, uint8_t rev_pct);
 void control_init(control_state_t *s);
+/* Bağlantıyı yeniden onaya düşürür (ör. flash yazımı SBUS'u durdurduktan sonra): link_frames geçerli
+ * paket gelene kadar FAILSAFE, arm kapanır. */
+void control_relink(control_state_t *s);
 void control_on_frame(control_state_t *s, const sbus_frame_t *f, uint32_t now_ms, const settings_t *cfg);
-/* config_mode şimdilik yok sayılır. */
+/* config_mode true iken ESC nötrde tutulur ve arm kapanır; direksiyon, gimbal ve ışık girdileri canlı kalır.
+ * Arm, hesaplanan gaz çıkışı (ESC'ye gidecek değer) 1500 ± arm_deadband içine girince açılır. */
 control_out_t control_update(control_state_t *s, uint32_t now_ms, const settings_t *cfg, bool config_mode);
 
 #endif

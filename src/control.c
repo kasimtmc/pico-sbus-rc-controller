@@ -30,6 +30,11 @@ void control_init(control_state_t *s) {
     *s = (control_state_t){0};
 }
 
+void control_relink(control_state_t *s) {
+    s->streak = 0;
+    s->armed = false;
+}
+
 void control_on_frame(control_state_t *s, const sbus_frame_t *f, uint32_t now_ms, const settings_t *cfg) {
     if (f->failsafe) {
         s->last.failsafe = true; /* kanal verisi güvenilmez: sadece bayrağı tut */
@@ -83,14 +88,17 @@ control_out_t control_update(control_state_t *s, uint32_t now_ms, const settings
     o.steer_us = apply_channel(sbus_to_us(s->last.ch[cfg->ch.steer]), &cfg->steer);
 
     uint16_t thr_in = sbus_to_us(s->last.ch[cfg->ch.throttle]);
-    int32_t thr_dev = (int32_t)thr_in - US_NEUTRAL;
+    /* Arm kararı ESC'ye gidecek değere bakar (trim/min/max/reverse/limit sonrası), ham çubuğa değil:
+     * kaymış bir gaz ayarında çubuk ortadayken araç kendiliğinden gitmesin. */
+    uint16_t thr_out = apply_throttle_limit(apply_channel(thr_in, &cfg->thr), cfg->thr_fwd_pct, cfg->thr_rev_pct);
+    int32_t thr_dev = (int32_t)thr_out - US_NEUTRAL;
     if (config_mode) {
         s->armed = false; /* ayar modu: arm yok, ESC nötr; çıkışta gaz nötre gelmeden arm olmaz */
     } else if (!s->armed && thr_dev >= -cfg->arm_deadband_us && thr_dev <= cfg->arm_deadband_us) {
-        s->armed = true; /* gaz nötr görüldü: kilit açılır */
+        s->armed = true; /* gaz çıkışı nötr görüldü: kilit açılır */
     }
     if (s->armed) {
-        o.throttle_us = apply_throttle_limit(apply_channel(thr_in, &cfg->thr), cfg->thr_fwd_pct, cfg->thr_rev_pct);
+        o.throttle_us = thr_out;
     }
     o.braking = o.throttle_us < US_NEUTRAL - cfg->arm_deadband_us;
 

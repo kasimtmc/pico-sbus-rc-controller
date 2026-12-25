@@ -25,7 +25,7 @@ uint16_t param_count(void);
 /* index 0..param_count()-1; def settings_defaults'tan hesaplanır. */
 bool param_desc(uint16_t index, param_desc_t *out);
 bool param_get(const settings_t *s, uint16_t id, int32_t *out);
-/* Tek parametrenin tip/sınır kontrolü + yazma. Parametreler arası kuralları (min < max, switch.low < switch.high) denetlemez. */
+/* Tek parametrenin tip/sınır kontrolü + yazma. Parametreler arası kuralları (min < max, thr.min < 1500 < thr.max, switch.low < switch.high) denetlemez. */
 param_err_t param_set_raw(settings_t *s, uint16_t id, int32_t value);
 /* param_set_raw + settings_validate (kopya üzerinde); başarısızsa *s değişmez. */
 param_err_t param_set(settings_t *s, uint16_t id, int32_t value);

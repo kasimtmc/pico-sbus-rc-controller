@@ -114,6 +114,7 @@
 
 Toplam 75 parametre. Parametreler arası kurallar (bozulursa `INVALID_COMBO`):
 - dört kanalın her birinde `min < max`
+- gazda nötr aralığın içinde: `thr.min < 1500 < thr.max`
 - `switch.low < switch.high`
 
 **Flash kaydı:**

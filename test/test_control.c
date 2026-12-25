@@ -340,6 +340,70 @@ static void test_config_mode_failsafe_still_works(void) {
     CHECK_EQ(control_update(&s, 200, &cfg, true).link, LINK_FAILSAFE);
 }
 
+/* Arm kararı ESC'ye gidecek gaz çıkışına bakar: trim/min ile kaymış gazda orta çubuk arm etmez. */
+static void test_trimmed_throttle_centred_stick_does_not_arm(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    cfg.thr.trim_us = 200;
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame(RAW_MID, RAW_MID);
+    feed(&s, &f, 0, &cfg);
+    control_out_t o = control_update(&s, 0, &cfg, false);
+    CHECK(!s.armed);
+    CHECK_EQ(o.throttle_us, 1500);
+    /* çubuk, çıkışı 1500'e getiren noktaya (1300 us) gelince arm olur */
+    f = frame(RAW_MID, 664);
+    feed(&s, &f, 10, &cfg);
+    o = control_update(&s, 10, &cfg, false);
+    CHECK(s.armed);
+    CHECK_EQ(o.throttle_us, 1500);
+}
+
+static void test_offset_min_centred_stick_does_not_arm(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    cfg.thr.min_us = 1600; /* doğrulamayı atlayarak: control yine de güvenli olmalı */
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame(RAW_MID, RAW_MID);
+    feed(&s, &f, 0, &cfg);
+    control_out_t o = control_update(&s, 0, &cfg, false);
+    CHECK(!s.armed);
+    CHECK_EQ(o.throttle_us, 1500);
+    f = frame(RAW_MID, RAW_MIN);
+    feed(&s, &f, 10, &cfg);
+    o = control_update(&s, 10, &cfg, false);
+    CHECK(!s.armed);
+    CHECK_EQ(o.throttle_us, 1500);
+}
+
+static void test_reversed_and_limited_throttle_still_arms(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    cfg.thr.reverse = true;
+    cfg.thr_fwd_pct = 50;
+    control_state_t s; control_init(&s);
+    arm(&s, 0, &cfg);
+    CHECK(s.armed);
+    sbus_frame_t f = frame(RAW_MID, RAW_MIN);
+    feed(&s, &f, 10, &cfg);
+    CHECK_EQ(control_update(&s, 10, &cfg, false).throttle_us, 1750);
+}
+
+/* Flash yazımından sonra bağlantı yeniden onaylanmalı: link_frames geçerli paket gelene kadar FAILSAFE. */
+static void test_relink_requires_fresh_confirm_frames(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    control_state_t s; control_init(&s);
+    arm(&s, 0, &cfg);
+    CHECK_EQ(control_update(&s, 0, &cfg, false).link, LINK_OK);
+    control_relink(&s);
+    CHECK(!s.armed);
+    control_out_t o = control_update(&s, 1, &cfg, false);
+    CHECK_EQ(o.link, LINK_FAILSAFE);
+    CHECK_EQ(o.throttle_us, 1500);
+    sbus_frame_t f = frame(RAW_MID, RAW_MID);
+    for (int i = 0; i < LINK_CONFIRM_FRAMES - 1; i++) control_on_frame(&s, &f, 2, &cfg);
+    CHECK_EQ(control_update(&s, 2, &cfg, false).link, LINK_FAILSAFE);
+    control_on_frame(&s, &f, 3, &cfg);
+    CHECK_EQ(control_update(&s, 3, &cfg, false).link, LINK_OK);
+}
+
 int main(void) {
     RUN(test_map_endpoints);
     RUN(test_map_clamps_out_of_range);
@@ -371,5 +435,9 @@ int main(void) {
     RUN(test_config_mode_blocks_arming);
     RUN(test_config_exit_requires_neutral_to_rearm);
     RUN(test_config_mode_failsafe_still_works);
+    RUN(test_trimmed_throttle_centred_stick_does_not_arm);
+    RUN(test_offset_min_centred_stick_does_not_arm);
+    RUN(test_reversed_and_limited_throttle_still_arms);
+    RUN(test_relink_requires_fresh_confirm_frames);
     return TEST_RESULT();
 }

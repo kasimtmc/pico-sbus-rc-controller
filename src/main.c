@@ -23,7 +23,9 @@ static settings_t cfg;
 static proto_t proto;
 static frame_rx_t usb_rx;
 static frame_t rx_frame;
+/* USB'den okunmuş ama henüz frame_rx'e verilmemiş baytlar: SAVE'den sonra tur kesilince kalanı sonraki turda işlenir. */
 static uint8_t usb_in[USB_READ_MAX];
+static size_t usb_in_len, usb_in_off;
 static uint8_t save_buf[STORE_SECTOR_SIZE];
 static uint8_t store_active; /* store_load'un bulduğu sektör; yazma hedefi 1 - store_active */
 static uint32_t store_seq;
@@ -65,6 +67,7 @@ static void usb_reset_session(void) {
     usb_tx.len = usb_tx.off = 0;
     while (proto_txq_pop(&proto.tx, usb_tx.buf, sizeof usb_tx.buf)) {
     }
+    usb_in_len = usb_in_off = 0;
     frame_rx_init(&usb_rx);
 }
 
@@ -154,14 +157,22 @@ int main(void) {
         }
         was_connected = connected;
 
-        size_t n = hw_usb_read(usb_in, sizeof usb_in);
-        for (size_t i = 0; i < n; i++) {
-            if (!frame_rx_feed(&usb_rx, usb_in[i], &rx_frame)) continue;
+        /* Önceki turdan bayt kalmadıysa yenisini oku. Bir turda en fazla bir flash yazımı: SAVE
+         * işlenince kalan baytlar usb_in'de bekler, sonraki turda (SBUS ve PWM döndükten sonra) işlenir. */
+        if (usb_in_off == usb_in_len) {
+            usb_in_len = hw_usb_read(usb_in, sizeof usb_in);
+            usb_in_off = 0;
+        }
+        while (usb_in_off < usb_in_len) {
+            if (!frame_rx_feed(&usb_rx, usb_in[usb_in_off++], &rx_frame)) continue;
             /* Eylemler eşzamanlı: proto tek bir bekleyen seq tutar, sonraki çerçeveden önce bitmeli. */
             proto_action_t act = proto_handle(&proto, &rx_frame, now_ms(), ctl.armed, out.throttle_us);
             if (act == PROTO_ACT_SAVE) {
                 proto_action_done(&proto, save_settings(out.steer_us));
+                /* Yazım sırasında SBUS okunmadı: bağlantı yeniden onaylanmalı (tasarım belgesi). */
+                control_relink(&ctl);
                 flash_written = true;
+                break;
             } else if (act == PROTO_ACT_REBOOT || act == PROTO_ACT_BOOTSEL) {
                 reboot(act);
             }
