@@ -199,6 +199,19 @@ static void test_single_frame_lost_keeps_link(void) {
     CHECK(s.armed);
 }
 
+static void test_reverse_trim_still_clamped_for_out_of_range_raw(void) {
+    chan_cfg_t cfg = {30, 1000, 2000, true};
+    CHECK_EQ(apply_channel(sbus_to_us(0), &cfg), 2000);    /* 1000 → ters 2000 → +30 → sınır 2000 */
+    CHECK_EQ(apply_channel(sbus_to_us(2047), &cfg), 1030); /* 2000 → ters 1000 → +30 */
+    chan_cfg_t neg = {-30, 1000, 2000, true};
+    CHECK_EQ(apply_channel(sbus_to_us(2047), &neg), 1000); /* 1000 → −30 → sınır 1000 */
+}
+
+static void test_throttle_limit_never_exceeds_range(void) {
+    CHECK_EQ(apply_throttle_limit(2000, 150, 100), 2000);
+    CHECK_EQ(apply_throttle_limit(1000, 100, 150), 1000);
+}
+
 int main(void) {
     RUN(test_map_endpoints);
     RUN(test_map_clamps_out_of_range);
@@ -213,6 +226,8 @@ int main(void) {
     RUN(test_rearm_requires_neutral_after_failsafe);
     RUN(test_switches);
     RUN(test_braking_flag);
+    RUN(test_reverse_trim_still_clamped_for_out_of_range_raw);
+    RUN(test_throttle_limit_never_exceeds_range);
     RUN(test_single_frame_lost_keeps_link);
     RUN(test_link_requires_confirm_frames);
     RUN(test_failsafe_then_clean_frames_without_update_disarms);

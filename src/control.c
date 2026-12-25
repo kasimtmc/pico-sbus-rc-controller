@@ -1,8 +1,13 @@
 #include "control.h"
 #include "config.h"
 
-static const chan_cfg_t steer_cfg = STEER_CFG;
-static const chan_cfg_t throttle_cfg = THROTTLE_CFG;
+#define CHAN_CFG_VALID(P) (P##_MIN_US >= US_MIN && P##_MAX_US <= US_MAX && P##_MIN_US < P##_MAX_US)
+_Static_assert(CHAN_CFG_VALID(STEER), "STEER_MIN_US/MAX_US 1000-2000 araliginda ve MIN < MAX olmali");
+_Static_assert(CHAN_CFG_VALID(THROTTLE), "THROTTLE_MIN_US/MAX_US 1000-2000 araliginda ve MIN < MAX olmali");
+_Static_assert(THROTTLE_FWD_PCT <= 100 && THROTTLE_REV_PCT <= 100, "Gaz limiti en fazla %100 olabilir");
+
+static const chan_cfg_t steer_cfg = {STEER_TRIM_US, STEER_MIN_US, STEER_MAX_US, STEER_REVERSE};
+static const chan_cfg_t throttle_cfg = {THROTTLE_TRIM_US, THROTTLE_MIN_US, THROTTLE_MAX_US, THROTTLE_REVERSE};
 
 static int32_t clamp(int32_t v, int32_t lo, int32_t hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -25,7 +30,7 @@ uint16_t apply_channel(uint16_t us, const chan_cfg_t *cfg) {
 uint16_t apply_throttle_limit(uint16_t us, uint8_t fwd_pct, uint8_t rev_pct) {
     int32_t d = (int32_t)us - US_NEUTRAL;
     d = d * (d >= 0 ? fwd_pct : rev_pct) / 100;
-    return (uint16_t)(US_NEUTRAL + d);
+    return (uint16_t)clamp(US_NEUTRAL + d, US_MIN, US_MAX);
 }
 
 void control_init(control_state_t *s) {

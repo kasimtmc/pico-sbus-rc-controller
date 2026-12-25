@@ -23,11 +23,21 @@
 #define CH_LIGHTS 4   /* CH5 farlar, 2 konum */
 #define CH_TURN 5     /* CH6 sinyal, 3 konum */
 
-/* ---------- Servo / ESC ayarları: {trim_us, min_us, max_us, reverse} ---------- */
-#define STEER_CFG {0, 1000, 2000, false}
-#define THROTTLE_CFG {0, 1000, 2000, false}
-#define THROTTLE_FWD_PCT 100 /* ileri gaz limiti (%) */
-#define THROTTLE_REV_PCT 100 /* fren/geri limiti (%) */
+/* ---------- Servo / ESC ayarları ----------
+ * TRIM: µs kaydırma, MIN/MAX: uç noktalar (1000–2000 içinde), REVERSE: yön ters çevirme.
+ * Sınır dışı değerler derlemeyi durdurur (control.c'deki _Static_assert'ler). */
+#define STEER_TRIM_US 0
+#define STEER_MIN_US 1000
+#define STEER_MAX_US 2000
+#define STEER_REVERSE false
+
+#define THROTTLE_TRIM_US 0
+#define THROTTLE_MIN_US 1000
+#define THROTTLE_MAX_US 2000
+#define THROTTLE_REVERSE false
+
+#define THROTTLE_FWD_PCT 100 /* ileri gaz limiti (%, en fazla 100) */
+#define THROTTLE_REV_PCT 100 /* fren/geri limiti (%, en fazla 100) */
 
 /* ---------- Güvenlik ---------- */
 #define ARM_DEADBAND_US 50 /* nötr ±%5 */
