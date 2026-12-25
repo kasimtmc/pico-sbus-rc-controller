@@ -91,8 +91,4 @@
 #define FAN_DUTY_PCT 100 /* 0 = kapalı, 100 = tam hız; açılışta hemen başlar */
 #define FAN_PWM_HZ 25000 /* duyulabilir aralığın üstü */
 
-/* ---------- Debug (USB seri port) ---------- */
-#define DEBUG_PRINT_ENABLED true
-#define DEBUG_PRINT_MS 100 /* 10 satır/sn; sadece seri port açıkken yazılır */
-
 #endif

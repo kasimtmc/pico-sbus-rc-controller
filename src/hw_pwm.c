@@ -7,6 +7,8 @@
 
 #define PWM_WRAP 19999 /* 20 ms = 50 Hz */
 
+static uint16_t fan_wrap;
+
 static void slice_init(uint pin_a, uint pin_b) {
     gpio_set_function(pin_a, GPIO_FUNC_PWM);
     gpio_set_function(pin_b, GPIO_FUNC_PWM);
@@ -38,10 +40,14 @@ void hw_pwm_write_gimbal(uint16_t g1_us, uint16_t g2_us) {
 void hw_fan_init(void) {
     gpio_set_function(PIN_FAN, GPIO_FUNC_PWM);
     uint slice = pwm_gpio_to_slice_num(PIN_FAN); /* GP10: slice 5, servolardan bağımsız */
-    uint16_t wrap = (uint16_t)(clock_get_hz(clk_sys) / FAN_PWM_HZ - 1); /* bölücü 1 */
+    fan_wrap = (uint16_t)(clock_get_hz(clk_sys) / FAN_PWM_HZ - 1); /* bölücü 1 */
     pwm_config cfg = pwm_get_default_config();
-    pwm_config_set_wrap(&cfg, wrap);
+    pwm_config_set_wrap(&cfg, fan_wrap);
     pwm_init(slice, &cfg, false);
-    pwm_set_gpio_level(PIN_FAN, fan_pwm_level(FAN_DUTY_PCT, wrap));
+    hw_fan_set(FAN_DUTY_PCT);
     pwm_set_enabled(slice, true);
+}
+
+void hw_fan_set(uint8_t duty_pct) {
+    pwm_set_gpio_level(PIN_FAN, fan_pwm_level(duty_pct, fan_wrap));
 }
