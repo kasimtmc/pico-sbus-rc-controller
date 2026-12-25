@@ -64,6 +64,32 @@ impl Request {
             Request::RebootBootsel => (T_REBOOT_BOOTSEL, vec![]),
         }
     }
+
+    /// Inverse of [`Request::encode`]. Like the firmware (`proto.c`), the
+    /// payload length must match exactly; `None` for a wrong length or a type
+    /// that is not a request.
+    pub fn decode(ty: u8, payload: &[u8]) -> Option<Request> {
+        let u16_at = |i: usize| u16::from_le_bytes([payload[i], payload[i + 1]]);
+        let empty = |r: Request| payload.is_empty().then_some(r);
+        match ty {
+            T_HELLO => empty(Request::Hello),
+            T_PARAM_DESC_GET if payload.len() == 2 => Some(Request::ParamDescGet(u16_at(0))),
+            T_PARAM_GET if payload.len() == 2 => Some(Request::ParamGet(u16_at(0))),
+            T_PARAM_SET if payload.len() == 6 => Some(Request::ParamSet(
+                u16_at(0),
+                i32::from_le_bytes(payload[2..6].try_into().ok()?),
+            )),
+            T_SAVE => empty(Request::Save),
+            T_RESET_DEFAULTS => empty(Request::ResetDefaults),
+            T_TELEMETRY_RATE if payload.len() == 1 => Some(Request::TelemetryRate(payload[0])),
+            T_CONFIG_ENTER => empty(Request::ConfigEnter),
+            T_CONFIG_EXIT => empty(Request::ConfigExit),
+            T_PING => empty(Request::Ping),
+            T_REBOOT => empty(Request::Reboot),
+            T_REBOOT_BOOTSEL => empty(Request::RebootBootsel),
+            _ => None,
+        }
+    }
 }
 
 /// NACK reason codes.
@@ -349,6 +375,38 @@ mod tests {
         assert_eq!(Request::Ping.encode(), (0x18, vec![]));
         assert_eq!(Request::Reboot.encode(), (0x20, vec![]));
         assert_eq!(Request::RebootBootsel.encode(), (0x21, vec![]));
+    }
+
+    #[test]
+    fn request_decode_inverts_encode() {
+        let all = [
+            Request::Hello,
+            Request::ParamDescGet(0x0102),
+            Request::ParamGet(75),
+            Request::ParamSet(0x0102, -2),
+            Request::ParamSet(7, i32::MAX),
+            Request::Save,
+            Request::ResetDefaults,
+            Request::TelemetryRate(50),
+            Request::ConfigEnter,
+            Request::ConfigExit,
+            Request::Ping,
+            Request::Reboot,
+            Request::RebootBootsel,
+        ];
+        for r in all {
+            let (ty, p) = r.encode();
+            assert_eq!(Request::decode(ty, &p), Some(r));
+            // the device requires exact lengths
+            let mut longer = p.clone();
+            longer.push(0);
+            assert_eq!(Request::decode(ty, &longer), None, "{r:?} + 1 byte");
+            if !p.is_empty() {
+                assert_eq!(Request::decode(ty, &p[..p.len() - 1]), None, "{r:?} - 1 byte");
+            }
+        }
+        assert_eq!(Request::decode(0x55, &[]), None);
+        assert_eq!(Request::decode(T_ACK, &[]), None);
     }
 
     #[test]

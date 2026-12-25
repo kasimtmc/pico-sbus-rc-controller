@@ -1,9 +1,10 @@
-//! Serial connection with a background reader thread.
+//! Connection to the controller with a background reader thread, over any
+//! [`Transport`] (the serial port, or the in-memory fake in tests).
 use crate::frame::{encode_frame, FrameDecoder};
 use crate::msg::{DeviceInfo, Request, Response, Status};
+use crate::transport::Transport;
 use crate::{Error, Result, PROTO_MAJOR};
 use std::collections::HashMap;
-use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -60,6 +61,10 @@ impl Shared {
     }
 }
 
+/// After a failed write, how long to wait for the reader to notice a lost
+/// device (it notices within one read timeout).
+const WRITE_FAIL_GRACE: Duration = Duration::from_millis(200);
+
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -67,7 +72,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// An open connection to the controller. `Send + Sync`; requests may be
 /// issued from several threads at once.
 pub struct Link {
-    writer: Mutex<Box<dyn serialport::SerialPort>>,
+    writer: Mutex<Box<dyn Transport>>,
     shared: Arc<Shared>,
     seq: Mutex<u8>,
     reader: Option<std::thread::JoinHandle<()>>,
@@ -78,11 +83,17 @@ impl Link {
     /// "connected") and start the reader thread.
     pub fn open(port: &str) -> Result<Link> {
         let mut p = serialport::new(port, 115_200)
-            .timeout(Duration::from_millis(50))
+            .timeout(crate::transport::READ_TIMEOUT)
             .open()?;
         p.write_data_terminal_ready(true)?;
         let _ = p.clear(serialport::ClearBuffer::All);
-        let rd = p.try_clone()?;
+        Link::with_transport(Box::new(p))
+    }
+
+    /// Start a link over an already open transport: a second handle from
+    /// [`Transport::try_clone_box`] feeds the reader thread.
+    pub fn with_transport(t: Box<dyn Transport>) -> Result<Link> {
+        let rd = t.try_clone_box()?;
         let shared = Arc::new(Shared::new());
         let sh = shared.clone();
         let reader = std::thread::Builder::new()
@@ -90,7 +101,7 @@ impl Link {
             .spawn(move || reader_loop(rd, sh))
             .map_err(Error::Io)?;
         Ok(Link {
-            writer: Mutex::new(p),
+            writer: Mutex::new(t),
             shared,
             seq: Mutex::new(0),
             reader: Some(reader),
@@ -111,12 +122,14 @@ impl Link {
         let rx = self.shared.register(seq)?;
         let (ty, payload) = req.encode();
         let bytes = encode_frame(ty, seq, &payload);
-        let sent = {
-            let mut w = lock(&self.writer);
-            w.write_all(&bytes).and_then(|_| w.flush())
-        };
+        let sent = lock(&self.writer).write_all(&bytes);
         let res = match sent {
-            Err(e) => Err(Error::Io(e)),
+            // A write fails when the device went away; if the reader confirms
+            // that shortly, report it as such rather than as an I/O error.
+            Err(e) => match rx.recv_timeout(WRITE_FAIL_GRACE.min(timeout)) {
+                Err(mpsc::RecvTimeoutError::Disconnected) => Err(Error::Disconnected),
+                _ => Err(Error::Io(e)),
+            },
             Ok(()) => rx.recv_timeout(timeout).map_err(|e| match e {
                 mpsc::RecvTimeoutError::Timeout => Error::Timeout,
                 mpsc::RecvTimeoutError::Disconnected => Error::Disconnected,
@@ -161,7 +174,7 @@ impl Drop for Link {
     }
 }
 
-fn reader_loop(mut port: Box<dyn serialport::SerialPort>, sh: Arc<Shared>) {
+fn reader_loop(mut port: Box<dyn Transport>, sh: Arc<Shared>) {
     let mut dec = FrameDecoder::new();
     let mut buf = [0u8; 256];
     while !sh.stop.load(Ordering::Relaxed) {

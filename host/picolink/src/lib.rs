@@ -10,6 +10,7 @@ pub mod drive;
 pub mod frame;
 pub mod link;
 pub mod msg;
+pub mod transport;
 pub mod uf2;
 
 pub use crc::{crc16_ccitt, crc32_ieee};
@@ -20,6 +21,7 @@ pub use link::{check_proto, with_config, Link};
 pub use msg::{
     DeviceInfo, LinkState, NackCode, ParamDesc, ParamType, Request, Response, Status,
 };
+pub use transport::{fake, Transport};
 pub use uf2::uf2_check;
 
 /// Protocol major version this host speaks. A device reporting another
