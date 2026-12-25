@@ -69,6 +69,17 @@ govde = bx(-et, ic_boy + et, -H - et, H + et, 0, z_ust) | cut(bx(0, ic_boy, -H, 
 govde = govde | add(union([direk(x_pdb + sx * pdb_delik / 2, sy * pdb_delik / 2, pdb_direk_d, pdb_delik_d - 0.4, z_pdb) for (sx, sy) in [(-1, -1), (-1, 1), (1, -1), (1, 1)]]))
 govde = govde | add(union([direk(x, sy * pico_delik_y / 2, pico_direk_d, pico_vida_d, z_pico) for (x, sy) in [(pico_x1, -1), (pico_x1, 1), (pico_x2, -1), (pico_x2, 1)]]))
 
+# --- USB penceresi ve kablo delikleri (x=0 duvari) ---
+kablo_en = 8             # oval kablo gecis deligi (y)
+kablo_yuk = 5            #                         (z)
+kablo_y = 14             # merkezin y uzakligi
+z_usb = z_pico + pico_kalin + usb_yuk / 2                # USB soketinin ekseni
+z_kablo = z_pdb + pdb_kalin + 3
+def oval(y, z, w, h) = union([bx(-et - 1, 1, y - (w - h) / 2, y + (w - h) / 2, z - h / 2, z + h / 2), cyl(h / 2, et + 2, axis=x, at=(-et - 1, y - (w - h) / 2, z)), cyl(h / 2, et + 2, axis=x, at=(-et - 1, y + (w - h) / 2, z))])
+govde = govde | cut(bx(-et - 1, 1, -(fis_en + fis_pay) / 2, (fis_en + fis_pay) / 2, z_usb - (fis_yuk + fis_pay) / 2, z_usb + (fis_yuk + fis_pay) / 2))
+govde = govde | cut(oval(-kablo_y, z_kablo, kablo_en, kablo_yuk)) | cut(oval(kablo_y, z_kablo, kablo_en, kablo_yuk))
+
 # --- Referanslar (yalniz kontrol; STL'ye girmez) ---
 ref_pdb = bx(x_pdb - pdb_boy / 2, x_pdb + pdb_boy / 2, -pdb_en / 2, pdb_en / 2, z_pdb, z_pdb + pdb_kalin)
 ref_pico = bx(x_pico0, x_pico0 + pico_boy, -pico_en / 2, pico_en / 2, z_pico, z_pico + pico_kalin) | add(bx(usb_bosluk, x_pico0 + 5, -usb_en / 2, usb_en / 2, z_pico + pico_kalin, z_pico + pico_kalin + usb_yuk))
+ref_fis = bx(-et - 10, usb_bosluk - 0.1, -fis_en / 2, fis_en / 2, z_usb - fis_yuk / 2, z_usb + fis_yuk / 2)
