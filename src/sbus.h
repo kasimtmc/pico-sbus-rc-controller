@@ -16,6 +16,7 @@ typedef struct {
     uint8_t buf[SBUS_FRAME_LEN];
     uint8_t idx;
     uint32_t last_byte_us;
+    bool synced; /* son bayttan önce >SBUS_GAP_US boşluk görüldü: başlık kabul edilebilir */
 } sbus_parser_t;
 
 bool sbus_decode(const uint8_t buf[SBUS_FRAME_LEN], sbus_frame_t *out);

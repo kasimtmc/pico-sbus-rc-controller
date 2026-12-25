@@ -25,6 +25,7 @@ target_link_libraries(rc_controller
     hardware_pwm
     hardware_pio
     hardware_clocks
+    hardware_watchdog
 )
 pico_enable_stdio_usb(rc_controller 1)
 pico_enable_stdio_uart(rc_controller 0)

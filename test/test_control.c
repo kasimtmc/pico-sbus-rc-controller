@@ -19,8 +19,13 @@ static sbus_frame_t frame(uint16_t steer, uint16_t thr) {
 /* Feeds a neutral frame at t and runs update so the state is armed. */
 static void arm(control_state_t *s, uint32_t t) {
     sbus_frame_t f = frame(RAW_MID, RAW_MID);
-    control_on_frame(s, &f, t);
+    for (int i = 0; i < LINK_CONFIRM_FRAMES; i++) control_on_frame(s, &f, t);
     control_update(s, t);
+}
+
+/* Bağlantıyı onaylatmak için aynı paketi LINK_CONFIRM_FRAMES kez verir. */
+static void feed(control_state_t *s, const sbus_frame_t *f, uint32_t t) {
+    for (int i = 0; i < LINK_CONFIRM_FRAMES; i++) control_on_frame(s, f, t);
 }
 
 static void test_map_endpoints(void) {
@@ -72,7 +77,7 @@ static void test_arms_on_neutral(void) {
 static void test_no_arm_when_throttle_held(void) {
     control_state_t s; control_init(&s);
     sbus_frame_t f = frame(RAW_MAX, RAW_MAX);
-    control_on_frame(&s, &f, 0);
+    feed(&s, &f, 0);
     control_out_t o = control_update(&s, 0);
     CHECK(!s.armed);
     CHECK_EQ(o.throttle_us, 1500);
@@ -117,7 +122,7 @@ static void test_rearm_requires_neutral_after_failsafe(void) {
     arm(&s, 0);
     CHECK_EQ(control_update(&s, 200).link, LINK_FAILSAFE);
     sbus_frame_t f = frame(RAW_MID, RAW_MAX);
-    control_on_frame(&s, &f, 200);
+    feed(&s, &f, 200);
     control_out_t o = control_update(&s, 200);
     CHECK_EQ(o.link, LINK_OK);
     CHECK_EQ(o.throttle_us, 1500);
@@ -133,7 +138,7 @@ static void test_switches(void) {
     sbus_frame_t f = frame(RAW_MID, RAW_MID);
     f.ch[CH_LIGHTS] = RAW_MAX;
     f.ch[CH_TURN] = RAW_MIN;
-    control_on_frame(&s, &f, 0);
+    feed(&s, &f, 0);
     control_out_t o = control_update(&s, 0);
     CHECK(o.headlights);
     CHECK_EQ(o.turn, -1);
@@ -159,6 +164,41 @@ static void test_braking_flag(void) {
     CHECK(!control_update(&s, 20).braking);
 }
 
+static void test_link_requires_confirm_frames(void) {
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame(RAW_MAX, RAW_MID);
+    for (int i = 0; i < LINK_CONFIRM_FRAMES - 1; i++) control_on_frame(&s, &f, (uint32_t)i);
+    control_out_t o = control_update(&s, 2);
+    CHECK_EQ(o.link, LINK_NONE);
+    CHECK_EQ(o.steer_us, 1500);
+    CHECK(!s.armed);
+    control_on_frame(&s, &f, 3);
+    CHECK_EQ(control_update(&s, 3).link, LINK_OK);
+}
+
+static void test_failsafe_then_clean_frames_without_update_disarms(void) {
+    control_state_t s; control_init(&s);
+    arm(&s, 0);
+    sbus_frame_t fs = frame(RAW_MID, RAW_MID);
+    fs.failsafe = true;
+    control_on_frame(&s, &fs, 10);           /* araya control_update girmeden */
+    sbus_frame_t f = frame(RAW_MID, RAW_MAX); /* gaz ileride geri dönüyor */
+    feed(&s, &f, 11);
+    control_out_t o = control_update(&s, 11);
+    CHECK_EQ(o.link, LINK_OK);
+    CHECK_EQ(o.throttle_us, 1500);
+}
+
+static void test_single_frame_lost_keeps_link(void) {
+    control_state_t s; control_init(&s);
+    arm(&s, 0);
+    sbus_frame_t f = frame(RAW_MID, RAW_MID);
+    f.frame_lost = true;
+    control_on_frame(&s, &f, 20);
+    CHECK_EQ(control_update(&s, 20).link, LINK_OK);
+    CHECK(s.armed);
+}
+
 int main(void) {
     RUN(test_map_endpoints);
     RUN(test_map_clamps_out_of_range);
@@ -173,5 +213,8 @@ int main(void) {
     RUN(test_rearm_requires_neutral_after_failsafe);
     RUN(test_switches);
     RUN(test_braking_flag);
+    RUN(test_single_frame_lost_keeps_link);
+    RUN(test_link_requires_confirm_frames);
+    RUN(test_failsafe_then_clean_frames_without_update_disarms);
     return TEST_RESULT();
 }

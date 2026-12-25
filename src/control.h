@@ -22,8 +22,9 @@ typedef struct {
 
 typedef struct {
     sbus_frame_t last;      /* son geçerli paket; failsafe biti gelirse last.failsafe = true */
-    bool have_frame;        /* açılıştan beri geçerli paket geldi mi */
+    bool have_frame;        /* açılıştan beri bağlantı onaylandı mı */
     uint32_t last_valid_ms;
+    uint8_t streak;         /* art arda geçerli paket sayısı (LINK_CONFIRM_FRAMES'te doyar) */
     bool armed;
 } control_state_t;
 

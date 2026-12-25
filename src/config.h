@@ -32,6 +32,8 @@
 /* ---------- Güvenlik ---------- */
 #define ARM_DEADBAND_US 50 /* nötr ±%5 */
 #define FAILSAFE_MS 100
+#define WATCHDOG_MS 100 /* ana döngü bu süre takılırsa yeniden başlat */
+#define LINK_CONFIRM_FRAMES 3 /* bağlantı için art arda geçerli paket sayısı */
 
 /* ---------- Anahtar eşikleri ---------- */
 #define SWITCH_LOW_US 1250

@@ -35,14 +35,24 @@ void control_init(control_state_t *s) {
 void control_on_frame(control_state_t *s, const sbus_frame_t *f, uint32_t now_ms) {
     if (f->failsafe) {
         s->last.failsafe = true; /* kanal verisi güvenilmez: sadece bayrağı tut */
+        s->streak = 0;
+        s->armed = false;        /* araya control_update girmese de kilit kapanır */
         return;
     }
     if (f->frame_lost) {
-        return; /* geçerli sayılmaz, bağlantıyı yenilemez */
+        return; /* geçerli sayılmaz, bağlantıyı yenilemez; seriyi de bozmaz (100 ms kuralı karar verir) */
+    }
+    if (s->streak > 0 && (uint32_t)(now_ms - s->last_valid_ms) > FAILSAFE_MS) {
+        s->streak = 0; /* uzun aradan sonra gelen paket yeni bir seri başlatır */
+    }
+    if (s->streak < LINK_CONFIRM_FRAMES) {
+        s->streak++;
     }
     s->last = *f;
-    s->have_frame = true;
     s->last_valid_ms = now_ms;
+    if (s->streak >= LINK_CONFIRM_FRAMES) {
+        s->have_frame = true;
+    }
 }
 
 static int8_t turn_from_us(uint16_t us) {
@@ -60,7 +70,8 @@ control_out_t control_update(control_state_t *s, uint32_t now_ms) {
         s->armed = false;
         return o;
     }
-    if (s->last.failsafe || (uint32_t)(now_ms - s->last_valid_ms) > FAILSAFE_MS) {
+    if (s->last.failsafe || s->streak < LINK_CONFIRM_FRAMES
+        || (uint32_t)(now_ms - s->last_valid_ms) > FAILSAFE_MS) {
         s->armed = false;
         o.link = LINK_FAILSAFE;
         return o;

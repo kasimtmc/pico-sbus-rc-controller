@@ -33,16 +33,24 @@ bool sbus_decode(const uint8_t buf[SBUS_FRAME_LEN], sbus_frame_t *out) {
 void sbus_parser_init(sbus_parser_t *p) {
     p->idx = 0;
     p->last_byte_us = 0;
+    p->synced = false;
 }
 
 bool sbus_parser_feed(sbus_parser_t *p, uint8_t byte, uint32_t now_us, sbus_frame_t *out) {
     if ((uint32_t)(now_us - p->last_byte_us) > SBUS_GAP_US) {
         p->idx = 0;
+        p->synced = true; /* paket arası boşluk: yeni paket burada başlar */
     }
     p->last_byte_us = now_us;
 
-    if (p->idx == 0 && byte != SBUS_HEADER) {
-        return false;
+    if (p->idx == 0) {
+        /* Başlık sadece bir boşluğun hemen ardından kabul edilir; böylece
+         * veri içindeki 0x0F baytlarına kilitlenip sahte paket üretilmez. */
+        if (!p->synced || byte != SBUS_HEADER) {
+            p->synced = false;
+            return false;
+        }
+        p->synced = false;
     }
     p->buf[p->idx++] = byte;
     if (p->idx < SBUS_FRAME_LEN) {

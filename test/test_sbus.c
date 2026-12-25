@@ -100,6 +100,35 @@ static void test_parser_resyncs_after_garbage(void) {
     CHECK_EQ(f.ch[15], 1015);
 }
 
+static void test_parser_ignores_gapless_garbage(void) {
+    sbus_frame_t f; sbus_parser_t p;
+    sbus_parser_init(&p);
+    uint32_t lcg = 12345u, t = 100; /* boşluk yok: senkron hiç kurulmaz */
+    int frames = 0;
+    for (int i = 0; i < 100000; i++) {
+        lcg = lcg * 1103515245u + 12345u;
+        if (sbus_parser_feed(&p, (uint8_t)(lcg >> 16), t, &f)) frames++;
+        t += 120;
+    }
+    CHECK_EQ(frames, 0);
+}
+
+static void test_parser_requires_gap_before_each_frame(void) {
+    uint16_t ch[16]; uint8_t buf[25]; sbus_frame_t f; sbus_parser_t p;
+    fill(ch, 992); encode(ch, 0, buf);
+    sbus_parser_init(&p);
+    uint32_t t = 5000;
+    int frames = 0;
+    for (int i = 0; i < 25; i++) { if (sbus_parser_feed(&p, buf[i], t, &f)) frames++; t += 120; }
+    /* ikinci paket boşluksuz hemen arkadan: reddedilmeli */
+    for (int i = 0; i < 25; i++) { if (sbus_parser_feed(&p, buf[i], t, &f)) frames++; t += 120; }
+    CHECK_EQ(frames, 1);
+    /* boşluktan sonra yine kabul */
+    t += 3000;
+    for (int i = 0; i < 25; i++) { if (sbus_parser_feed(&p, buf[i], t, &f)) frames++; t += 120; }
+    CHECK_EQ(frames, 2);
+}
+
 int main(void) {
     RUN(test_decode_all_center);
     RUN(test_decode_distinct_values);
@@ -108,5 +137,7 @@ int main(void) {
     RUN(test_decode_rejects_bad_footer);
     RUN(test_parser_feeds_full_frame);
     RUN(test_parser_resyncs_after_garbage);
+    RUN(test_parser_ignores_gapless_garbage);
+    RUN(test_parser_requires_gap_before_each_frame);
     return TEST_RESULT();
 }

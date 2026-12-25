@@ -1,4 +1,5 @@
 #include "pico/stdlib.h"
+#include "hardware/watchdog.h"
 #include "config.h"
 #include "control.h"
 #include "hw_pwm.h"
@@ -39,7 +40,11 @@ int main(void) {
     control_init(&ctl);
     uint32_t next_lights_ms = 0;
 
+    /* Döngü takılırsa (hard fault, kilitlenme) kart sıfırlanır: PWM durur, ESC kendi failsafe'ine geçer. */
+    watchdog_enable(WATCHDOG_MS, true);
+
     for (;;) {
+        watchdog_update();
         uint8_t byte;
         sbus_frame_t frame;
         while (hw_sbus_read(&byte)) {
