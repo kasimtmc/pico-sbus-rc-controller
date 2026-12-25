@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.13)
+project(rc_controller_host_tests C)
+set(CMAKE_C_STANDARD 11)
+enable_testing()
+
+set(SRC ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+add_compile_options(-Wall -Wextra -Werror)
+include_directories(${SRC})
+
+function(host_test name)
+    add_executable(${name} ${name}.c ${ARGN})
+    add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+host_test(test_sbus ${SRC}/sbus.c)
