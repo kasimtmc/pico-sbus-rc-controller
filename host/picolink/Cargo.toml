@@ -1,0 +1,10 @@
+[package]
+name = "picolink"
+version = "0.2.0"
+edition = "2021"
+description = "Host-side library for the Pico RC controller USB protocol"
+license = "MIT"
+
+[dependencies]
+serialport = "4"
+thiserror = "1"
