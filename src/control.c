@@ -4,10 +4,18 @@
 #define CHAN_CFG_VALID(P) (P##_MIN_US >= US_MIN && P##_MAX_US <= US_MAX && P##_MIN_US < P##_MAX_US)
 _Static_assert(CHAN_CFG_VALID(STEER), "STEER_MIN_US/MAX_US 1000-2000 araliginda ve MIN < MAX olmali");
 _Static_assert(CHAN_CFG_VALID(THROTTLE), "THROTTLE_MIN_US/MAX_US 1000-2000 araliginda ve MIN < MAX olmali");
+_Static_assert(CHAN_CFG_VALID(GIMBAL1), "GIMBAL1_MIN_US/MAX_US 1000-2000 araliginda ve MIN < MAX olmali");
+_Static_assert(CHAN_CFG_VALID(GIMBAL2), "GIMBAL2_MIN_US/MAX_US 1000-2000 araliginda ve MIN < MAX olmali");
 _Static_assert(THROTTLE_FWD_PCT <= 100 && THROTTLE_REV_PCT <= 100, "Gaz limiti en fazla %100 olabilir");
 
 static const chan_cfg_t steer_cfg = {STEER_TRIM_US, STEER_MIN_US, STEER_MAX_US, STEER_REVERSE};
 static const chan_cfg_t throttle_cfg = {THROTTLE_TRIM_US, THROTTLE_MIN_US, THROTTLE_MAX_US, THROTTLE_REVERSE};
+static const chan_cfg_t gimbal_cfg[2] = {
+    {GIMBAL1_TRIM_US, GIMBAL1_MIN_US, GIMBAL1_MAX_US, GIMBAL1_REVERSE},
+    {GIMBAL2_TRIM_US, GIMBAL2_MIN_US, GIMBAL2_MAX_US, GIMBAL2_REVERSE},
+};
+static const bool gimbal_enabled[2] = {GIMBAL1_ENABLED, GIMBAL2_ENABLED};
+static const uint8_t gimbal_ch[2] = {CH_GIMBAL1, CH_GIMBAL2};
 
 static int32_t clamp(int32_t v, int32_t lo, int32_t hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -71,6 +79,9 @@ control_out_t control_update(control_state_t *s, uint32_t now_ms) {
         .steer_us = US_NEUTRAL, .throttle_us = US_NEUTRAL, .link = LINK_NONE,
         .braking = false, .headlights = false, .turn = 0,
     };
+    for (int i = 0; i < 2; i++) {
+        o.gimbal_us[i] = gimbal_enabled[i] ? US_NEUTRAL : 0; /* bağlantı yoksa orta; kapalıysa darbe yok */
+    }
     if (!s->have_frame) {
         s->armed = false;
         return o;
@@ -94,6 +105,12 @@ control_out_t control_update(control_state_t *s, uint32_t now_ms) {
         o.throttle_us = apply_throttle_limit(apply_channel(thr_in, &throttle_cfg), THROTTLE_FWD_PCT, THROTTLE_REV_PCT);
     }
     o.braking = o.throttle_us < US_NEUTRAL - ARM_DEADBAND_US;
+
+    for (int i = 0; i < 2; i++) {
+        if (gimbal_enabled[i]) {
+            o.gimbal_us[i] = apply_channel(sbus_to_us(s->last.ch[gimbal_ch[i]]), &gimbal_cfg[i]);
+        }
+    }
 
     o.headlights = sbus_to_us(s->last.ch[CH_LIGHTS]) > US_NEUTRAL;
     o.turn = turn_from_us(sbus_to_us(s->last.ch[CH_TURN]));

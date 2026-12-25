@@ -56,6 +56,7 @@ int main(void) {
         uint32_t now = now_ms();
         control_out_t out = control_update(&ctl, now);
         hw_pwm_write(out.steer_us, out.throttle_us);
+        hw_pwm_write_gimbal(out.gimbal_us[0], out.gimbal_us[1]);
 
 #ifdef PICO_DEFAULT_LED_PIN
         gpio_put(PICO_DEFAULT_LED_PIN, status_led(out.link, now));

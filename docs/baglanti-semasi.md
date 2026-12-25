@@ -7,6 +7,8 @@
 | Pico 2 pini | Fiziksel pin | Bağlantı |
 |---|---|---|
 | GP5 (UART1 RX) | 7 | DJI O4 SBUS çıkışı |
+| GP12 | 16 | Gimbal servo 1 sinyal (CH7) |
+| GP13 | 17 | Gimbal servo 2 sinyal (CH8, şimdilik kapalı: darbe üretmez) |
 | GP14 | 19 | Direksiyon servosu sinyal |
 | GP15 | 20 | ESC sinyal |
 | GP16 | 21 | 74AHCT125 1A (2) → 1Y (3) → 330 Ω → Ön sol DIN |
@@ -31,15 +33,15 @@
 ## Güç
 
 - **Batarya → ESC:** kalın güç kabloları.
-- **ESC BEC (5V) → +5V rayı:** Pico VSYS, servo +, 74AHCT125 VCC ve dört LED zincirinin +5V'u.
-- **Ortak GND:** ESC BEC −, Pico GND, servo −, O4 GND, 74AHCT125 GND ve LED GND'leri hepsi birleşik.
+- **ESC BEC (5V) → +5V rayı:** Pico VSYS, direksiyon ve gimbal servolarının +, 74AHCT125 VCC ve dört LED zincirinin +5V'u.
+- **Ortak GND:** ESC BEC −, Pico GND, tüm servoların −, O4 GND, 74AHCT125 GND ve LED GND'leri hepsi birleşik.
 - **DJI O4:** Güç doğrudan bataryadan alınır, BEC'ten değil. Modelin kabul ettiği giriş voltajını O4 etiketinden ya da DJI dokümanından kontrol et. Kablo renkleri ve pin sırası için DJI'ın pin şemasına bak.
 - **LED besleme girişi:** +5V ile GND arasına 470–1000 µF elektrolitik kondansatör koy.
 
 ## Dikkat
 
 - **VSYS en fazla 5,5V alır.** BEC 6V ya da 7,4V'a ayarlıysa Pico ve LED'ler için ayrı bir 5V regülatör kullan. Servo BEC'ten beslenmeye devam edebilir.
-- **Akım bütçesi:** Servo ani akım çekiminde BEC'i zorlayabilir. LED'ler yazılımda %40 parlaklıkla sınırlı (`LED_BRIGHTNESS_PCT`). Köşe başına LED sayısını artırırsan BEC kapasitesini hesapla. WS2812B tam beyazda LED başına yaklaşık 60 mA çeker.
+- **Akım bütçesi:** Servolar (direksiyon + gimbal) ani akım çekiminde BEC'i zorlayabilir. LED'ler yazılımda %40 parlaklıkla sınırlı (`LED_BRIGHTNESS_PCT`). Köşe başına LED sayısını artırırsan BEC kapasitesini hesapla. WS2812B tam beyazda LED başına yaklaşık 60 mA çeker.
 - **USB ile yükleme:** Pico 2'de VBUS ile VSYS arasında bir diyot var. Bu yüzden BEC bağlıyken USB takmak güvenli, ama ilk denemede tekerlekleri havaya kaldır.
 - **Kısa kablo:** Seviye dönüştürücüyü ve 330 Ω dirençleri LED zincirinin girişine olabildiğince yakın koy.
 - **SBUS:** Ek devre gerekmez, ters çevirmeyi yazılım yapıyor. RP2350'nin GPIO'ları Pico beslenirken 5V'a toleranslıdır, ama Pico'ya güç gelmeden SBUS hattına sinyal vermemeye dikkat et.

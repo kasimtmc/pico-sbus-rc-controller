@@ -35,6 +35,8 @@ Seçim kullanıcı tarafından tasarımcıya bırakıldı; 1 numara seçildi.
 | SBUS girişi | GP5 (UART1 RX) | `gpio_set_inover` ile ters çevrilir, harici inverter yok |
 | Direksiyon servo | GP14 (PWM7 A) | 50 Hz |
 | ESC | GP15 (PWM7 B) | 50 Hz |
+| Gimbal servo 1 | GP12 (PWM6 A) | 50 Hz |
+| Gimbal servo 2 | GP13 (PWM6 B) | 50 Hz, şimdilik kapalı |
 | WS2812B ön sol | GP16 (PIO0 SM0) | her hatta 330 Ω seri direnç |
 | WS2812B ön sağ | GP17 (PIO0 SM1) | |
 | WS2812B arka sol | GP18 (PIO0 SM2) | |
@@ -56,6 +58,8 @@ Seçim kullanıcı tarafından tasarımcıya bırakıldı; 1 numara seçildi.
 | CH3 | Gaz |
 | CH5 (2 konum) | Farlar açık/kapalı |
 | CH6 (3 konum) | Sinyal: sol / kapalı / sağ |
+| CH7 | Gimbal eksen 1 |
+| CH8 | Gimbal eksen 2 (şimdilik kapalı) |
 
 SBUS değer aralığı 172–1811 → 1000–2000 µs, sınırlandırılmış (clamp).
 
@@ -72,6 +76,10 @@ başlık baytından yapılır.
   görülene kadar gaz aktarılmaz. Direksiyon hemen aktarılır.
 - **Failsafe:** 100 ms geçerli paket yoksa ya da failsafe biti setliyse: gaz 1500 µs,
   direksiyon orta. Sinyal dönünce yeniden açılış kilidi gibi nötr beklenir.
+
+**Gimbal:** İki eksen, kanal başına trim/uç nokta/ters çevirme. Gaz kilidinden bağımsız
+aktarılır. Bağlantı yok/failsafe'te orta (1500 µs). Kapalı eksen (`GIMBAL2_ENABLED false`) hiç
+darbe üretmez.
 
 **Farlar (WS2812B):** Dört köşenin her biri kendi pininde ayrı bir zincir (ön sol, ön sağ,
 arka sol, arka sağ). Dört PIO durum makinesi aynı ws2812 programını paylaşır. Her köşenin

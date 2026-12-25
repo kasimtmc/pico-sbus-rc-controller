@@ -18,6 +18,7 @@ typedef struct {
     bool braking;
     bool headlights;
     int8_t turn; /* -1 sol, 0 kapalı, +1 sağ */
+    uint16_t gimbal_us[2]; /* 0 = darbe yok (eksen kapalı) */
 } control_out_t;
 
 typedef struct {

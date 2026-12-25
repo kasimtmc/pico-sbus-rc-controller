@@ -212,6 +212,38 @@ static void test_throttle_limit_never_exceeds_range(void) {
     CHECK_EQ(apply_throttle_limit(1000, 100, 150), 1000);
 }
 
+static void test_gimbal1_passthrough_even_when_disarmed(void) {
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame(RAW_MID, RAW_MAX); /* gaz ileride: kilit açılmaz */
+    f.ch[CH_GIMBAL1] = RAW_MAX;
+    feed(&s, &f, 0);
+    control_out_t o = control_update(&s, 0);
+    CHECK(!s.armed);
+    CHECK_EQ(o.gimbal_us[0], 2000);
+    f.ch[CH_GIMBAL1] = RAW_MIN;
+    feed(&s, &f, 10);
+    CHECK_EQ(control_update(&s, 10).gimbal_us[0], 1000);
+}
+
+static void test_gimbal_center_without_link(void) {
+    control_state_t s; control_init(&s);
+    CHECK_EQ(control_update(&s, 0).gimbal_us[0], 1500); /* LINK_NONE */
+    arm(&s, 0);
+    control_out_t o = control_update(&s, 200);          /* LINK_FAILSAFE */
+    CHECK_EQ(o.link, LINK_FAILSAFE);
+    CHECK_EQ(o.gimbal_us[0], 1500);
+}
+
+static void test_disabled_gimbal2_outputs_no_pulse(void) {
+    control_state_t s; control_init(&s);
+    CHECK_EQ(control_update(&s, 0).gimbal_us[1], 0);
+    sbus_frame_t f = frame(RAW_MID, RAW_MID);
+    f.ch[CH_GIMBAL2] = RAW_MAX;
+    feed(&s, &f, 0);
+    CHECK_EQ(control_update(&s, 0).gimbal_us[1], 0);
+    CHECK_EQ(control_update(&s, 200).gimbal_us[1], 0);
+}
+
 int main(void) {
     RUN(test_map_endpoints);
     RUN(test_map_clamps_out_of_range);
@@ -226,6 +258,11 @@ int main(void) {
     RUN(test_rearm_requires_neutral_after_failsafe);
     RUN(test_switches);
     RUN(test_braking_flag);
+    RUN(test_gimbal1_passthrough_even_when_disarmed);
+    RUN(test_gimbal_center_without_link);
+#if !GIMBAL2_ENABLED
+    RUN(test_disabled_gimbal2_outputs_no_pulse);
+#endif
     RUN(test_reverse_trim_still_clamped_for_out_of_range_raw);
     RUN(test_throttle_limit_never_exceeds_range);
     RUN(test_single_frame_lost_keeps_link);

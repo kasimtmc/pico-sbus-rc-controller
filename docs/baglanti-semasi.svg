@@ -109,6 +109,19 @@
   <line x1="545" y1="640" x2="545" y2="700" class="v5"/>
   <line x1="635" y1="640" x2="635" y2="740" class="gnd"/>
 
+
+  <!-- Gimbal servoları -->
+  <rect x="240" y="295" width="140" height="58" class="box"/>
+  <text x="310" y="318" text-anchor="middle" class="title">Gimbal servo 1</text>
+  <text x="310" y="336" text-anchor="middle" class="small">+ → 5V rayı, − → GND</text>
+  <line x1="380" y1="324" x2="470" y2="324" class="sig"/>
+  <rect x="240" y="370" width="140" height="58" class="box" stroke-dasharray="5,3"/>
+  <text x="310" y="393" text-anchor="middle" class="title">Gimbal servo 2</text>
+  <text x="310" y="411" text-anchor="middle" class="small">şimdilik kapalı (opsiyonel)</text>
+  <line x1="380" y1="399" x2="470" y2="399" class="sig" stroke-dasharray="5,3"/>
+  <circle cx="470" cy="324" r="4" fill="#ff8c00"/><text x="480" y="328" class="pin">GP12 (16) → Gimbal 1</text>
+  <circle cx="470" cy="399" r="4" fill="#ff8c00"/><text x="480" y="403" class="pin">GP13 (17) → Gimbal 2</text>
+
   <!-- Pico -> 74AHCT125 girişleri -->
   <line x1="700" y1="230" x2="790" y2="230" class="sig"/>
   <line x1="700" y1="310" x2="790" y2="310" class="sig"/>

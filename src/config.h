@@ -5,6 +5,8 @@
 #define PIN_SBUS 5   /* UART1 RX, giriş ters çevrilir */
 #define PIN_SERVO 14 /* PWM7 A */
 #define PIN_ESC 15   /* PWM7 B */
+#define PIN_GIMBAL1 12 /* PWM6 A */
+#define PIN_GIMBAL2 13 /* PWM6 B */
 #define PIN_LED_CORNER {16, 17, 18, 19} /* ön sol, ön sağ, arka sol, arka sağ */
 
 /* ---------- SBUS ---------- */
@@ -22,6 +24,8 @@
 #define CH_THROTTLE 2 /* CH3 gaz */
 #define CH_LIGHTS 4   /* CH5 farlar, 2 konum */
 #define CH_TURN 5     /* CH6 sinyal, 3 konum */
+#define CH_GIMBAL1 6  /* CH7 gimbal eksen 1 */
+#define CH_GIMBAL2 7  /* CH8 gimbal eksen 2 */
 
 /* ---------- Servo / ESC ayarları ----------
  * TRIM: µs kaydırma, MIN/MAX: uç noktalar (1000–2000 içinde), REVERSE: yön ters çevirme.
@@ -35,6 +39,19 @@
 #define THROTTLE_MIN_US 1000
 #define THROTTLE_MAX_US 2000
 #define THROTTLE_REVERSE false
+
+/* Gimbal: kapalı eksen hiç darbe üretmez (servo serbest kalır). */
+#define GIMBAL1_ENABLED true
+#define GIMBAL1_TRIM_US 0
+#define GIMBAL1_MIN_US 1000
+#define GIMBAL1_MAX_US 2000
+#define GIMBAL1_REVERSE false
+
+#define GIMBAL2_ENABLED false /* şimdilik kullanılmıyor */
+#define GIMBAL2_TRIM_US 0
+#define GIMBAL2_MIN_US 1000
+#define GIMBAL2_MAX_US 2000
+#define GIMBAL2_REVERSE false
 
 #define THROTTLE_FWD_PCT 100 /* ileri gaz limiti (%, en fazla 100) */
 #define THROTTLE_REV_PCT 100 /* fren/geri limiti (%, en fazla 100) */
