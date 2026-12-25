@@ -266,7 +266,9 @@ pub fn Shell(
     );
 
     if let Some(target) = ui.leave.get() {
-        LeaveDialog(target, ui.clone(), handle.clone(), go.clone());
+        // Kayıtlı değerler bilinmiyorsa "Değişiklikleri at" kartı yeniden başlatır.
+        let reboots = matches!(&conn, ConnState::Connected(c) if !c.saved_known);
+        LeaveDialog(target, ui.clone(), handle.clone(), go.clone(), reboots);
     }
 
     if flash.close_ask.get() {

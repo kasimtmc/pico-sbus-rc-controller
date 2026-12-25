@@ -100,6 +100,7 @@
     <string name="kose_bos">Bu köşede LED yok.</string>
     <string name="cikis_soru">Kaydedilmemiş değişiklikler var</string>
     <string name="cikis_aciklama">Kartta kaydedilmemiş değişiklikler var. Kaydedilsin mi, yoksa kayıtlı ayarlara mı dönülsün?</string>
+    <string name="cikis_aciklama_yeniden_baslat">Kartta kaydedilmemiş değişiklikler var. Kaydedilsin mi? "Değişiklikleri at" seçilirse kayıtlı değerler bilinmediği için kart yeniden başlatılır ve flash'taki ayarlar yüklenir.</string>
     <string name="cikis_kaydet">Kaydet</string>
     <string name="cikis_at">Değişiklikleri at</string>
 

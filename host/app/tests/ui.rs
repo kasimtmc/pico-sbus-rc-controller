@@ -449,6 +449,7 @@ fn cikista_kaydedilmemis_soru() {
         has_text(&rule, "Değişiklikleri at", false)
     });
     assert!(dev.config_mode(), "sorudan önce ayar modundan çıkıldı");
+    assert!(!has_text(&rule, "yeniden başlatılır", true));
     rule.on_node_with_tag("cikis-at").perform_click();
     wait(&rule, "kayıtlı değer geri ve ayar modu kapalı", || {
         dev.values().get(&TRIM_ID) == Some(&0) && !dev.config_mode()
@@ -457,6 +458,32 @@ fn cikista_kaydedilmemis_soru() {
         dev.send_status(&card_status(&dev));
         has_tag(&rule, "rozet-armed")
     });
+}
+
+/// Kayıtlı değerler bilinmiyorsa (ilk STATUS'ta kaydedilmemiş bayrağı vardı) "Değişiklikleri
+/// at" kartı yeniden başlatır: çıkış sorusu bunu söyler.
+fn cikista_kayitli_bilinmiyorsa_yeniden_baslatma_soylenir() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "cikis-bilinmiyor");
+    wait_connected(&rule);
+    wait(&rule, "ilk STATUS (kaydedilmemiş) işlendi", || {
+        dev.send_status(&status(32));
+        tag_has_text(&rule, "rozet-armed", "Armed değil")
+    });
+    rule.on_node_with_tag("nav-ayarlar").perform_click();
+    wait(&rule, "param-steer.trim", || {
+        has_tag(&rule, "param-steer.trim")
+    });
+    rule.on_node_with_tag("nav-durum").perform_click();
+    wait(&rule, "çıkış sorusu", || has_tag(&rule, "cikis-at"));
+    assert!(
+        exists(
+            &rule,
+            has_test_tag("cikis-metni").and(test::has_text("yeniden başlatılır", true, false))
+        ),
+        "çıkış sorusu yeniden başlatmayı söylemiyor"
+    );
+    rule.on_node_with_tag("cikis-vazgec").perform_click();
 }
 
 fn kaydet_bayragi_temizler() {
@@ -1124,6 +1151,10 @@ fn main() {
         ("kaydirici_set_gonderir", kaydirici_set_gonderir),
         ("armed_iken_alan_eski_degerde", armed_iken_alan_eski_degerde),
         ("cikista_kaydedilmemis_soru", cikista_kaydedilmemis_soru),
+        (
+            "cikista_kayitli_bilinmiyorsa_yeniden_baslatma_soylenir",
+            cikista_kayitli_bilinmiyorsa_yeniden_baslatma_soylenir,
+        ),
         ("kaydet_bayragi_temizler", kaydet_bayragi_temizler),
         ("cikista_vazgec_ve_kaydet", cikista_vazgec_ve_kaydet),
         ("tekrar_dene_gonderir", tekrar_dene_gonderir),

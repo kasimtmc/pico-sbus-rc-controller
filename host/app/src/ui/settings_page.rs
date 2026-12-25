@@ -460,16 +460,22 @@ pub fn GroupCard(
 }
 
 /// Kaydedilmemiş değişiklik sorusu: "Kaydet" / "Değişiklikleri at" / "Vazgeç".
-/// `go`: soru bitince gidilecek yer (sayfa ya da pencereyi kapat).
+/// `go`: soru bitince gidilecek yer (sayfa ya da pencereyi kapat). `reboots`: kayıtlı
+/// değerler bilinmiyor, "Değişiklikleri at" kartı yeniden başlatır (metin bunu söyler).
 #[kompozable]
 pub fn LeaveDialog(
     target: Leave,
     ui: SettingsUi,
     handle: Arc<ManagerHandle>,
     go: Rc<dyn Fn(Leave)>,
+    reboots: bool,
 ) {
     let title = string_resource(Res::string::cikis_soru());
-    let text = string_resource(Res::string::cikis_aciklama());
+    let text = if reboots {
+        string_resource(Res::string::cikis_aciklama_yeniden_baslat())
+    } else {
+        string_resource(Res::string::cikis_aciklama())
+    };
     let save = string_resource(Res::string::cikis_kaydet());
     let discard = string_resource(Res::string::cikis_at());
     let cancel = string_resource(Res::string::vazgec());
@@ -523,7 +529,9 @@ pub fn LeaveDialog(
             );
         })),
         title = Some(Rc::new(move || Text(title.clone()))),
-        text = Some(Rc::new(move || Text(text.clone()))),
+        text = Some(Rc::new(move || {
+            Text(text.clone(), modifier = Modifier.test_tag("cikis-metni"))
+        })),
     );
 }
 
