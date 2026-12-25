@@ -8,11 +8,11 @@
 use super::settings_page::{grouped, GroupCard};
 use super::theme;
 use super::widgets::FieldCtx;
-use crate::conn::{Command, ConnState, Event, ManagerHandle};
+use crate::conn::{Command, ConnState, Event, ManagerHandle, PROFILE_LOST};
 use crate::model::card::{format_value, CardParams};
 use crate::model::catalog::entry;
 use crate::model::profile::{apply_order, diff, now_rfc3339, DiffItem, Profile, ProfileStore};
-use crate::model::text::{error_text, skipped_text};
+use crate::model::text::{error_text, save_failed_reason, skipped_text};
 use crate::Res;
 use kompoz::filekit::{
     remember_file_picker_launcher, remember_file_saver_launcher, FileKitType, PlatformFile,
@@ -100,8 +100,12 @@ impl ProfilesUi {
         }
     }
 
-    /// Profili karta uygular (onaylanmış fark listesinden).
+    /// Profili karta uygular (onaylanmış fark listesinden). Bir uygulama sürüyorsa bir şey
+    /// yapmaz.
     pub fn apply(&self, h: &ManagerHandle, items: &[DiffItem], card: &CardParams) {
+        if self.applying.get() {
+            return;
+        }
         self.note.set(None);
         self.save_error.set(None);
         self.applying.set(true);
@@ -121,8 +125,13 @@ impl ProfilesUi {
         }
     }
 
-    /// Bağlantı koptu: bekleyen iş kalmaz (yönetici `PROFILE_LOST` bildirir).
+    /// Bağlantı koptu: bekleyen iş kalmaz. Yönetici `NotFound`'u `Info(PROFILE_LOST)`'tan
+    /// önce yayınlar; kabuk bunu önce işlerse bildirim burada yazılır (sonraki `Info` artık
+    /// bekleyen iş olmadığı için yok sayılır).
     pub fn on_lost(&self) {
+        if self.applying.get() || self.save_after.get() {
+            self.note.set(Some(Note::Err(PROFILE_LOST.into())));
+        }
         self.applying.set(false);
         self.ask_save.set(None);
         self.save_after.set(false);
@@ -144,7 +153,7 @@ impl ProfilesUi {
                 } else if !rejected.is_empty() {
                     self.ask_save.set(Some(rejected.clone()));
                 } else {
-                    let why = self.save_error.get().unwrap_or_default();
+                    let why = save_failed_reason(self.save_error.get());
                     self.note.set(Some(Note::SaveFailed(why)));
                     h.send(Command::LeaveSettings);
                 }
@@ -166,9 +175,14 @@ impl ProfilesUi {
                 }
             }
             // ARMED'de ApplyProfile yalnız ConfigDenied yayınlar (ProfileResult gelmez).
+            // Kaydetmede yeniden giriş reddedilirse ardından ProfileResult da gelir: neden
+            // onda gösterilsin diye saklanır.
             Event::ConfigDenied(t) | Event::Info(t)
                 if self.applying.get() || self.save_after.get() =>
             {
+                if self.applying.get() && matches!(e, Event::ConfigDenied(_)) {
+                    self.save_error.set(Some(t.clone()));
+                }
                 self.applying.set(false);
                 self.save_after.set(false);
                 self.note.set(Some(Note::Err(t.clone())));
@@ -1024,6 +1038,89 @@ mod tests {
             &h,
         );
         assert_eq!(ui.note.get(), Some(Note::Applied(3)));
+    }
+
+    /// Kopma: `NotFound` (kabukta `on_lost`) `Info(PROFILE_LOST)`'tan önce işlense de
+    /// bildirim kaybolmaz; sonradan gelen `Info` zararsızdır.
+    #[test]
+    fn kopunca_profil_yarim_kaldi_bildirimi() {
+        let h = crate::conn::Manager::start(NoDevice);
+        let lost = Some(Note::Err(crate::conn::PROFILE_LOST.into()));
+        let ui = ProfilesUi::new();
+        ui.applying.set(true);
+        ui.on_lost();
+        assert!(!ui.applying.get());
+        assert_eq!(ui.note.get(), lost);
+        ui.on_event(&Event::Info(crate::conn::PROFILE_LOST.into()), &h);
+        assert_eq!(ui.note.get(), lost);
+        // Sorudan sonra kaydedilirken kopma.
+        let ui = ProfilesUi::new();
+        ui.save_after.set(true);
+        ui.on_lost();
+        assert!(!ui.save_after.get());
+        assert_eq!(ui.note.get(), lost);
+        // Bekleyen iş yokken kopma bildirim düşürmez.
+        let ui = ProfilesUi::new();
+        ui.on_lost();
+        assert_eq!(ui.note.get(), None);
+    }
+
+    /// Kaydetmede ayar moduna yeniden girilemezse `ConfigDenied` "uygulanıyor"u kaldırır;
+    /// ardından gelen sonuçta neden boş kalmaz.
+    #[test]
+    fn kaydetme_reddinde_neden_bos_kalmaz() {
+        let h = crate::conn::Manager::start(NoDevice);
+        let ui = ProfilesUi::new();
+        ui.applying.set(true);
+        ui.on_event(&Event::ConfigDenied("Ayar moduna girilemedi".into()), &h);
+        ui.on_event(&Event::SaveFailed("Ayar moduna girilemedi".into()), &h);
+        ui.on_event(
+            &Event::ProfileResult {
+                applied: 1,
+                rejected: vec![],
+                saved: false,
+            },
+            &h,
+        );
+        assert_eq!(
+            ui.note.get(),
+            Some(Note::SaveFailed("Ayar moduna girilemedi".into()))
+        );
+        // Neden hiç gelmediyse de boş değil.
+        let ui = ProfilesUi::new();
+        ui.applying.set(true);
+        ui.on_event(
+            &Event::ProfileResult {
+                applied: 1,
+                rejected: vec![],
+                saved: false,
+            },
+            &h,
+        );
+        match ui.note.get() {
+            Some(Note::SaveFailed(why)) => assert!(!why.is_empty()),
+            n => panic!("{n:?}"),
+        }
+    }
+
+    /// Uygulama sürerken ikinci "Uygula" yeni komut göndermez.
+    #[test]
+    fn uygulanirken_ikinci_uygula_gonderilmez() {
+        let h = crate::conn::Manager::start(NoDevice);
+        let ui = ProfilesUi::new();
+        ui.applying.set(true);
+        ui.note.set(Some(Note::Saved));
+        let card = CardParams {
+            descs: vec![],
+            values: Default::default(),
+        };
+        ui.apply(&h, &[], &card);
+        // Yeniden başlatılsaydı bildirim silinirdi.
+        assert_eq!(ui.note.get(), Some(Note::Saved));
+        // "Kart bağlı değil" bilgisi de gelmez (komut gönderilmedi).
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(h.events.try_receive().get_or_null().is_none());
+        assert!(ui.applying.get());
     }
 
     #[test]

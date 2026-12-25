@@ -831,6 +831,48 @@ fn profil_atlananlar_ve_armed() {
     assert_eq!(dev.values().get(&TRIM_ID), Some(&0));
 }
 
+/// Uygulama sürerken kablo çekilir: "profil yarım kaldı" bildirimi kaybolmaz (yönetici
+/// `NotFound`'u bildirimden önce yayınlar; kabuk kopmayı önce işleyebilir).
+fn profil_uygularken_kopma_bildirimi() {
+    let dev = device();
+    let slow = Arc::new(AtomicBool::new(false));
+    let handle = Arc::new(Manager::start(SlowSource {
+        dev: dev.clone(),
+        slow: slow.clone(),
+    }));
+    let dir = temp_dir("profil-kopma");
+    write_test_profile("profil-kopma");
+    let config = AppConfig {
+        profile_dir: dir.join("profiller"),
+        settings_path: dir.join("ayarlar.json"),
+    };
+    let h = handle.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || AppContent(h.clone(), config.clone())),
+        IntSize::new(1100, 800),
+    );
+    open_profiles(&rule);
+    wait(&rule, "profil-Test", || has_tag(&rule, "profil-Test"));
+    rule.on_node_with_tag("uygula-Test").perform_click();
+    wait(&rule, "fark diyaloğu", || has_tag(&rule, "uygula-onayla"));
+    // CONFIG_ENTER yazımı gecikir; bu sırada kablo çekilir.
+    slow.store(true, Ordering::SeqCst);
+    rule.on_node_with_tag("uygula-onayla").perform_click();
+    dev.disconnect();
+    wait(&rule, "kopma bildirimi", || {
+        exists(
+            &rule,
+            has_test_tag("profil-mesaji").and(test::has_text(
+                pico_rc_app::conn::PROFILE_LOST,
+                false,
+                false,
+            )),
+        )
+    });
+    slow.store(false, Ordering::SeqCst);
+    assert_eq!(dev.values().get(&TRIM_ID), Some(&0));
+}
+
 fn gecersiz_uf2_reddedilir() {
     let dev = device();
     let (rule, _h) = rule_for(Some(dev), "uf2-bozuk");
@@ -1064,6 +1106,10 @@ fn main() {
         ("profil_farki_gosterilir", profil_farki_gosterilir),
         ("profil_uygula_kaydeder", profil_uygula_kaydeder),
         ("profil_atlananlar_ve_armed", profil_atlananlar_ve_armed),
+        (
+            "profil_uygularken_kopma_bildirimi",
+            profil_uygularken_kopma_bildirimi,
+        ),
         ("gecersiz_uf2_reddedilir", gecersiz_uf2_reddedilir),
         ("guncelleme_ilerlemesi", guncelleme_ilerlemesi),
         (

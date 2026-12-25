@@ -586,7 +586,14 @@ fn quit_config_exit_gonderir() {
 }
 
 fn temp_uf2() -> PathBuf {
-    let p = std::env::temp_dir().join(format!("pico-rc-app-manager-{}.uf2", std::process::id()));
+    temp_uf2_named("fw")
+}
+
+fn temp_uf2_named(name: &str) -> PathBuf {
+    let p = std::env::temp_dir().join(format!(
+        "pico-rc-app-manager-{}-{name}.uf2",
+        std::process::id()
+    ));
     let mut b = vec![0u8; 512];
     b[0..4].copy_from_slice(&0x0A32_4655u32.to_le_bytes());
     b[4..8].copy_from_slice(&0x9E5D_5157u32.to_le_bytes());
@@ -640,4 +647,57 @@ fn flash_adimlari_ve_yeniden_baglanma() {
     assert!(ev.contains(&Event::Flash(FlashStep::Checking)), "{ev:?}");
     assert!(ev.contains(&Event::Flash(FlashStep::WaitingForBoard)), "{ev:?}");
     h.connected();
+}
+
+/// Arka arkaya iki `Flash`: ilki bitince ikincisi sürerken güncelleme sürüyor sayılır
+/// (kapanış ve pencere kapatma sorusu buna bakar).
+#[test]
+fn iki_flash_ilki_bitince_hala_suruyor() {
+    let (src, mut h) = H::new(device());
+    let d = h.dev.clone();
+    let gate = Arc::new(AtomicBool::new(false));
+    let g2 = gate.clone();
+    let copies = Arc::new(AtomicI32::new(0));
+    let c2 = copies.clone();
+    let env = FlashEnv {
+        find_boot_drive: Box::new(|| Some(PathBuf::from("/mnt/RP2350"))),
+        wait_for_boot_drive: Box::new(|_| None),
+        find_ports: Box::new(|| vec![PORT.to_string()]),
+        open_link: Box::new(move |_| Link::with_transport(d.transport())),
+        trigger_1200_baud: Box::new(|_| Ok(())),
+        copy_uf2: Box::new(move |_, _| {
+            // İlk kopyalama hemen biter, ikincisi test bırakana kadar sürer.
+            if c2.fetch_add(1, Ordering::SeqCst) >= 1 {
+                while !g2.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
+            Ok(())
+        }),
+        sync: Box::new(|| {}),
+        sleep: Box::new(|_| {}),
+    };
+    /// Test düşse de kapı açılır: yönetici bırakılırken güncelleme bitsin.
+    struct Open(Arc<AtomicBool>);
+    impl Drop for Open {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+    h.h = Some(Manager::start_with_flash_env(src, env));
+    let _open = Open(gate.clone());
+    h.connected();
+    let uf2 = temp_uf2_named("iki");
+    h.send(Command::Flash(uf2.clone()));
+    h.send(Command::Flash(uf2.clone()));
+    h.events_until("ilk FlashDone", |e| matches!(e, Event::FlashDone(_)));
+    assert!(
+        h.handle().is_flashing(),
+        "ikinci güncelleme sürerken bitti sanıldı"
+    );
+    gate.store(true, Ordering::SeqCst);
+    h.events_until("ikinci FlashDone", |e| matches!(e, Event::FlashDone(_)));
+    assert!(!h.handle().is_flashing());
+    assert_eq!(copies.load(Ordering::SeqCst), 2);
+    let _ = std::fs::remove_file(&uf2);
 }

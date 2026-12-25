@@ -66,8 +66,11 @@ impl FlashUi {
         }
     }
 
-    /// Güncellemeyi başlatır.
+    /// Güncellemeyi başlatır. Biri sürüyorsa bir şey yapmaz (onaya iki kez basılması).
     pub fn start(&self, h: &ManagerHandle, path: PathBuf) {
+        if self.running.get() {
+            return;
+        }
         self.steps.set(Vec::new());
         self.error.set(None);
         self.running.set(true);
@@ -321,6 +324,29 @@ mod tests {
         assert!(!ui.running.get());
         assert_eq!(ui.error.get(), Some("x".to_string()));
         assert_eq!(ui.current(), None);
+    }
+
+    struct NoDevice;
+
+    impl crate::conn::DeviceSource for NoDevice {
+        fn find(&mut self) -> Option<String> {
+            None
+        }
+        fn open(&mut self, _: &str) -> picolink::Result<Arc<picolink::Link>> {
+            Err(picolink::Error::Disconnected)
+        }
+    }
+
+    /// Onaya iki kez basılırsa ikinci `Flash` gönderilmez.
+    #[test]
+    fn surerken_ikinci_baslatma_gonderilmez() {
+        let h = crate::conn::Manager::start(NoDevice);
+        let ui = FlashUi::new();
+        ui.running.set(true);
+        ui.steps.set(vec!["Kopyalanıyor".into()]);
+        ui.start(&h, PathBuf::from("/yok/fw.uf2"));
+        assert!(!h.is_flashing(), "ikinci Flash kuyruğa kondu");
+        assert_eq!(ui.steps.get(), vec!["Kopyalanıyor".to_string()]);
     }
 
     #[test]

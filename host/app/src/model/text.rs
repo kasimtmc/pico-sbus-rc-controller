@@ -92,6 +92,14 @@ pub fn flash_step_text(s: &FlashStep) -> String {
     }
 }
 
+/// Profil uygulandı ama kaydedilemedi: bildirimdeki neden. Neden gelmediyse boş kalmaz.
+pub fn save_failed_reason(why: Option<String>) -> String {
+    match why {
+        Some(t) if !t.trim().is_empty() => t,
+        _ => "kart kaydetmeyi onaylamadı".to_string(),
+    }
+}
+
 /// Profil uygulanırken atlanan parametrenin nedeni; `Change` atlanmaz (`None`).
 pub fn skipped_text(item: &DiffItem) -> Option<(String, String)> {
     let (name, why) = match item {

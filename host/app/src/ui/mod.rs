@@ -25,7 +25,7 @@ use kompoz::prelude::*;
 use shell::Shell;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -131,7 +131,7 @@ struct OffUiThreadDrop {
 }
 
 /// Kapanan yöneticinin iş parçacığı ve "güncelleme sürüyor" bayrağı.
-static SHUTDOWN: Mutex<Option<(JoinHandle<()>, Arc<AtomicBool>)>> = Mutex::new(None);
+static SHUTDOWN: Mutex<Option<(JoinHandle<()>, Arc<AtomicUsize>)>> = Mutex::new(None);
 
 /// Güncelleme sürerken kapanışta en çok bu kadar beklenir. `flash_firmware`'in kendi süre
 /// sınırları (sürücü 15 sn, düğme 30 sn, kart 15 sn, artı kopyalama) bunun içinde kalır;
@@ -193,7 +193,7 @@ pub fn wait_for_shutdown(limit: Duration) -> bool {
 /// toplam) süre uzar. Bittiyse true.
 fn wait_thread(
     t: &JoinHandle<()>,
-    flashing: &AtomicBool,
+    flashing: &AtomicUsize,
     limit: Duration,
     flash_cap: Duration,
 ) -> bool {
@@ -202,7 +202,7 @@ fn wait_thread(
     let mut told = false;
     while !t.is_finished() {
         let now = Instant::now();
-        if flashing.load(Ordering::SeqCst) {
+        if flashing.load(Ordering::SeqCst) > 0 {
             if !told {
                 told = true;
                 eprintln!("pico-rc: firmware güncellemesinin bitmesi bekleniyor");
@@ -223,24 +223,24 @@ mod tests {
 
     #[test]
     fn guncelleme_surerken_kapanis_bekler() {
-        let flashing = Arc::new(AtomicBool::new(true));
+        let flashing = Arc::new(AtomicUsize::new(1));
         let f = flashing.clone();
         // Güncelleme 300 ms sürer, iş parçacığı ondan 50 ms sonra biter.
         let t = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(300));
-            f.store(false, Ordering::SeqCst);
+            f.store(0, Ordering::SeqCst);
             std::thread::sleep(Duration::from_millis(50));
         });
         let limit = Duration::from_millis(100);
         assert!(wait_thread(&t, &flashing, limit, Duration::from_secs(5)));
         // Güncelleme yokken `limit` dolunca bırakılır.
-        let idle = Arc::new(AtomicBool::new(false));
+        let idle = Arc::new(AtomicUsize::new(0));
         let slow = std::thread::spawn(|| std::thread::sleep(Duration::from_millis(500)));
         assert!(!wait_thread(&slow, &idle, limit, Duration::from_secs(5)));
         // Güncelleme bitmese de üst sınırda bırakılır.
         let stuck = std::thread::spawn(|| std::thread::sleep(Duration::from_millis(500)));
         let cap = Duration::from_millis(200);
-        assert!(!wait_thread(&stuck, &AtomicBool::new(true), limit, cap));
+        assert!(!wait_thread(&stuck, &AtomicUsize::new(1), limit, cap));
         let _ = (t.join(), slow.join(), stuck.join());
     }
 }

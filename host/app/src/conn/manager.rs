@@ -12,7 +12,7 @@ use picolink::{
 };
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -146,7 +146,7 @@ impl Manager {
         let status = MutableStateFlow::new(None);
         let events = Channel::new(EVENT_BUFFER, BufferOverflow::DropOldest);
         let (tx, rx) = mpsc::channel();
-        let flashing = Arc::new(AtomicBool::new(false));
+        let flashing = Arc::new(AtomicUsize::new(0));
         let worker = Worker {
             src,
             flash_env,
@@ -181,30 +181,32 @@ pub struct ManagerHandle {
     pub status: MutableStateFlow<Option<Status>>,
     pub events: Channel<Event>,
     tx: Sender<Command>,
-    /// `Flash` gönderildi ve güncelleme henüz bitmedi.
-    flashing: Arc<AtomicBool>,
+    /// Gönderilmiş ama henüz bitmemiş (kuyrukta ya da süren) `Flash` sayısı.
+    flashing: Arc<AtomicUsize>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl ManagerHandle {
     /// Komutu kuyruğa koyar; hiç beklemez.
     pub fn send(&self, c: Command) {
-        if matches!(c, Command::Flash(_)) {
-            self.flashing.store(true, Ordering::SeqCst);
+        let flash = matches!(c, Command::Flash(_));
+        if flash {
+            self.flashing.fetch_add(1, Ordering::SeqCst);
         }
-        if self.tx.send(c).is_err() {
-            self.flashing.store(false, Ordering::SeqCst);
+        if self.tx.send(c).is_err() && flash {
+            self.flashing.fetch_sub(1, Ordering::SeqCst);
         }
     }
 
     /// Firmware güncellemesi istendi ve henüz bitmedi (kuyrukta bekliyor ya da sürüyor).
     /// Bu sırada yöneticiyi bırakmak güncellemenin bitmesini (~60 sn'ye kadar) bekler.
     pub fn is_flashing(&self) -> bool {
-        self.flashing.load(Ordering::SeqCst)
+        self.flashing.load(Ordering::SeqCst) > 0
     }
 
-    /// [`is_flashing`](Self::is_flashing)'in paylaşılan bayrağı (kapanışta beklemek için).
-    pub fn flashing_flag(&self) -> Arc<AtomicBool> {
+    /// [`is_flashing`](Self::is_flashing)'in paylaşılan sayacı (kapanışta beklemek için):
+    /// sıfırdan büyükse güncelleme sürüyor ya da kuyrukta.
+    pub fn flashing_flag(&self) -> Arc<AtomicUsize> {
         self.flashing.clone()
     }
 }
@@ -306,7 +308,7 @@ fn read_values(link: &Link, descs: &[ParamDesc]) -> picolink::Result<HashMap<u16
 struct Worker<S> {
     src: S,
     flash_env: FlashEnv,
-    flashing: Arc<AtomicBool>,
+    flashing: Arc<AtomicUsize>,
     state: MutableStateFlow<ConnState>,
     status: MutableStateFlow<Option<Status>>,
     events: Channel<Event>,
@@ -868,7 +870,8 @@ impl<S: DeviceSource> Worker<S> {
         let r = flash_firmware(path, port.as_deref(), &mut self.flash_env, &mut |s| {
             let _ = events.try_send(Event::Flash(s));
         });
-        self.flashing.store(false, Ordering::SeqCst);
+        // Sayaç: bu güncelleme bitti; kuyrukta başka `Flash` varsa hâlâ sürüyor sayılır.
+        self.flashing.fetch_sub(1, Ordering::SeqCst);
         self.emit(Event::FlashDone(
             r.map(|d| d.fw_version).map_err(|e| error_text(&e)),
         ));
