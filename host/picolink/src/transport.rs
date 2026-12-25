@@ -43,7 +43,7 @@ pub mod fake {
     use crate::msg::*;
     use std::collections::{HashMap, VecDeque};
     use std::io;
-    use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+    use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
     use std::time::Instant;
 
     const FW_VERSION: &str = "0.2.1";
@@ -89,7 +89,8 @@ pub mod fake {
 
     struct Inner {
         dev: Mutex<Dev>,
-        conns: Mutex<Vec<Arc<Conn>>>,
+        /// Weak: a connection lives as long as its transports do.
+        conns: Mutex<Vec<Weak<Conn>>>,
     }
 
     /// Cloneable handle to a fake controller; clones share the same device.
@@ -124,14 +125,19 @@ pub mod fake {
         /// [`FakeDevice::disconnect`] a fresh call gives a working one again.
         pub fn transport(&self) -> Box<dyn Transport> {
             let conn = Arc::new(Conn::default());
-            lock(&self.inner.conns).push(conn.clone());
+            let mut conns = lock(&self.inner.conns);
+            conns.retain(|w| w.strong_count() > 0);
+            conns.push(Arc::downgrade(&conn));
+            drop(conns);
             Box::new(FakeTransport { inner: self.inner.clone(), conn })
         }
 
         /// Send a STATUS frame (seq 0) on every open connection, as given.
         pub fn send_status(&self, s: &Status) {
             let bytes = encode_frame(T_STATUS, 0, &encode_status(s));
-            for c in lock(&self.inner.conns).iter() {
+            let mut conns = lock(&self.inner.conns);
+            conns.retain(|w| w.strong_count() > 0);
+            for c in conns.iter().filter_map(Weak::upgrade) {
                 c.push(&bytes);
             }
         }
@@ -140,7 +146,7 @@ pub mod fake {
         /// give `BrokenPipe`, writes fail) and config mode ends, as in the
         /// firmware when USB goes away.
         pub fn disconnect(&self) {
-            for c in lock(&self.inner.conns).drain(..) {
+            for c in lock(&self.inner.conns).drain(..).filter_map(|w| w.upgrade()) {
                 let mut st = lock(&c.st);
                 st.dead = true;
                 st.out.clear();
@@ -230,6 +236,36 @@ pub mod fake {
 
         fn try_clone_box(&self) -> io::Result<Box<dyn Transport>> {
             Ok(Box::new(FakeTransport { inner: self.inner.clone(), conn: self.conn.clone() }))
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn dropped_connections_are_pruned() {
+            let d = FakeDevice::new(vec![]);
+            let t1 = d.transport();
+            let t2 = d.transport();
+            assert_eq!(lock(&d.inner.conns).len(), 2);
+            drop(t1);
+            d.send_status(&Status {
+                uptime_ms: 0,
+                link: LinkState::None,
+                flags: 0,
+                turn: 0,
+                ch: [0; 16],
+                steer_us: 0,
+                throttle_us: 0,
+                gimbal_us: [0; 2],
+                loop_max_us: 0,
+                rx_crc_errors: 0,
+            });
+            assert_eq!(lock(&d.inner.conns).len(), 1);
+            drop(t2);
+            let _t3 = d.transport();
+            assert_eq!(lock(&d.inner.conns).len(), 1);
         }
     }
 
