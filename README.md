@@ -1,6 +1,7 @@
 # Pico 2 SBUS RC Araba Kontrolcüsü
 
 **GitHub:** [kasimtmc/pico-sbus-rc-controller](https://github.com/kasimtmc/pico-sbus-rc-controller)
+· **İndir:** [son sürüm](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/latest)
 · **Lisans:** [GPL-3.0](LICENSE)
 
 DJI O4 Air Unit'in SBUS çıkışından kumanda kanallarını okuyan, RC arabanın direksiyon
@@ -84,6 +85,23 @@ Numaralar şemadaki kırmızı `[n]` işaretleriyle eşleşir.
 14. **Batarya eksisi:** ESC içinde batarya − ile BEC − ortaktır; O4'ün güç eksisi GND rayına
     bağlanır.
 15. **Test:** İlk açılışta ve ayar değişikliklerinden sonra tekerlekler havadayken test et.
+
+## Hazır firmware
+
+Derlemeden kullanmak için [Releases](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/latest)
+sayfasından son sürümü indir. v0.1.0 dosyaları:
+
+| Dosya | Ne için |
+|---|---|
+| [`pico-sbus-rc-controller-v0.1.0-pico2.uf2`](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/download/v0.1.0/pico-sbus-rc-controller-v0.1.0-pico2.uf2) | Karta yükleme: BOOTSEL ile sürükle-bırak |
+| `…-pico2.elf` | Hata ayıklama (debug probe, GDB) ve `picotool load` |
+| `…-pico2.bin` / `…-pico2.hex` | Ham imaj, başka yükleme araçları için |
+| `…-pico2.elf.map` | Bellek yerleşimi (bellek kullanımını incelemek için) |
+| `SHA256SUMS.txt` | Dosyaların SHA-256 özetleri |
+
+**Yükleme:** BOOTSEL düğmesine basılı tutarak Pico 2'yi tak, açılan `RP2350` sürücüsüne `.uf2`
+dosyasını kopyala. Dosyalar sadece **Pico 2** içindir ve varsayılan ayarlarla derlenmiştir (pin ve
+kanal tablosu yukarıda). Farklı ayar gerekiyorsa aşağıdaki adımlarla kendin derle.
 
 ## Kurulum
 
