@@ -91,11 +91,11 @@ Numaralar şemadaki kırmızı `[n]` işaretleriyle eşleşir.
 ## Hazır firmware
 
 Derlemeden kullanmak için [Releases](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/latest)
-sayfasından son sürümü indir. v0.1.0 dosyaları:
+sayfasından son sürümü indir. v0.1.1 dosyaları:
 
 | Dosya | Ne için |
 |---|---|
-| [`pico-sbus-rc-controller-v0.1.0-pico2.uf2`](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/download/v0.1.0/pico-sbus-rc-controller-v0.1.0-pico2.uf2) | Karta yükleme: BOOTSEL ile sürükle-bırak |
+| [`pico-sbus-rc-controller-v0.1.1-pico2.uf2`](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/download/v0.1.1/pico-sbus-rc-controller-v0.1.1-pico2.uf2) | Karta yükleme: BOOTSEL ile sürükle-bırak |
 | `…-pico2.elf` | Hata ayıklama (debug probe, GDB) ve `picotool load` |
 | `…-pico2.bin` / `…-pico2.hex` | Ham imaj, başka yükleme araçları için |
 | `…-pico2.elf.map` | Bellek yerleşimi (bellek kullanımını incelemek için) |

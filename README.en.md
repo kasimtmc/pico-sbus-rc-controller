@@ -97,11 +97,11 @@ The numbers match the red `[n]` markers in the diagram.
 ## Prebuilt firmware
 
 To use it without building, download the latest release from the
-[Releases](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/latest) page. v0.1.0 files:
+[Releases](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/latest) page. v0.1.1 files:
 
 | File | Purpose |
 |---|---|
-| [`pico-sbus-rc-controller-v0.1.0-pico2.uf2`](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/download/v0.1.0/pico-sbus-rc-controller-v0.1.0-pico2.uf2) | Flashing: drag and drop in BOOTSEL mode |
+| [`pico-sbus-rc-controller-v0.1.1-pico2.uf2`](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/download/v0.1.1/pico-sbus-rc-controller-v0.1.1-pico2.uf2) | Flashing: drag and drop in BOOTSEL mode |
 | `…-pico2.elf` | Debugging (debug probe, GDB) and `picotool load` |
 | `…-pico2.bin` / `…-pico2.hex` | Raw image, for other flashing tools |
 | `…-pico2.elf.map` | Memory layout (for inspecting memory use) |
