@@ -27,9 +27,10 @@ uygulaması).
 
 ## Tasarım (benim kararlarım, düzeltilebilir)
 
-**Biçim:** Tek parametrik OpenSCAD dosyası `hardware/kutu/kutu.scad`; çıktı olarak `kutu-govde.stl`,
-`kutu-kapak.stl`, `kutu-tapa.stl`. Bütün ölçüler dosyanın başında değişken; kumpasla ölçülen değerler
-oraya yazılır. STL üretmek için OpenSCAD gerekir (bu makinede kurulu değil).
+**Biçim:** Model bu makinedeki **Sculta** ile kurulur. Kaynak, tek bir Sculta-Pipe metin dosyası
+`hardware/kutu/kutu.pipe` (birim mm); çıktı olarak `kutu-govde.stl`, `kutu-kapak.stl`, `kutu-tapa.stl`
+ve önizleme PNG'leri aynı klasöre yazılır. Bütün ölçüler dosyanın başında değişken; kumpasla ölçülen
+değerler oraya yazılıp model yeniden üretilir.
 
 **Yerleşim:**
 - PDB tabanda, 30,5×30,5 mm aralıklı dört direğe (M3, delik çapı parametre) oturur.
