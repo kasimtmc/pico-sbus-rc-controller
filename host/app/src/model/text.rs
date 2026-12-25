@@ -1,0 +1,107 @@
+//! Kullanıcıya gösterilen hata ve durum metinleri.
+
+use picolink::{Error, LinkState, NackCode};
+
+/// Kartın reddetme kodunun metni.
+pub fn nack_text(c: NackCode) -> String {
+    match c {
+        NackCode::Armed => "Araç hareket halinde: gazı ortala".to_string(),
+        NackCode::InvalidCombo => {
+            "Bu değer diğer ayarlarla çelişiyor (ör. min, max'tan büyük)".to_string()
+        }
+        NackCode::OutOfRange => "Değer aralık dışında".to_string(),
+        NackCode::FlashFail => "Flash'a yazılamadı".to_string(),
+        NackCode::NotInConfig => "Ayar moduna girilemedi".to_string(),
+        NackCode::UnknownMsg => "Kart bu isteği tanımıyor".to_string(),
+        NackCode::BadLen => "Kart isteği okuyamadı (uzunluk hatalı)".to_string(),
+        NackCode::BadId => "Kart bu parametreyi tanımıyor".to_string(),
+        NackCode::Other(code) => format!("Kart isteği reddetti (kod {code})"),
+    }
+}
+
+const PERMISSION_HINT: &str = "Linux'ta kullanıcınızı seri port grubuna ekleyin \
+(Debian/Ubuntu: dialout, Arch: uucp): sudo usermod -aG dialout $USER, sonra oturumu kapatıp açın.";
+
+fn is_permission(msg: &str) -> bool {
+    let m = msg.to_lowercase();
+    m.contains("izin") || m.contains("permission")
+}
+
+fn with_hint(base: String, permission: bool) -> String {
+    if permission {
+        format!("{base}. {PERMISSION_HINT}")
+    } else {
+        base
+    }
+}
+
+/// picolink hatasının Türkçe metni. Seri port ya da G/Ç hatası izinle ilgiliyse
+/// Linux grup ipucu eklenir.
+pub fn error_text(e: &Error) -> String {
+    match e {
+        Error::Io(err) => {
+            let msg = err.to_string();
+            let perm = err.kind() == std::io::ErrorKind::PermissionDenied || is_permission(&msg);
+            with_hint(format!("G/Ç hatası: {msg}"), perm)
+        }
+        Error::Serial(err) => {
+            let msg = err.to_string();
+            let perm = is_permission(&msg);
+            with_hint(format!("Seri port hatası: {msg}"), perm)
+        }
+        Error::Timeout => "Kart yanıt vermedi (zaman aşımı)".to_string(),
+        Error::Disconnected => "Kartla bağlantı koptu".to_string(),
+        Error::Nack(c) => nack_text(*c),
+        Error::Unexpected(_) => "Karttan beklenmeyen bir yanıt geldi".to_string(),
+        Error::ProtoMismatch { device, host } => format!(
+            "Kartın protokol sürümü ({device}.x) bu uygulamanınkiyle ({host}.x) uyumsuz: \
+             firmware'i ya da uygulamayı güncelleyin"
+        ),
+        Error::Uf2(msg) => format!("Geçersiz UF2 dosyası: {msg}"),
+        Error::Other(msg) => msg.clone(),
+    }
+}
+
+/// Alıcı bağlantı durumunun metni.
+pub fn link_text(l: LinkState) -> &'static str {
+    match l {
+        LinkState::None => "Alıcı sinyali yok",
+        LinkState::Ok => "Bağlı",
+        LinkState::Failsafe => "Failsafe: sinyal kayboldu",
+        LinkState::Other(_) => "Bilinmeyen durum",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use picolink::NackCode;
+
+    #[test]
+    fn nack_metinleri() {
+        assert_eq!(
+            nack_text(NackCode::Armed),
+            "Araç hareket halinde: gazı ortala"
+        );
+    }
+
+    #[test]
+    fn diger_metinler() {
+        assert_eq!(nack_text(NackCode::OutOfRange), "Değer aralık dışında");
+        assert_eq!(nack_text(NackCode::FlashFail), "Flash'a yazılamadı");
+        assert_eq!(
+            nack_text(NackCode::InvalidCombo),
+            "Bu değer diğer ayarlarla çelişiyor (ör. min, max'tan büyük)"
+        );
+        assert_eq!(nack_text(NackCode::NotInConfig), "Ayar moduna girilemedi");
+        let perm = picolink::Error::Io(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        assert!(error_text(&perm).contains("usermod"));
+        let other = picolink::Error::Io(std::io::Error::other("kablo"));
+        assert!(!error_text(&other).contains("usermod"));
+        assert_eq!(
+            error_text(&picolink::Error::Nack(NackCode::Armed)),
+            nack_text(NackCode::Armed)
+        );
+        assert_eq!(link_text(picolink::LinkState::Ok), "Bağlı");
+    }
+}

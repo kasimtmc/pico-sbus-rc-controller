@@ -1,0 +1,6 @@
+//! Saf model: kart parametreleri, sunum tablosu, ışık hesabı ve metinler.
+
+pub mod card;
+pub mod catalog;
+pub mod lights;
+pub mod text;
