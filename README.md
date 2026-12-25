@@ -1,0 +1,153 @@
+# Pico 2 SBUS RC Araba Kontrolcüsü
+
+DJI O4 Air Unit'in SBUS çıkışından kumanda kanallarını okuyan, RC arabanın direksiyon
+servosunu, ESC'sini, kamera gimbalını, dört köşe WS2812B farlarını ve O4 soğutma fanını
+süren Raspberry Pi Pico 2 (RP2350) firmware'i.
+
+![Bağlantı şeması](docs/baglanti-semasi.svg)
+
+## Özellikler
+
+- **SBUS okuma:** 100000 baud, 8E2. Sinyal ters çevirme pinin kendisinde yapılır, harici
+  inverter gerekmez. Paketler sadece paket arası boşluktan sonra kabul edilir; böylece O4
+  açılırken gelen çöp veriden sahte paket çıkmaz.
+- **Direksiyon ve ESC:** 50 Hz, 1000–2000 µs. Kanal başına trim, uç nokta ve ters çevirme;
+  ileri ve geri için ayrı gaz limiti.
+- **Gimbal:** iki eksen (CH7, CH8). İkinci eksen şimdilik kapalıdır ve hiç darbe üretmez.
+- **Farlar:** dört köşe, her köşe ayrı pinde WS2812B zinciri. Ön farlar, park ve stop
+  lambaları, 1,5 Hz sinyaller ve failsafe'te dörtlü flaşör.
+- **Fan:** O4 Air Unit Lite'ı soğutan 5V fan, MOSFET üzerinden 25 kHz PWM ile sürülür.
+- **Debug:** USB seri porttan saniyede 10 satır kanal ve çıkış bilgisi.
+
+## Güvenlik davranışı
+
+| Durum | Davranış |
+|---|---|
+| Açılış | Servo ve ESC ilk iş olarak 1500 µs (nötr) alır |
+| Bağlantı | Art arda 3 geçerli paket gelince kurulur |
+| Gaz kilidi | Gaz çubuğu nötr (±50 µs) görülene kadar ESC'ye 1500 µs gider; sinyal kopup geri gelince de aynı kural geçerlidir |
+| Failsafe | 100 ms geçerli paket gelmezse ya da failsafe biti gelirse gaz 1500 µs, direksiyon ve gimbal ortaya alınır, dörtlü flaşör yanar |
+| Takılma | Ana döngü 100 ms takılırsa watchdog kartı sıfırlar; PWM durur, ESC kendi failsafe'ine geçer |
+
+Karttaki LED: yavaş yanıp sönme = sinyal yok, sabit = bağlı, hızlı yanıp sönme = failsafe.
+
+## Donanım
+
+- Raspberry Pi Pico 2
+- DJI O4 Air Unit Lite + DJI kumanda (SBUS çıkışı için)
+- 2S LiPo, ESC (5V BEC'li), direksiyon servosu, gimbal servoları
+- WS2812B LED'ler, 74AHCT125 seviye dönüştürücü, 330 Ω dirençler, 470–1000 µF kondansatör
+- 25–30 mm 5V fan, AO3400 N-MOSFET, 1N5819 diyot, 100 Ω ve 10 kΩ dirençler
+
+### Pinler
+
+| İşlev | Pico 2 pini | Fiziksel pin | Kanal |
+|---|---|---|---|
+| SBUS girişi | GP5 (UART1 RX) | 7 | — |
+| Fan (MOSFET gate) | GP10 | 14 | — |
+| Gimbal 1 | GP12 | 16 | CH7 |
+| Gimbal 2 (kapalı) | GP13 | 17 | CH8 |
+| Direksiyon servosu | GP14 | 19 | CH1 |
+| ESC | GP15 | 20 | CH3 |
+| LED ön sol / ön sağ | GP16 / GP17 | 21 / 22 | — |
+| LED arka sol / arka sağ | GP18 / GP19 | 24 / 25 | — |
+| Farlar (anahtar) | — | — | CH5 |
+| Sinyaller (3 konum) | — | — | CH6 |
+
+Ayrıntılı bağlantılar, güç dağıtımı ve fan sürücüsü: [docs/baglanti-semasi.md](docs/baglanti-semasi.md)
+
+> **O4 Air Unit Lite giriş aralığı 3,7–13,2V'tur.** 2S bataryadan doğrudan beslenir. 4S ve
+> üstünde ayrı bir regülatör şarttır. Uçuş kontrolcülerindeki "DJI" padleri çoğu zaman
+> doğrudan batarya voltajı verir, bağlamadan önce ölç.
+>
+> **Pico VSYS en fazla 5,5V alır.** ESC'nin BEC'i 5V'tan yüksekse Pico ve LED'ler için ayrı
+> bir 5V regülatör kullan.
+
+## Kurulum
+
+```bash
+sudo pacman -S --needed arm-none-eabi-gcc arm-none-eabi-newlib cmake
+git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git ~/pico-sdk
+git -C ~/pico-sdk submodule update --init --depth 1
+```
+
+`PICO_SDK_PATH` ayarlı değilse `build.sh` `~/pico-sdk` klasörünü kullanır.
+
+Seri porta erişim için (karta düğmesiz yükleme ve `monitor` bunu ister) kullanıcını `uucp`
+grubuna ekle, sonra oturumu kapatıp yeniden aç:
+
+```bash
+sudo usermod -aG uucp $USER
+```
+
+## Derleme ve yükleme
+
+```bash
+./build.sh            # firmware'i derle → build/rc_controller.uf2
+./build.sh test       # host testlerini çalıştır
+./build.sh all        # testler + firmware
+./build.sh flash      # testler + firmware + karta yükle
+./build.sh monitor    # USB seri porttan debug çıktısını izle (Ctrl+C ile çık)
+./build.sh clean      # build klasörlerini sil
+```
+
+`flash` önce çalışan kartı 1200 baud ile BOOTSEL moduna almayı dener. Seri porta erişim
+yoksa BOOTSEL düğmesine basılı tutarak kartı takmanı 30 saniye bekler, `RP2350` sürücüsünü
+bağlar ve `.uf2` dosyasını kopyalar.
+
+İlk denemelerde ve ayar değişikliklerinden sonra **tekerlekleri havaya kaldır.**
+
+## Ayarlar
+
+Tüm ayarlar [src/config.h](src/config.h) içindedir:
+
+- **Kanallar:** `CH_STEER`, `CH_THROTTLE`, `CH_LIGHTS`, `CH_TURN`, `CH_GIMBAL1`, `CH_GIMBAL2`
+  (0 tabanlı: CH1 = 0)
+- **Servo ve ESC:** `*_TRIM_US`, `*_MIN_US`, `*_MAX_US`, `*_REVERSE`
+- **Gaz limiti:** `THROTTLE_FWD_PCT`, `THROTTLE_REV_PCT` (en fazla 100)
+- **Gimbal:** `GIMBAL1_ENABLED`, `GIMBAL2_ENABLED`
+- **Farlar:** köşe başına LED sayısı ve rolleri (`CORNER_LED_COUNT`, `CORNER_ROLES`),
+  parlaklık (`LED_BRIGHTNESS_PCT`, varsayılan %40), renkler
+- **Fan:** `FAN_DUTY_PCT`
+- **Debug:** `DEBUG_PRINT_ENABLED`, `DEBUG_PRINT_MS`
+
+Uç noktalar 1000–2000 µs dışındaysa ya da gaz limiti %100'ü aşıyorsa derleme hata vererek
+durur.
+
+## Debug çıktısı
+
+`./build.sh monitor` ile her 100 ms'de bir şu satır gelir:
+
+```
+link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... dir=1500 gaz=1000 g1=1500 g2=0 far=1 sinyal=L fren=1
+```
+
+- `link`: `YOK` / `OK` / `FAILSAFE`
+- `arm`: gaz kilidi açık mı
+- `ch`: 16 kanalın ham SBUS değerleri (kalibrasyon için; tipik aralık 172–1811)
+- Sonrası çıkışlar: direksiyon, gaz ve gimbal µs değerleri, far, sinyal, fren
+
+Satırlar sadece seri port açıkken yazılır. USB yazımı en fazla 2 ms bekler, böylece port
+açık bırakılıp okunmasa bile kontrol döngüsü takılmaz.
+
+## Proje yapısı
+
+```
+src/
+  config.h        tüm ayarlar
+  sbus.c          SBUS paket çözme ve senkron (donanımdan bağımsız)
+  control.c       kanal eşleme, trim/limit, failsafe, gaz kilidi, gimbal (donanımdan bağımsız)
+  lights.c        far renkleri ve durum LED'i (donanımdan bağımsız)
+  debug.c         debug satırı biçimleme (donanımdan bağımsız)
+  fan.c           fan PWM seviyesi (donanımdan bağımsız)
+  hw_sbus.c       UART1 kurulumu ve bayt okuma
+  hw_pwm.c        servo, ESC, gimbal ve fan PWM'i
+  hw_ws2812.c     4 PIO hattıyla WS2812B sürücüsü (ws2812.pio)
+  main.c          ana döngü
+test/             host testleri (gcc + ctest)
+docs/             bağlantı şeması, tasarım belgesi
+build.sh          derleme / test / yükleme betiği
+```
+
+Donanımdan bağımsız modüller bilgisayarda test edilir. Donanım katmanı ince tutuldu ve
+sadece bu modülleri Pico'ya bağlar.
