@@ -106,6 +106,12 @@ pub enum Command {
 /// Yöneticiden arayüze olaylar.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
+    /// Kart bir `Set`'i kabul etti: istenen ve kartın bildirdiği değer.
+    SetApplied {
+        id: u16,
+        requested: i32,
+        value: i32,
+    },
     SetRejected {
         id: u16,
         old: i32,
@@ -602,7 +608,14 @@ impl<S: DeviceSource> Worker<S> {
             conn.last_sent.insert(id, now);
             let old = self.old_value(id, value);
             match self.set_one(id, value) {
-                Ok(_) => self.publish(),
+                Ok(v) => {
+                    self.publish();
+                    self.emit(Event::SetApplied {
+                        id,
+                        requested: value,
+                        value: v,
+                    });
+                }
                 Err(Fail::Lost) => return,
                 Err(f) => {
                     self.emit(Event::SetRejected {

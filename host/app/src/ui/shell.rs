@@ -1,7 +1,7 @@
 //! Kabuk: üstte bağlantı şeridi ve ayar bandı, solda gezinme, sağda seçili sayfa.
 
 use super::device_page::DevicePage;
-use super::settings_page::{has_unsaved, Leave, LeaveDialog, SettingsPage, SettingsUi};
+use super::settings_page::{needs_leave_question, Leave, LeaveDialog, SettingsPage, SettingsUi};
 use super::status_page::StatusPage;
 use super::theme::{self, Tone};
 use super::{AppConfig, CloseRequest};
@@ -79,7 +79,8 @@ pub fn Shell(
     let config_mode = st.as_ref().is_some_and(|s| s.config_mode());
     let connected = matches!(conn, ConnState::Connected(_));
     let in_config = matches!(&conn, ConnState::Connected(c) if c.in_config);
-    let dirty = has_unsaved(&conn, st.as_ref());
+    // Onayı bekleyen yerel değer de sayılır: onay gelince kartta kaydedilmemiş olur.
+    let dirty = needs_leave_question(&conn, st.as_ref(), !ui.local.is_empty());
 
     // Çıkış sorusu bitince gidilecek yer: sayfa ya da pencereyi kapatmak.
     let go: Rc<dyn Fn(Leave)> = {
@@ -96,9 +97,13 @@ pub fn Shell(
     };
 
     // Sayfa değişince (ilk açılışta da) yöneticiye söylenir: Durum 20 Hz, diğerleri 10 Hz.
-    let h = handle.clone();
+    // Ayarlar'a girerken o sayfanın geçici durumu (uyarı, mesaj, hata) temizlenir.
+    let (h, u) = (handle.clone(), ui.clone());
     LaunchedEffect(shown, {
         h.send(Command::TelemetryFor(shown));
+        if shown == Page::Settings {
+            u.on_left();
+        }
     });
 
     // Yöneticinin olayları. Ayarlar sayfasına ait olanlar yalnız o sayfa seçiliyken işlenir.
@@ -111,9 +116,8 @@ pub fn Shell(
         );
         LaunchedEffect((), {
             while let Some(e) = events.receive().await {
-                if selected.get() != Page::Settings {
-                    continue;
-                }
+                // Olay türüne göre dağıtılır; Ayarlar'ın tuttuğu durum sayfaya girerken
+                // sıfırlanır (başka sayfadaki işlerin uyarısı burada kalmasın).
                 u.on_event(&e);
                 if matches!(e, Event::Saved) {
                     if let Some(t) = u.pending_leave.get() {

@@ -8,8 +8,9 @@ use kompoz::test::{self, has_any_ancestor, has_test_tag, has_text_exactly, Kompo
 use pico_rc_app::conn::{DeviceSource, Manager, ManagerHandle};
 use pico_rc_app::ui::{AppConfig, AppContent};
 use picolink::fake::FakeDevice;
-use picolink::{Link, LinkState, ParamDesc, ParamType, Request, Status};
+use picolink::{Link, LinkState, ParamDesc, ParamType, Request, Status, Transport};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 const PORT: &str = "/dev/fake-pico";
@@ -35,6 +36,10 @@ fn device() -> FakeDevice {
         (desc(11, ParamType::U16, 500, 2500, 2000, "steer.max"), 2000),
         (desc(12, ParamType::I16, -500, 500, 0, "steer.trim"), 0),
         (desc(30, ParamType::Bool, 0, 1, 1, "gimbal1.enabled"), 1),
+        (
+            desc(72, ParamType::Rgb, 0, 0xFFFFFF, 0xFFFFFF, "led.color.white"),
+            0xFFFFFF,
+        ),
         // Katalogda olmayan bir parametre: "Diğer" kartına düşer.
         (desc(200, ParamType::U8, 1, 10, 5, "gps.rate"), 5),
     ])
@@ -52,6 +57,48 @@ impl DeviceSource for FakeSource {
     fn open(&mut self, _port: &str) -> picolink::Result<Arc<Link>> {
         let dev = self.dev.as_ref().expect("kart yok");
         Ok(Arc::new(Link::with_transport(dev.transport())?))
+    }
+}
+
+/// Yazmaları `slow` açıkken geciktiren taşıyıcı: kartın onayı gecikmiş gibi.
+struct SlowTransport {
+    inner: Box<dyn Transport>,
+    slow: Arc<AtomicBool>,
+}
+
+impl Transport for SlowTransport {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.inner.read(buf)
+    }
+    fn write_all(&mut self, data: &[u8]) -> std::io::Result<()> {
+        if self.slow.load(Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(800));
+        }
+        self.inner.write_all(data)
+    }
+    fn try_clone_box(&self) -> std::io::Result<Box<dyn Transport>> {
+        Ok(Box::new(SlowTransport {
+            inner: self.inner.try_clone_box()?,
+            slow: self.slow.clone(),
+        }))
+    }
+}
+
+struct SlowSource {
+    dev: FakeDevice,
+    slow: Arc<AtomicBool>,
+}
+
+impl DeviceSource for SlowSource {
+    fn find(&mut self) -> Option<String> {
+        Some(PORT.to_string())
+    }
+    fn open(&mut self, _port: &str) -> picolink::Result<Arc<Link>> {
+        let t = SlowTransport {
+            inner: self.dev.transport(),
+            slow: self.slow.clone(),
+        };
+        Ok(Arc::new(Link::with_transport(Box::new(t))?))
     }
 }
 
@@ -281,6 +328,13 @@ fn field_shows(rule: &KompozTestRule, tag: &str, value: &str) -> bool {
 
 const TRIM_ID: u16 = 12;
 
+/// Sayı kutusuna yazar ve Enter ile onaylar.
+fn type_value(rule: &KompozTestRule, tag: &str, text: &str) {
+    rule.on_node_with_tag(tag)
+        .perform_text_replacement(text)
+        .perform_ime_action();
+}
+
 /// Bağlanır, ilk STATUS'u işletir (kayıtlı değerler bilinsin), Ayarlar'a geçer.
 fn open_settings(rule: &KompozTestRule, dev: &FakeDevice) {
     wait_connected(rule);
@@ -321,8 +375,7 @@ fn kaydirici_set_gonderir() {
     let dev = device();
     let (rule, _h) = rule_for(Some(dev.clone()), "set");
     open_settings(&rule, &dev);
-    rule.on_node_with_tag("param-steer.trim")
-        .perform_text_replacement("20");
+    type_value(&rule, "param-steer.trim", "20");
     wait(&rule, "cihazda steer.trim = 20", || {
         dev.values().get(&TRIM_ID) == Some(&20)
     });
@@ -334,8 +387,7 @@ fn armed_iken_alan_eski_degerde() {
     let (rule, _h) = rule_for(Some(dev.clone()), "armed-alan");
     open_settings(&rule, &dev);
     dev.set_armed(true);
-    rule.on_node_with_tag("param-steer.trim")
-        .perform_text_replacement("20");
+    type_value(&rule, "param-steer.trim", "20");
     wait(&rule, "ARMED uyarısı", || {
         has_text(&rule, "Araç hareket halinde: gazı ortala", false)
     });
@@ -352,8 +404,7 @@ fn cikista_kaydedilmemis_soru() {
     let dev = device();
     let (rule, _h) = rule_for(Some(dev.clone()), "cikis");
     open_settings(&rule, &dev);
-    rule.on_node_with_tag("param-steer.trim")
-        .perform_text_replacement("20");
+    type_value(&rule, "param-steer.trim", "20");
     wait(&rule, "cihazda 20", || {
         dev.values().get(&TRIM_ID) == Some(&20)
     });
@@ -376,8 +427,7 @@ fn kaydet_bayragi_temizler() {
     let dev = device();
     let (rule, _h) = rule_for(Some(dev.clone()), "kaydet");
     open_settings(&rule, &dev);
-    rule.on_node_with_tag("param-steer.trim")
-        .perform_text_replacement("20");
+    type_value(&rule, "param-steer.trim", "20");
     // Ayar bandı da görünene kadar: bant çıkınca sayfa kayar, tıklama ıskalamasın.
     wait(&rule, "kaydedilmemiş uyarısı ve ayar bandı", || {
         dev.send_status(&card_status(&dev));
@@ -397,8 +447,7 @@ fn cikista_vazgec_ve_kaydet() {
     let dev = device();
     let (rule, _h) = rule_for(Some(dev.clone()), "cikis-kaydet");
     open_settings(&rule, &dev);
-    rule.on_node_with_tag("param-steer.trim")
-        .perform_text_replacement("20");
+    type_value(&rule, "param-steer.trim", "20");
     wait(&rule, "cihazda 20", || {
         dev.values().get(&TRIM_ID) == Some(&20)
     });
@@ -430,8 +479,7 @@ fn tekrar_dene_gonderir() {
     let (rule, _h) = rule_for(Some(dev.clone()), "tekrar");
     open_settings(&rule, &dev);
     dev.set_armed(true);
-    rule.on_node_with_tag("param-steer.trim")
-        .perform_text_replacement("20");
+    type_value(&rule, "param-steer.trim", "20");
     wait(&rule, "uyarı bandı", || has_tag(&rule, "armed-bandi"));
     dev.set_armed(false);
     rule.on_node_with_tag("tekrar-dene").perform_click();
@@ -442,6 +490,125 @@ fn tekrar_dene_gonderir() {
     wait(&rule, "alan hatası silindi", || {
         !has_tag(&rule, "hata-steer.trim")
     });
+}
+
+/// Renk seçici açılıp "Vazgeç"le kapanınca karta hiçbir şey gitmez.
+fn renk_vazgec_gondermez() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "renk-vazgec");
+    open_settings(&rule, &dev);
+    let before = dev.requests().len();
+    rule.on_node_with_tag("renk-sec-led.color.white")
+        .perform_scroll_to()
+        .perform_click();
+    wait(&rule, "renk diyaloğu", || has_tag(&rule, "renk-vazgec"));
+    rule.on_node_with_tag("renk-vazgec").perform_click();
+    wait(&rule, "diyalog kapandı", || !has_tag(&rule, "renk-vazgec"));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    rule.wait_for_idle();
+    let after = dev.requests()[before..].to_vec();
+    assert!(
+        !after
+            .iter()
+            .any(|r| matches!(r, Request::ParamSet(72, _) | Request::ConfigEnter)),
+        "{after:?}"
+    );
+    assert!(!dev.unsaved());
+    assert!(!has_tag(&rule, "kaydedilmemis-uyari"));
+}
+
+/// Onayı henüz gelmemiş değişiklik varken çıkış da sorulur.
+fn onaysiz_degisiklikte_soru() {
+    let dev = device();
+    let slow = Arc::new(AtomicBool::new(false));
+    let handle = Arc::new(Manager::start(SlowSource {
+        dev: dev.clone(),
+        slow: slow.clone(),
+    }));
+    let dir = temp_dir("onaysiz");
+    let config = AppConfig {
+        profile_dir: dir.join("profiller"),
+        settings_path: dir.join("ayarlar.json"),
+    };
+    let h = handle.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || AppContent(h.clone(), config.clone())),
+        IntSize::new(1100, 800),
+    );
+    open_settings(&rule, &dev);
+    slow.store(true, Ordering::SeqCst);
+    type_value(&rule, "param-steer.trim", "20");
+    rule.on_node_with_tag("nav-durum").perform_click();
+    let asked = has_tag(&rule, "cikis-vazgec");
+    slow.store(false, Ordering::SeqCst);
+    assert!(asked, "onay gelmeden çıkışta soru sorulmadı");
+    wait(&rule, "cihazda 20", || {
+        dev.values().get(&TRIM_ID) == Some(&20)
+    });
+}
+
+/// Yazarken ara değerler gönderilmez ve hata gösterilmez; Enter'da son değer gider.
+fn sayi_kutusu_onayda_gonderir() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "onayda");
+    open_settings(&rule, &dev);
+    for t in ["-", "-3", "-30", "-300"] {
+        rule.on_node_with_tag("param-steer.trim")
+            .perform_text_replacement(t);
+        assert!(!has_tag(&rule, "hata-steer.trim"), "yazarken hata: {t}");
+    }
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    rule.wait_for_idle();
+    assert!(
+        !dev.requests()
+            .iter()
+            .any(|r| matches!(r, Request::ParamSet(TRIM_ID, _))),
+        "onaysız gönderildi: {:?}",
+        dev.requests()
+    );
+    rule.on_node_with_tag("param-steer.trim")
+        .perform_ime_action();
+    wait(&rule, "cihazda -300", || {
+        dev.values().get(&TRIM_ID) == Some(&-300)
+    });
+    let sets: Vec<Request> = dev
+        .requests()
+        .into_iter()
+        .filter(|r| matches!(r, Request::ParamSet(TRIM_ID, _)))
+        .collect();
+    assert_eq!(sets, [Request::ParamSet(TRIM_ID, -300)]);
+    // Geçersiz metin onayda hata verir, gönderilmez.
+    type_value(&rule, "param-steer.trim", "abc");
+    wait(&rule, "hata", || has_tag(&rule, "hata-steer.trim"));
+}
+
+/// Başka alana geçince (odak kaybı) yazılan değer gönderilir.
+fn odak_kaybinda_gonderir() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "odak");
+    open_settings(&rule, &dev);
+    rule.on_node_with_tag("param-steer.trim").perform_click();
+    rule.on_node_with_tag("param-steer.trim")
+        .perform_text_replacement("15");
+    assert_eq!(dev.values().get(&TRIM_ID), Some(&0));
+    rule.on_node_with_tag("param-steer.min").perform_click();
+    wait(&rule, "cihazda 15", || {
+        dev.values().get(&TRIM_ID) == Some(&15)
+    });
+}
+
+/// ARMED bandı varken üst çubuğun düğmeleri kapalı.
+fn armed_iken_ust_dugmeler_kapali() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "armed-dugme");
+    open_settings(&rule, &dev);
+    rule.on_node_with_tag("kaydet").assert_is_enabled();
+    dev.set_armed(true);
+    type_value(&rule, "param-steer.trim", "20");
+    wait(&rule, "uyarı bandı", || has_tag(&rule, "armed-bandi"));
+    for tag in ["kaydet", "geri-al", "varsayilanlar"] {
+        rule.on_node_with_tag(tag).assert_is_not_enabled();
+    }
 }
 
 fn main() {
@@ -467,6 +634,14 @@ fn main() {
         ("kaydet_bayragi_temizler", kaydet_bayragi_temizler),
         ("cikista_vazgec_ve_kaydet", cikista_vazgec_ve_kaydet),
         ("tekrar_dene_gonderir", tekrar_dene_gonderir),
+        ("renk_vazgec_gondermez", renk_vazgec_gondermez),
+        ("onaysiz_degisiklikte_soru", onaysiz_degisiklikte_soru),
+        ("sayi_kutusu_onayda_gonderir", sayi_kutusu_onayda_gonderir),
+        ("odak_kaybinda_gonderir", odak_kaybinda_gonderir),
+        (
+            "armed_iken_ust_dugmeler_kapali",
+            armed_iken_ust_dugmeler_kapali,
+        ),
     ];
     let filters: Vec<String> = std::env::args()
         .skip(1)

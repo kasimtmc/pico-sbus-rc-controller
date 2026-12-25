@@ -8,9 +8,12 @@ use crate::model::catalog::{channel_label, entry, role_label, Widget};
 use crate::model::text::nack_text;
 use crate::Res;
 use kompoz::colorpicker::{remember_color_picker_controller, ColorEnvelope, HsvColorPicker};
+use kompoz::foundation::text::{KeyboardAction, KeyboardActionScope};
 use kompoz::prelude::*;
+use kompoz::ui::focus::FocusState;
 use kompoz::Icons;
 use picolink::{NackCode, ParamDesc, ParamType};
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -244,7 +247,7 @@ fn FieldInput(
     }
 }
 
-/// Sayı kutusu: geçerli ve aralıktaki her yazılan değer hemen gönderilir.
+/// Sayı kutusu: Enter'da ya da odak kaybında, geçerli ve aralıktaysa gönderilir.
 // `StringOutlinedTextField` v0.4.0'da kullanımdan kaldırılmış olarak işaretli, ama rehberin
 // (05-text-and-input) önerdiği değer + geri çağrı biçimi bu (rapordaki "KompozR issues").
 #[allow(deprecated)]
@@ -261,22 +264,20 @@ fn NumberBox(
     let text = remember_keyed(value, move || {
         mutable_state_of(format_value(desc.ty, value))
     });
-    let (t, u, h, d) = (text.clone(), ui.clone(), handle.clone(), desc.clone());
     // Metinler kompozisyonda çözülür; geri çağrı yalnız seçer.
     let (not_number, not_color) = (
         string_resource(Res::string::gecersiz_sayi()),
         string_resource(Res::string::gecersiz_renk()),
     );
-    let suffix: Option<TextFieldSlot> = if unit.is_empty() {
-        None
-    } else {
-        let unit = unit.clone();
-        Some(Rc::new(kompozable_lambda!(move || Text(unit.clone()))))
-    };
-    StringOutlinedTextField(
-        text.get(),
-        move |s: String| {
-            t.set(s.clone());
+    // Onay (Enter ya da odak kaybı): metin gösterilen değerden farklıysa denetlenir, geçerliyse
+    // gönderilir. Yazarken ne gönderilir ne hata gösterilir ("-300" yazılırken -3, -30 gitmez).
+    let commit: Rc<dyn Fn()> = {
+        let (t, u, h, d) = (text.clone(), ui.clone(), handle.clone(), desc.clone());
+        Rc::new(move || {
+            let s = t.get();
+            if s == format_value(d.ty, value) {
+                return;
+            }
             match check_input(&d, &s) {
                 Ok(v) if v == value => {
                     u.errors.remove(&d.id);
@@ -291,13 +292,48 @@ fn NumberBox(
                     u.errors.put(d.id, text);
                 }
             }
-        },
+        })
+    };
+    let focused = remember(|| Rc::new(Cell::new(false)));
+    let on_focus = {
+        let (commit, focused) = (commit.clone(), focused.clone());
+        move |st: FocusState| {
+            let now = st.has_focus();
+            if focused.replace(now) && !now {
+                commit();
+            }
+        }
+    };
+    let on_done = {
+        let commit = commit.clone();
+        let action: KeyboardAction = Rc::new(move |_: &dyn KeyboardActionScope| commit());
+        KeyboardActions {
+            on_done: Some(action),
+            ..KeyboardActions::Default
+        }
+    };
+    let suffix: Option<TextFieldSlot> = if unit.is_empty() {
+        None
+    } else {
+        let unit = unit.clone();
+        Some(Rc::new(kompozable_lambda!(move || Text(unit.clone()))))
+    };
+    let t = text.clone();
+    StringOutlinedTextField(
+        text.get(),
+        move |s: String| t.set(s),
         modifier = Modifier
             .width(150.dp())
+            .on_focus_changed(on_focus)
             .test_tag(format!("param-{}", desc.name)),
         read_only = read_only,
         single_line = true,
         suffix = suffix,
+        keyboard_options = KeyboardOptions {
+            ime_action: ImeAction::Done,
+            ..KeyboardOptions::Default
+        },
+        keyboard_actions = on_done,
     );
 }
 
@@ -403,8 +439,8 @@ fn ColorInput(
     }
 }
 
-/// Renk tekerleği diyaloğu: seçilen renk canlı gönderilir; "Vazgeç" açılıştaki rengi geri
-/// gönderir.
+/// Renk tekerleği diyaloğu: seçilen renk canlı gönderilir; "Vazgeç" renk değiştiyse açılıştaki
+/// rengi geri gönderir, değişmediyse karta hiçbir şey göndermez.
 #[kompozable]
 fn ColorDialog(
     desc: ParamDesc,
@@ -441,9 +477,13 @@ fn ColorDialog(
             let (u, h, c, cancel) = (u2.clone(), h2.clone(), close3.clone(), cancel.clone());
             TextButton(
                 on_click = move || {
-                    u.change(&h, id, original);
+                    // Yalnız canlı seçimle değiştiyse açılıştaki renk geri gönderilir.
+                    if value != original {
+                        u.change(&h, id, original);
+                    }
                     c();
                 },
+                modifier = Modifier.test_tag("renk-vazgec"),
                 content = { Text(cancel.clone()) },
             );
         })),

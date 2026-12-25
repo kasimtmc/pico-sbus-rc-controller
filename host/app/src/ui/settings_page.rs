@@ -69,6 +69,16 @@ pub fn has_unsaved(conn: &ConnState, status: Option<&Status>) -> bool {
     }
 }
 
+/// Çıkışta sorulmalı mı: kartta kaydedilmemiş değişiklik var ya da gönderilmiş ama kartın
+/// henüz onaylamadığı değer (`pending_local`) var (onay gelince o da kaydedilmemiş olur).
+pub fn needs_leave_question(
+    conn: &ConnState,
+    status: Option<&Status>,
+    pending_local: bool,
+) -> bool {
+    matches!(conn, ConnState::Connected(_)) && (pending_local || has_unsaved(conn, status))
+}
+
 /// Sayfadan çıkış sorusu nereye gidiyordu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Leave {
@@ -169,6 +179,13 @@ impl SettingsUi {
     /// Yöneticiden gelen olay.
     pub fn on_event(&self, e: &Event) {
         match e {
+            Event::SetApplied { id, requested, .. } => {
+                // Kart esas: istenen değer onaylandıysa (kırpılmış olsa da) alan kartın değerini
+                // gösterir. Sonradan istenmiş bir değer bekliyorsa yerel değer kalır.
+                if self.local.get(id) == Some(*requested) {
+                    self.local.remove(id);
+                }
+            }
             Event::SetRejected { id, reason, .. } => {
                 // Alan kartın (eski) değerine döner.
                 self.local.remove(id);
@@ -246,16 +263,19 @@ pub fn SettingsPage(
                     let h = handle.clone();
                     Button(
                         on_click = { h.send(Command::Save) },
+                        enabled = !read_only,
                         modifier = Modifier.test_tag("kaydet"),
                         content = { Text(string_resource(Res::string::ayar_kaydet())) },
                     );
                     OutlinedButton(
                         on_click = ask = Ask::Revert,
+                        enabled = !read_only,
                         modifier = Modifier.test_tag("geri-al"),
                         content = { Text(string_resource(Res::string::ayar_geri_al())) },
                     );
                     OutlinedButton(
                         on_click = ask = Ask::Defaults,
+                        enabled = !read_only,
                         modifier = Modifier.test_tag("varsayilanlar"),
                         content = { Text(string_resource(Res::string::ayar_varsayilanlar())) },
                     );
@@ -529,6 +549,31 @@ mod tests {
             default: 0,
             name: name.into(),
         }
+    }
+
+    #[test]
+    fn onay_gelince_yerel_deger_birakilir() {
+        let ui = SettingsUi::new();
+        ui.local.put(12, 30);
+        // Eski bir isteğin onayı: sonraki değer bekliyor, yerel değer kalır.
+        ui.on_event(&Event::SetApplied {
+            id: 12,
+            requested: 20,
+            value: 20,
+        });
+        assert_eq!(ui.local.get(&12), Some(30));
+        // Son isteğin onayı, kart kırpmış olsa da: alan kartın değerine döner.
+        ui.on_event(&Event::SetApplied {
+            id: 12,
+            requested: 30,
+            value: 25,
+        });
+        assert_eq!(ui.local.get(&12), None);
+    }
+
+    #[test]
+    fn onaysiz_deger_varken_soru() {
+        assert!(!needs_leave_question(&ConnState::NotFound, None, true));
     }
 
     #[test]

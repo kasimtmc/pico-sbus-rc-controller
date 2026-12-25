@@ -329,6 +329,23 @@ fn set_ayar_moduna_girer_ve_gonderir() {
     assert!(h.dev.config_mode());
 }
 
+/// Kabul edilen her gönderim için istenen ve kartın bildirdiği değer olay olarak gelir.
+#[test]
+fn set_onayi_olay_olarak_gelir() {
+    let h = H::start();
+    h.connected();
+    h.send(Command::Set { id: 20, value: 50 });
+    let ev = h.events_until("SetApplied", |e| matches!(e, Event::SetApplied { .. }));
+    assert_eq!(
+        ev.last().unwrap(),
+        &Event::SetApplied {
+            id: 20,
+            requested: 50,
+            value: 50
+        }
+    );
+}
+
 #[test]
 fn config_enter_armed_degeri_geri_alir() {
     let h = H::start();
