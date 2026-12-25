@@ -1,6 +1,12 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+/* ---------- Pinler (Pico 2) ---------- */
+#define PIN_SBUS 5   /* UART1 RX, giriş ters çevrilir */
+#define PIN_SERVO 14 /* PWM7 A */
+#define PIN_ESC 15   /* PWM7 B */
+#define PIN_LED_CORNER {16, 17, 18, 19} /* ön sol, ön sağ, arka sol, arka sağ */
+
 /* ---------- SBUS ---------- */
 #define SBUS_GAP_US 2000 /* bu süreden uzun bayt boşluğu = yeni paket başlangıcı */
 
