@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Arayüzün Türkçe metinleri (kabuk, sayfa başlıkları, düğmeler, etiketler).
+     Kartla ilgili hata ve durum metinleri src/model/text.rs ve src/model/catalog.rs'tedir. -->
+<resources>
+    <string name="app_name">Pico RC</string>
+
+    <!-- Gezinme -->
+    <string name="nav_durum">Durum</string>
+    <string name="nav_ayarlar">Ayarlar</string>
+    <string name="nav_profiller">Profiller</string>
+    <string name="nav_firmware">Firmware</string>
+    <string name="nav_cihaz">Cihaz</string>
+    <string name="sayfa_hazir_degil">Bu sayfa henüz hazır değil.</string>
+
+    <!-- Bağlantı şeridi -->
+    <string name="serit_yok">Kart bulunamadı</string>
+    <string name="serit_yok_ipucu">Kartı USB kablosuyla bağlayın; bulununca kendiliğinden bağlanılır.</string>
+    <string name="serit_baglaniyor">Bağlanıyor…</string>
+    <string name="serit_bagli">Bağlı: fw %1$s</string>
+    <string name="serit_port">Port: %1$s</string>
+    <string name="serit_diger">%1$d kart daha bulundu, yalnız ilki kullanılıyor</string>
+    <string name="serit_izin_yok">Seri porta izin yok</string>
+    <string name="serit_uyumsuz">Kart bulundu ama konuşmuyor: %1$s</string>
+    <string name="serit_uyumsuz_ipucu">Yalnız Firmware sayfası kullanılabilir: kartın firmware'ini güncelleyin.</string>
+
+    <!-- Ayar modu bandı -->
+    <string name="ayar_bandi">Ayar modu: gaz kilitli</string>
+
+    <!-- Durum sayfası -->
+    <string name="durum_veri_bekleniyor">Kart verisi bekleniyor…</string>
+    <string name="rozet_armed">ARMED</string>
+    <string name="rozet_armed_degil">Armed değil</string>
+    <string name="rozet_ayar">Ayar modunda</string>
+    <string name="rozet_ayar_degil">Ayar modu kapalı</string>
+    <string name="rozet_kaydedilmemis">Kaydedilmemiş değişiklik var</string>
+    <string name="rozet_kayitli">Değişiklikler kayıtlı</string>
+    <string name="rozet_varsayilan">Varsayılan ayarlar yüklü</string>
+    <string name="rozet_ozel">Kayıtlı ayarlar yüklü</string>
+    <string name="girisler">Girişler</string>
+    <string name="cikislar">Çıkışlar</string>
+    <string name="direksiyon">Direksiyon</string>
+    <string name="gaz">Gaz</string>
+    <string name="gimbal1">Gimbal 1</string>
+    <string name="gimbal2">Gimbal 2</string>
+    <string name="giris_satiri">%1$s · ham %2$d · %3$d µs</string>
+    <string name="mikrosaniye">%1$d µs</string>
+    <string name="kapali">kapalı</string>
+    <string name="arac">Araç ışıkları</string>
+    <string name="grafik">Kanallar (son 10 sn)</string>
+    <string name="grafik_kanal">K%1$d</string>
+    <string name="grafik_bos">Gösterilecek kanal seçilmedi.</string>
+    <string name="alt_satir">Döngü (en uzun): %1$d µs · Alıcı CRC hatası: %2$d</string>
+
+    <!-- Cihaz sayfası -->
+    <string name="cihaz_bagli_degil">Kart bağlı değil.</string>
+    <string name="cihaz_kart">Kart</string>
+    <string name="cihaz_port">Port</string>
+    <string name="cihaz_firmware">Firmware</string>
+    <string name="cihaz_protokol">Protokol</string>
+    <string name="cihaz_parametre">Parametre sayısı</string>
+    <string name="cihaz_acilis">Açılış nedeni</string>
+    <string name="acilis_normal">Normal</string>
+    <string name="acilis_watchdog">Watchdog (beklenmedik yeniden başlama)</string>
+    <string name="acilis_bilinmeyen">Bilinmeyen (%1$d)</string>
+    <string name="cihaz_cerceve">Çerçeve hatası (alıcı CRC)</string>
+    <string name="cihaz_dongu">Döngü süresi (en uzun)</string>
+    <string name="deger_yok">—</string>
+    <string name="yeniden_baslat">Yeniden başlat</string>
+    <string name="bootsel">BOOTSEL'e al</string>
+    <string name="yeniden_baslat_soru">Kart yeniden başlatılsın mı?</string>
+    <string name="yeniden_baslat_aciklama">Bağlantı kısa bir süre kopar; kart açılınca yeniden bağlanılır.</string>
+    <string name="bootsel_soru">Kart BOOTSEL kipine alınsın mı?</string>
+    <string name="bootsel_aciklama">Kart USB sürücüsü olarak açılır. Firmware yüklenene ya da kart yeniden takılana kadar araç çalışmaz.</string>
+    <string name="vazgec">Vazgeç</string>
+    <string name="koyu_tema">Koyu tema</string>
+</resources>

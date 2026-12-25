@@ -22,6 +22,11 @@ pub fn nack_text(c: NackCode) -> String {
 const PERMISSION_HINT: &str = "Linux'ta kullanıcınızı seri port grubuna ekleyin \
 (Debian/Ubuntu: dialout, Arch: uucp): sudo usermod -aG dialout $USER, sonra oturumu kapatıp açın.";
 
+/// Seri port izni için Linux grup ipucu (bağlantı şeridinde de gösterilir).
+pub fn permission_hint() -> &'static str {
+    PERMISSION_HINT
+}
+
 fn is_permission(msg: &str) -> bool {
     let m = msg.to_lowercase();
     m.contains("izin") || m.contains("permission")

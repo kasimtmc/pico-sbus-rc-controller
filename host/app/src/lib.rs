@@ -5,3 +5,6 @@
 pub mod conn;
 pub mod model;
 pub mod ui;
+
+// `Res`: `resources/` klasöründeki arayüz metinleri (kompoz resources).
+kompoz::resources::kompoz_resources!(dir = "resources");

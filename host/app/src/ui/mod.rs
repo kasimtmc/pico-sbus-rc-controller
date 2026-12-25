@@ -1,0 +1,130 @@
+//! KompozR arayüzü: kabuk (gezinme, bağlantı şeridi, ayar bandı), Durum ve Cihaz sayfaları.
+//!
+//! Kabuk metinleri `resources/values/strings.xml`'dedir (`Res::string::…`); kartla ilgili
+//! hata ve durum metinleri `model::text` ve `model::catalog`'dadır.
+
+mod car_view;
+mod device_page;
+mod shell;
+mod status_page;
+mod theme;
+
+pub use car_view::CarView;
+pub use status_page::sbus_to_us;
+
+use crate::conn::{Command, Manager, ManagerHandle, SerialDevices};
+use crate::model::profile::ProfileStore;
+use kompoz::prelude::*;
+use shell::Shell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+use theme::AppTheme;
+
+/// Uygulamanın dış ayarları.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppConfig {
+    /// Profil dosyalarının klasörü.
+    pub profile_dir: PathBuf,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        AppConfig {
+            profile_dir: ProfileStore::default_dir(),
+        }
+    }
+}
+
+/// Uygulamanın kök bileşeni: gerçek seri portlarla bağlantı yöneticisini başlatır.
+#[kompozable]
+pub fn App() {
+    let owner = remember(Rc::new(OffUiThreadDrop::new(Manager::start(SerialDevices))));
+    AppContent(owner.handle(), AppConfig::default());
+}
+
+/// Yöneticinin verildiği gövde: testler sahte kaynak ve geçici profil klasörüyle kurar.
+#[kompozable]
+pub fn AppContent(handle: Arc<ManagerHandle>, config: AppConfig) {
+    let system_dark = is_system_in_dark_theme();
+    let dark = remember_saveable(mutable_state_of(system_dark));
+    AppTheme(dark.get(), move || {
+        Surface(
+            modifier = Modifier.fill_max_size(),
+            content = {
+                let d = dark.clone();
+                Shell(
+                    handle.clone(),
+                    config.clone(),
+                    dark.get(),
+                    move |v: bool| d.set(v),
+                );
+            },
+        );
+    });
+}
+
+/// Yöneticiyi UI iş parçacığında beklemeden bırakan sahip.
+///
+/// `ManagerHandle`'ın `Drop`'u iş parçacığını bekler (asılı bağlantıda 2–3 sn, güncelleme
+/// sürerken ~60 sn). Pencere kapanınca kompozisyon bunu UI iş parçacığında bırakır: burada
+/// yalnız `Quit` gönderilir, son `Arc` yardımcı bir `std::thread`'e taşınıp orada bırakılır.
+/// `main` pencere kapandıktan sonra [`wait_for_shutdown`] ile bir süre bekler ki ayar
+/// modundaysa `CONFIG_EXIT` gidebilsin.
+struct OffUiThreadDrop {
+    handle: Option<Arc<ManagerHandle>>,
+}
+
+static SHUTDOWN: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
+
+impl OffUiThreadDrop {
+    fn new(h: ManagerHandle) -> Self {
+        OffUiThreadDrop {
+            handle: Some(Arc::new(h)),
+        }
+    }
+
+    fn handle(&self) -> Arc<ManagerHandle> {
+        self.handle.clone().expect("yönetici bırakılmış")
+    }
+}
+
+impl Drop for OffUiThreadDrop {
+    fn drop(&mut self) {
+        if let Some(h) = self.handle.take() {
+            release_off_thread(h);
+        }
+    }
+}
+
+/// `Quit`'i hemen gönderir, `h`'yi yardımcı iş parçacığında bırakır.
+fn release_off_thread(h: Arc<ManagerHandle>) {
+    h.send(Command::Quit);
+    let spawned = std::thread::Builder::new()
+        .name("pico-rc-shutdown".into())
+        .spawn(move || drop(h));
+    if let Ok(t) = spawned {
+        *SHUTDOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(t);
+    }
+}
+
+/// Pencere kapandıktan sonra yöneticinin kapanmasını en çok `limit` kadar bekler.
+/// Yönetici kapandıysa true. Süre dolarsa süreç yine de çıkabilir: kart ping kesilince
+/// ayar modundan kendisi çıkar.
+pub fn wait_for_shutdown(limit: Duration) -> bool {
+    let t = SHUTDOWN.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let Some(t) = t else {
+        return true;
+    };
+    let end = Instant::now() + limit;
+    while !t.is_finished() {
+        if Instant::now() >= end {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let _ = t.join();
+    true
+}

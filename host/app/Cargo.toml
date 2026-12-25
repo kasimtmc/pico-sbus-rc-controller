@@ -18,3 +18,7 @@ dirs = "6"
 
 [dev-dependencies]
 kompoz = { git = "https://github.com/kasimtmc/KompozR", tag = "v0.4.0", features = ["test"] }
+
+[[test]]
+name = "ui"
+harness = false
