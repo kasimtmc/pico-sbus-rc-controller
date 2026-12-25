@@ -153,6 +153,7 @@ SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", MODE="0666"
 ```bash
 ./build.sh            # build the firmware → build/rc_controller.uf2
 ./build.sh host       # build picoctl → host/target/release/picoctl
+./build.sh app        # build the desktop app → host/target/release/pico-rc
 ./build.sh test       # run the host tests (C + cargo test)
 ./build.sh all        # tests + firmware
 ./build.sh flash      # tests + firmware + flash to the board (picoctl flash)
@@ -235,6 +236,42 @@ The USB port now belongs to the binary protocol only; there is no plain-text out
 a serial terminal shows nothing useful. Sending goes through a ring buffer and the main loop
 never waits, so the control loop never stalls even if the port is left open and unread.
 
+## Desktop app
+
+`pico-rc` offers what `picoctl` does through a windowed interface (Linux and Windows; the UI is
+written with [KompozR](https://github.com/kasimtmc/KompozR), and the connection is USB only).
+It has five pages (the UI text is Turkish):
+
+- **Durum** (Status): live status.
+- **Ayarlar** (Settings): parameters are changed on grouped screens; **Kaydet** (Save) writes
+  to flash.
+- **Profiller** (Profiles): creates a profile from the board's settings ("Karttan oluştur");
+  import/export, edit, rename, delete and "Karta uygula" (apply to board, shows the diff
+  first).
+- **Firmware:** button-free update: pick a `.uf2` file and press "Güncelle".
+- **Cihaz** (Device): the board's version, port and details; reboot, BOOTSEL and dark theme.
+
+```bash
+./build.sh app                   # build
+host/target/release/pico-rc      # run
+```
+
+On Linux, serial port access needs your user in the `uucp` (Arch) or `dialout` (Debian,
+Ubuntu) group; see Setup above. On Windows build it with `cargo build --release -p pico-rc-app`
+(not tried on this machine).
+
+- **Profiles** are kept in `~/.config/pico-rc/profiller/<name>.json` (on Windows, under the
+  platform's config folder in `pico-rc\profiller`). The theme choice is in
+  `~/.config/pico-rc/ayarlar.json`.
+- **The board is the source of truth:** the app never sends settings on its own when it
+  connects. A profile is applied only when you press "Karta uygula"; parameters the
+  board does not have, with a different type or out of range are skipped and listed.
+- **Config mode:** the board is put into config mode on the first change on the Settings page
+  or when a profile is applied (the safety rules above apply; if the car is armed it is
+  refused and a warning is shown). Config mode ends when you leave the Settings page, close the
+  window or unplug the cable; if there are unsaved changes you are asked first.
+- Closing the window during a firmware update asks first.
+
 ## Project layout
 
 ```
@@ -253,6 +290,7 @@ src/
   main.c          main loop
 test/             host tests (gcc + ctest)
 host/             host side (Rust): picolink (library), picoctl (command line)
+  app/            desktop app pico-rc (KompozR, Material 3)
 docs/             wiring diagram, design document (Turkish)
 build.sh          build / test / flash script
 ```

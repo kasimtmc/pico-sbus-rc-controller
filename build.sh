@@ -3,6 +3,7 @@
 #
 #   ./build.sh            firmware'i derle (build/rc_controller.uf2)
 #   ./build.sh host       bilgisayar aracını derle (host/target/release/picoctl)
+#   ./build.sh app        masaüstü uygulamasını derle (host/target/release/pico-rc)
 #   ./build.sh test       host testlerini çalıştır (C + cargo test)
 #   ./build.sh all        testler + firmware
 #   ./build.sh flash      testler + firmware, sonra karta yükle (picoctl flash)
@@ -18,6 +19,7 @@ BUILD_HOST="$ROOT/build-host"
 UF2="$BUILD/rc_controller.uf2"
 HOST_MANIFEST="$ROOT/host/Cargo.toml"
 PICOCTL="$ROOT/host/target/release/picoctl"
+APP="$ROOT/host/target/release/pico-rc"
 export PICO_SDK_PATH="${PICO_SDK_PATH:-$HOME/pico-sdk}"
 
 die() { echo "HATA: $*" >&2; exit 1; }
@@ -52,6 +54,16 @@ build_host() {
     fi
     info "picoctl derleniyor"
     cargo build --release --manifest-path "$HOST_MANIFEST" || return 1
+}
+
+build_app() {
+    if ! command -v cargo >/dev/null; then
+        echo "UYARI: cargo yok: rustup ile Rust kur (https://rustup.rs)" >&2
+        return 1
+    fi
+    info "Masaüstü uygulaması derleniyor"
+    cargo build --release --manifest-path "$HOST_MANIFEST" -p pico-rc-app || return 1
+    info "Hazır: $APP"
 }
 
 pico_tty() {
@@ -124,9 +136,10 @@ case "${1:-build}" in
     test)    run_tests ;;
     all)     run_tests; build_fw ;;
     flash)   run_tests; build_fw; flash ;;
+    app)     build_app || die "pico-rc derlenemedi" ;;
     host)    build_host || die "picoctl derlenemedi" ;;
     monitor) shift; monitor "$@" ;;
     clean)   rm -rf "$BUILD" "$BUILD_HOST"; info "Temizlendi" ;;
-    -h|--help|help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+    -h|--help|help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) die "Bilinmeyen komut: $1 (./build.sh help)" ;;
 esac

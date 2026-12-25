@@ -146,6 +146,7 @@ SUBSYSTEM=="tty", ATTRS{idVendor}=="2e8a", MODE="0666"
 ```bash
 ./build.sh            # firmware'i derle → build/rc_controller.uf2
 ./build.sh host       # picoctl'u derle → host/target/release/picoctl
+./build.sh app        # masaüstü uygulamasını derle → host/target/release/pico-rc
 ./build.sh test       # host testlerini çalıştır (C + cargo test)
 ./build.sh all        # testler + firmware
 ./build.sh flash      # testler + firmware + karta yükle (picoctl flash)
@@ -226,6 +227,40 @@ USB portu artık sadece ikili protokole aittir; düz metin çıktı yoktur, bu y
 seri terminal anlamlı bir şey göstermez. Gönderim halka tampondan yapılır ve ana döngü hiç
 beklemez; port açık bırakılıp okunmasa bile kontrol döngüsü takılmaz.
 
+## Masaüstü uygulaması
+
+`pico-rc`, `picoctl`'un yaptıklarını pencereli arayüzle sunar (Linux ve Windows; arayüz
+[KompozR](https://github.com/kasimtmc/KompozR) ile yazıldı, bağlantı yalnız USB üzerindendir).
+Beş sayfası var:
+
+- **Durum:** canlı durum.
+- **Ayarlar:** parametreler gruplu ekranlarda değiştirilir; **Kaydet** flash'a yazar.
+- **Profiller:** kartın ayarlarından profil oluşturur ("Karttan oluştur"); içe/dışa aktarma,
+  düzenleme, yeniden adlandırma, silme ve "Karta uygula" (önce farkı gösterir) vardır.
+- **Firmware:** düğmesiz güncelleme: `.uf2` dosyasını seç, "Güncelle".
+- **Cihaz:** kartın sürümü, portu ve bilgileri; yeniden başlatma, BOOTSEL'e alma ve koyu tema.
+
+```bash
+./build.sh app                   # derle
+host/target/release/pico-rc      # çalıştır
+```
+
+Linux'ta seri porta erişim için kullanıcının `uucp` (Arch) ya da `dialout` (Debian, Ubuntu)
+grubunda olması gerekir; ayrıntı yukarıdaki Kurulum bölümünde. Windows'ta
+`cargo build --release -p pico-rc-app` ile derlenir (bu makinede denenmedi).
+
+- **Profiller** `~/.config/pico-rc/profiller/<ad>.json` dosyalarında tutulur (Windows'ta
+  platformun yapılandırma klasörü altında `pico-rc\profiller`). Tema seçimi
+  `~/.config/pico-rc/ayarlar.json` dosyasındadır.
+- **Kart esastır:** bağlanınca uygulama karta kendiliğinden ayar göndermez. Profil yalnız sen
+  "Karta uygula" dediğinde uygulanır; kartta olmayan, tipi farklı ya da aralık dışı
+  parametreler atlanır ve listelenir.
+- **Ayar modu:** Ayarlar sayfasında ilk değişiklikte ya da profil uygularken kart ayar moduna
+  alınır (yukarıdaki güvenlik kuralları geçerlidir; araç arm ise reddedilir ve uyarı çıkar).
+  Ayarlar sayfasından çıkınca, pencere kapanınca ya da kablo çekilince moddan çıkılır;
+  kaydedilmemiş değişiklik varsa önce sorulur.
+- Firmware güncellenirken pencere kapatılmak istenirse önce sorulur.
+
 ## Proje yapısı
 
 ```
@@ -244,6 +279,7 @@ src/
   main.c          ana döngü
 test/             host testleri (gcc + ctest)
 host/             bilgisayar tarafı (Rust): picolink (kütüphane), picoctl (komut satırı)
+  app/            masaüstü uygulaması pico-rc (KompozR, Material 3)
 docs/             bağlantı şeması, tasarım belgesi
 build.sh          derleme / test / yükleme betiği
 ```
