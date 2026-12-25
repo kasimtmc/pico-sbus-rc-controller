@@ -42,4 +42,4 @@
 - **Akım bütçesi:** Servo ani akım çekiminde BEC'i zorlayabilir. LED'ler yazılımda %40 parlaklıkla sınırlı (`LED_BRIGHTNESS_PCT`). Köşe başına LED sayısını artırırsan BEC kapasitesini hesapla. WS2812B tam beyazda LED başına yaklaşık 60 mA çeker.
 - **USB ile yükleme:** Pico 2'de VBUS ile VSYS arasında bir diyot var. Bu yüzden BEC bağlıyken USB takmak güvenli, ama ilk denemede tekerlekleri havaya kaldır.
 - **Kısa kablo:** Seviye dönüştürücüyü ve 330 Ω dirençleri LED zincirinin girişine olabildiğince yakın koy.
-- **Gerilim seviyeleri:** SBUS sinyali O4'ten 3,3V seviyesinde gelir, ek devre gerekmez. Ters çevirmeyi yazılım yapıyor.
+- **SBUS:** Ek devre gerekmez, ters çevirmeyi yazılım yapıyor. RP2350'nin GPIO'ları Pico beslenirken 5V'a toleranslıdır, ama Pico'ya güç gelmeden SBUS hattına sinyal vermemeye dikkat et.
