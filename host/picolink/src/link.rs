@@ -242,6 +242,74 @@ pub fn with_config<T>(link: &Link, f: impl FnOnce(&Link) -> Result<T>) -> Result
     }
 }
 
+/// A long-lived config-mode session: `CONFIG_ENTER` on [`ConfigSession::enter`],
+/// a helper thread pinging once per second (the device leaves config mode
+/// after 3 s of silence), `CONFIG_EXIT` on [`ConfigSession::exit`] or drop.
+pub struct ConfigSession {
+    link: Arc<Link>,
+    stop: Option<Sender<()>>,
+    pinger: Option<std::thread::JoinHandle<()>>,
+    exited: bool,
+}
+
+impl ConfigSession {
+    const T: Duration = Duration::from_millis(1000);
+
+    /// Enter config mode. A NACK (e.g. `ARMED`) is `Err(Error::Nack(..))` and
+    /// starts no thread.
+    pub fn enter(link: Arc<Link>) -> Result<ConfigSession> {
+        link.request_ok(Request::ConfigEnter, Self::T)?;
+        let (stop, stop_rx) = mpsc::channel::<()>();
+        let l = link.clone();
+        let pinger = std::thread::Builder::new()
+            .name("picolink-config-ping".into())
+            .spawn(move || {
+                while let Err(mpsc::RecvTimeoutError::Timeout) =
+                    stop_rx.recv_timeout(Duration::from_secs(1))
+                {
+                    let _ = l.request(Request::Ping, Self::T);
+                }
+            });
+        match pinger {
+            Ok(h) => Ok(ConfigSession { link, stop: Some(stop), pinger: Some(h), exited: false }),
+            Err(e) => {
+                let _ = link.request(Request::ConfigExit, Self::T);
+                Err(Error::Io(e))
+            }
+        }
+    }
+
+    /// The link this session runs on, for parameter requests.
+    pub fn link(&self) -> &Arc<Link> {
+        &self.link
+    }
+
+    fn stop_pinger(&mut self) {
+        if let Some(tx) = self.stop.take() {
+            let _ = tx.send(());
+        }
+        if let Some(h) = self.pinger.take() {
+            let _ = h.join();
+        }
+    }
+
+    /// Stop pinging and send `CONFIG_EXIT`.
+    pub fn exit(mut self) -> Result<()> {
+        self.stop_pinger();
+        self.exited = true;
+        self.link.request_ok(Request::ConfigExit, Self::T).map(|_| ())
+    }
+}
+
+impl Drop for ConfigSession {
+    fn drop(&mut self) {
+        self.stop_pinger();
+        if !self.exited {
+            let _ = self.link.request(Request::ConfigExit, Self::T);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

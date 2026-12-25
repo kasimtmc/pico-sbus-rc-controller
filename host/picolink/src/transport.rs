@@ -239,36 +239,6 @@ pub mod fake {
         }
     }
 
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-
-        #[test]
-        fn dropped_connections_are_pruned() {
-            let d = FakeDevice::new(vec![]);
-            let t1 = d.transport();
-            let t2 = d.transport();
-            assert_eq!(lock(&d.inner.conns).len(), 2);
-            drop(t1);
-            d.send_status(&Status {
-                uptime_ms: 0,
-                link: LinkState::None,
-                flags: 0,
-                turn: 0,
-                ch: [0; 16],
-                steer_us: 0,
-                throttle_us: 0,
-                gimbal_us: [0; 2],
-                loop_max_us: 0,
-                rx_crc_errors: 0,
-            });
-            assert_eq!(lock(&d.inner.conns).len(), 1);
-            drop(t2);
-            let _t3 = d.transport();
-            assert_eq!(lock(&d.inner.conns).len(), 1);
-        }
-    }
-
     fn nack(c: NackCode) -> (u8, Vec<u8>) {
         (T_NACK, vec![c.as_u8()])
     }
@@ -419,6 +389,36 @@ pub mod fake {
             b.extend_from_slice(&v.to_le_bytes());
         }
         b
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn dropped_connections_are_pruned() {
+            let d = FakeDevice::new(vec![]);
+            let t1 = d.transport();
+            let t2 = d.transport();
+            assert_eq!(lock(&d.inner.conns).len(), 2);
+            drop(t1);
+            d.send_status(&Status {
+                uptime_ms: 0,
+                link: LinkState::None,
+                flags: 0,
+                turn: 0,
+                ch: [0; 16],
+                steer_us: 0,
+                throttle_us: 0,
+                gimbal_us: [0; 2],
+                loop_max_us: 0,
+                rx_crc_errors: 0,
+            });
+            assert_eq!(lock(&d.inner.conns).len(), 1);
+            drop(t2);
+            let _t3 = d.transport();
+            assert_eq!(lock(&d.inner.conns).len(), 1);
+        }
     }
 }
 

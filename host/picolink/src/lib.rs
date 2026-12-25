@@ -17,7 +17,7 @@ pub use crc::{crc16_ccitt, crc32_ieee};
 pub use device::{find_ports, trigger_1200_baud, PICO_PID, PICO_VID};
 pub use drive::{copy_uf2, find_boot_drive, wait_for_boot_drive};
 pub use frame::{encode_frame, Frame, FrameDecoder};
-pub use link::{check_proto, with_config, Link};
+pub use link::{check_proto, with_config, ConfigSession, Link};
 pub use msg::{
     DeviceInfo, LinkState, NackCode, ParamDesc, ParamType, Request, Response, Status,
 };

@@ -1,7 +1,8 @@
 //! Link against the in-memory fake device: same frame/CRC path as the real
 //! serial port, no hardware needed.
 use picolink::fake::FakeDevice;
-use picolink::{Error, Link, LinkState, NackCode, ParamDesc, ParamType, Request, Response, Status};
+use picolink::{ConfigSession, Error, Link, LinkState, NackCode, ParamDesc, ParamType, Request, Response, Status};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const T: Duration = Duration::from_secs(1);
@@ -148,4 +149,53 @@ fn yeni_transport_yeniden_takmak_gibi() {
 fn fake_device_send_sync_clone() {
     fn assert<T: Send + Sync + Clone>() {}
     assert::<FakeDevice>();
+}
+
+fn count(dev: &FakeDevice, r: Request) -> usize {
+    dev.requests().iter().filter(|x| **x == r).count()
+}
+
+#[test]
+fn session_ping_atar() {
+    let dev = FakeDevice::new(table());
+    let s = ConfigSession::enter(Arc::new(link(&dev))).unwrap();
+    std::thread::sleep(Duration::from_millis(2500));
+    let reqs = dev.requests();
+    let at = reqs.iter().position(|r| *r == Request::ConfigEnter).unwrap();
+    let pings = reqs[at..].iter().filter(|r| **r == Request::Ping).count();
+    assert!(pings >= 2, "pings: {pings}");
+    s.exit().unwrap();
+    assert!(!dev.config_mode());
+}
+
+#[test]
+fn session_drop_config_exit_gonderir() {
+    let dev = FakeDevice::new(table());
+    let s = ConfigSession::enter(Arc::new(link(&dev))).unwrap();
+    assert!(dev.config_mode());
+    drop(s);
+    assert_eq!(dev.requests().last(), Some(&Request::ConfigExit));
+    assert!(!dev.config_mode());
+}
+
+#[test]
+fn session_armed_iken_acilmaz() {
+    let dev = FakeDevice::new(table());
+    dev.set_armed(true);
+    match ConfigSession::enter(Arc::new(link(&dev))) {
+        Err(Error::Nack(NackCode::Armed)) => {}
+        other => panic!("expected Nack(Armed), got {:?}", other.map(|_| ())),
+    }
+    std::thread::sleep(Duration::from_millis(1500));
+    assert_eq!(count(&dev, Request::Ping), 0);
+}
+
+#[test]
+fn session_kopuk_baglantida_drop_takilmaz() {
+    let dev = FakeDevice::new(table());
+    let s = ConfigSession::enter(Arc::new(link(&dev))).unwrap();
+    dev.disconnect();
+    let t0 = Instant::now();
+    drop(s);
+    assert!(t0.elapsed() < Duration::from_secs(2), "{:?}", t0.elapsed());
 }
