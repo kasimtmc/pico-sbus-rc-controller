@@ -74,4 +74,33 @@
     <string name="bootsel_aciklama">Kart USB sürücüsü olarak açılır. Firmware yüklenene ya da kart yeniden takılana kadar araç çalışmaz.</string>
     <string name="vazgec">Vazgeç</string>
     <string name="koyu_tema">Koyu tema</string>
+
+    <!-- Ayarlar sayfası -->
+    <string name="ayar_kaydet">Kaydet</string>
+    <string name="ayar_geri_al">Geri al</string>
+    <string name="ayar_varsayilanlar">Varsayılanlar</string>
+    <string name="ayar_kaydedilmemis">Kartta kaydedilmemiş değişiklik var</string>
+    <string name="ayar_kaydedildi">Ayarlar karta kaydedildi.</string>
+    <string name="geri_al_soru">Kayıtlı ayarlara dönülsün mü?</string>
+    <string name="geri_al_aciklama">Kaydedilmemiş değişiklikler geri alınır, kartın flash'ındaki değerler yeniden gönderilir.</string>
+    <string name="geri_al_yeniden_baslat">Kart yeniden başlatılacak, flash'taki ayarlar yüklenecek</string>
+    <string name="varsayilan_soru">Varsayılan ayarlar yüklensin mi?</string>
+    <string name="varsayilan_aciklama">Tüm ayarlar fabrika değerlerine döner. "Kaydet"e basana kadar flash'taki ayarlar silinmez.</string>
+    <string name="tekrar_dene">Tekrar dene</string>
+    <string name="telemetri_notu">Uygulama bağlıyken uygulama kendi hızını kullanır.</string>
+    <string name="varsayilana_don">Varsayılana dön</string>
+    <string name="varsayilandan_farkli">Varsayılandan farklı</string>
+    <string name="gecersiz_sayi">Geçerli bir sayı girin</string>
+    <string name="gecersiz_renk">#RRGGBB biçiminde bir renk girin</string>
+    <string name="renk_sec">Renk seç</string>
+    <string name="tamam">Tamam</string>
+    <string name="kose_fl">Sol ön</string>
+    <string name="kose_fr">Sağ ön</string>
+    <string name="kose_rl">Sol arka</string>
+    <string name="kose_rr">Sağ arka</string>
+    <string name="kose_bos">Bu köşede LED yok.</string>
+    <string name="cikis_soru">Kaydedilmemiş değişiklikler var</string>
+    <string name="cikis_aciklama">Kartta kaydedilmemiş değişiklikler var. Kaydedilsin mi, yoksa kayıtlı ayarlara mı dönülsün?</string>
+    <string name="cikis_kaydet">Kaydet</string>
+    <string name="cikis_at">Değişiklikleri at</string>
 </resources>

@@ -10,7 +10,9 @@ use std::time::Duration;
 const SHUTDOWN_WAIT: Duration = Duration::from_secs(3);
 
 fn main() -> ExitCode {
-    let code = App::new("Pico RC").size(1100.dp(), 760.dp()).run(ui::App);
+    // `application`: pencerenin kapatma isteği uygulamaya gelir (kaydedilmemiş değişiklik sorusu).
+    let code = App::new("Pico RC")
+        .application(kompozable_lambda!(|app: &ApplicationScope| ui::App(app.clone())));
     ui::wait_for_shutdown(SHUTDOWN_WAIT);
     code
 }

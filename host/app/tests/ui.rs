@@ -4,7 +4,7 @@
 
 use kompoz::prelude::*;
 use kompoz::runtime::set_ui_thread;
-use kompoz::test::{self, has_test_tag, has_text_exactly, KompozTestRule};
+use kompoz::test::{self, has_any_ancestor, has_test_tag, has_text_exactly, KompozTestRule};
 use pico_rc_app::conn::{DeviceSource, Manager, ManagerHandle};
 use pico_rc_app::ui::{AppConfig, AppContent};
 use picolink::fake::FakeDevice;
@@ -33,7 +33,10 @@ fn device() -> FakeDevice {
         (desc(2, ParamType::U8, 0, 15, 1, "ch.throttle"), 1),
         (desc(10, ParamType::U16, 500, 2500, 1000, "steer.min"), 1000),
         (desc(11, ParamType::U16, 500, 2500, 2000, "steer.max"), 2000),
+        (desc(12, ParamType::I16, -500, 500, 0, "steer.trim"), 0),
         (desc(30, ParamType::Bool, 0, 1, 1, "gimbal1.enabled"), 1),
+        // Katalogda olmayan bir parametre: "Diğer" kartına düşer.
+        (desc(200, ParamType::U8, 1, 10, 5, "gps.rate"), 5),
     ])
 }
 
@@ -248,6 +251,199 @@ fn tema_secimi_hatirlanir() {
     assert_eq!(pico_rc_app::model::settings::load_dark(&path), Some(false));
 }
 
+/// Kartın o anki ayar modu ve kaydedilmemiş değişiklik bayraklarıyla STATUS.
+fn card_status(dev: &FakeDevice) -> Status {
+    let mut flags = 0;
+    if dev.config_mode() {
+        flags |= 2;
+    }
+    if dev.unsaved() {
+        flags |= 32;
+    }
+    status(flags)
+}
+
+/// `matcher`'a uyan düğüm var mı.
+fn exists(rule: &KompozTestRule, matcher: test::SemanticsMatcher) -> bool {
+    !rule
+        .on_all_nodes_with(matcher, false)
+        .fetch_semantics_nodes()
+        .is_empty()
+}
+
+/// `tag` etiketli alan `value` gösteriyor mu (düzenlenebilir metin ya da metin).
+fn field_shows(rule: &KompozTestRule, tag: &str, value: &str) -> bool {
+    exists(
+        rule,
+        has_test_tag(tag).and(test::has_text(value, false, false)),
+    )
+}
+
+const TRIM_ID: u16 = 12;
+
+/// Bağlanır, ilk STATUS'u işletir (kayıtlı değerler bilinsin), Ayarlar'a geçer.
+fn open_settings(rule: &KompozTestRule, dev: &FakeDevice) {
+    wait_connected(rule);
+    wait(rule, "ilk STATUS işlendi", || {
+        dev.send_status(&status(0));
+        tag_has_text(rule, "rozet-armed", "Armed değil")
+    });
+    rule.on_node_with_tag("nav-ayarlar").perform_click();
+    wait(rule, "param-steer.trim", || {
+        has_tag(rule, "param-steer.trim")
+    });
+}
+
+fn gruplar_ve_diger() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "gruplar");
+    open_settings(&rule, &dev);
+    assert!(has_tag(&rule, "param-gps.rate"), "Diğer'deki alan yok");
+    assert!(
+        exists(
+            &rule,
+            has_test_tag("param-gps.rate").and(has_any_ancestor(has_test_tag("grup-diger")))
+        ),
+        "gps.rate Diğer kartında değil"
+    );
+    assert!(
+        exists(
+            &rule,
+            has_test_tag("param-steer.trim").and(has_any_ancestor(has_test_tag("grup-direksiyon")))
+        ),
+        "steer.trim Direksiyon kartında değil"
+    );
+    rule.on_node_with_text("Diğer").assert_exists();
+    rule.on_node_with_text("Direksiyon").assert_exists();
+}
+
+fn kaydirici_set_gonderir() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "set");
+    open_settings(&rule, &dev);
+    rule.on_node_with_tag("param-steer.trim")
+        .perform_text_replacement("20");
+    wait(&rule, "cihazda steer.trim = 20", || {
+        dev.values().get(&TRIM_ID) == Some(&20)
+    });
+    assert!(field_shows(&rule, "param-steer.trim", "20"));
+}
+
+fn armed_iken_alan_eski_degerde() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "armed-alan");
+    open_settings(&rule, &dev);
+    dev.set_armed(true);
+    rule.on_node_with_tag("param-steer.trim")
+        .perform_text_replacement("20");
+    wait(&rule, "ARMED uyarısı", || {
+        has_text(&rule, "Araç hareket halinde: gazı ortala", false)
+    });
+    wait(&rule, "alan eski değerde", || {
+        field_shows(&rule, "param-steer.trim", "0")
+    });
+    assert!(has_tag(&rule, "hata-steer.trim"), "alanın altında hata yok");
+    assert!(has_tag(&rule, "tekrar-dene"), "Tekrar dene düğmesi yok");
+    assert_eq!(dev.values().get(&TRIM_ID), Some(&0));
+    assert!(!dev.requests().contains(&Request::ParamSet(TRIM_ID, 20)));
+}
+
+fn cikista_kaydedilmemis_soru() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "cikis");
+    open_settings(&rule, &dev);
+    rule.on_node_with_tag("param-steer.trim")
+        .perform_text_replacement("20");
+    wait(&rule, "cihazda 20", || {
+        dev.values().get(&TRIM_ID) == Some(&20)
+    });
+    rule.on_node_with_tag("nav-durum").perform_click();
+    wait(&rule, "Değişiklikleri at düğmesi", || {
+        has_text(&rule, "Değişiklikleri at", false)
+    });
+    assert!(dev.config_mode(), "sorudan önce ayar modundan çıkıldı");
+    rule.on_node_with_tag("cikis-at").perform_click();
+    wait(&rule, "kayıtlı değer geri ve ayar modu kapalı", || {
+        dev.values().get(&TRIM_ID) == Some(&0) && !dev.config_mode()
+    });
+    wait(&rule, "Durum sayfası", || {
+        dev.send_status(&card_status(&dev));
+        has_tag(&rule, "rozet-armed")
+    });
+}
+
+fn kaydet_bayragi_temizler() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "kaydet");
+    open_settings(&rule, &dev);
+    rule.on_node_with_tag("param-steer.trim")
+        .perform_text_replacement("20");
+    // Ayar bandı da görünene kadar: bant çıkınca sayfa kayar, tıklama ıskalamasın.
+    wait(&rule, "kaydedilmemiş uyarısı ve ayar bandı", || {
+        dev.send_status(&card_status(&dev));
+        dev.unsaved() && has_tag(&rule, "kaydedilmemis-uyari") && has_tag(&rule, "ayar-bandi")
+    });
+    rule.on_node_with_tag("kaydet").perform_click();
+    wait(&rule, "kartta kaydedildi", || !dev.unsaved());
+    wait(&rule, "uyarı kalktı", || {
+        dev.send_status(&card_status(&dev));
+        !has_tag(&rule, "kaydedilmemis-uyari")
+    });
+    assert_eq!(dev.values().get(&TRIM_ID), Some(&20));
+}
+
+/// Çıkış sorusunda "Vazgeç" sayfada bırakır; "Kaydet" kaydeder, ayar modundan çıkar ve gider.
+fn cikista_vazgec_ve_kaydet() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "cikis-kaydet");
+    open_settings(&rule, &dev);
+    rule.on_node_with_tag("param-steer.trim")
+        .perform_text_replacement("20");
+    wait(&rule, "cihazda 20", || {
+        dev.values().get(&TRIM_ID) == Some(&20)
+    });
+    rule.on_node_with_tag("nav-durum").perform_click();
+    wait(&rule, "soru", || has_tag(&rule, "cikis-vazgec"));
+    rule.on_node_with_tag("cikis-vazgec").perform_click();
+    wait(&rule, "soru kapandı", || !has_tag(&rule, "cikis-vazgec"));
+    assert!(
+        has_tag(&rule, "param-steer.trim"),
+        "Vazgeç sayfadan çıkardı"
+    );
+    assert!(dev.config_mode());
+    rule.on_node_with_tag("nav-durum").perform_click();
+    wait(&rule, "soru yine", || has_tag(&rule, "cikis-kaydet"));
+    rule.on_node_with_tag("cikis-kaydet").perform_click();
+    wait(&rule, "kaydedildi ve ayar modu kapalı", || {
+        !dev.unsaved() && !dev.config_mode()
+    });
+    wait(&rule, "Durum sayfası", || {
+        dev.send_status(&card_status(&dev));
+        has_tag(&rule, "rozet-armed")
+    });
+    assert_eq!(dev.values().get(&TRIM_ID), Some(&20));
+}
+
+/// ARMED ile reddedilen değer, araç durunca "Tekrar dene" ile gönderilir.
+fn tekrar_dene_gonderir() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "tekrar");
+    open_settings(&rule, &dev);
+    dev.set_armed(true);
+    rule.on_node_with_tag("param-steer.trim")
+        .perform_text_replacement("20");
+    wait(&rule, "uyarı bandı", || has_tag(&rule, "armed-bandi"));
+    dev.set_armed(false);
+    rule.on_node_with_tag("tekrar-dene").perform_click();
+    wait(&rule, "cihazda 20", || {
+        dev.values().get(&TRIM_ID) == Some(&20)
+    });
+    wait(&rule, "bant kalktı", || !has_tag(&rule, "armed-bandi"));
+    wait(&rule, "alan hatası silindi", || {
+        !has_tag(&rule, "hata-steer.trim")
+    });
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -264,6 +460,13 @@ fn main() {
             "cihaz_sayfasi_onayla_yeniden_baslatir",
             cihaz_sayfasi_onayla_yeniden_baslatir,
         ),
+        ("gruplar_ve_diger", gruplar_ve_diger),
+        ("kaydirici_set_gonderir", kaydirici_set_gonderir),
+        ("armed_iken_alan_eski_degerde", armed_iken_alan_eski_degerde),
+        ("cikista_kaydedilmemis_soru", cikista_kaydedilmemis_soru),
+        ("kaydet_bayragi_temizler", kaydet_bayragi_temizler),
+        ("cikista_vazgec_ve_kaydet", cikista_vazgec_ve_kaydet),
+        ("tekrar_dene_gonderir", tekrar_dene_gonderir),
     ];
     let filters: Vec<String> = std::env::args()
         .skip(1)

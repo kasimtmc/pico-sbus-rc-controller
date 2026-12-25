@@ -1,0 +1,559 @@
+//! Ayarlar sayfası: katalog sırasıyla grup kartları, tanınmayanlar için "Diğer", köşe LED
+//! düzenleyicisi, canlı gönderim, Kaydet / Geri al / Varsayılanlar ve sayfadan çıkış sorusu.
+//!
+//! UI iş parçacığı yalnız `ManagerHandle::send` çağırır; sonuçlar olay kanalından
+//! [`SettingsUi::on_event`] ile gelir.
+
+use super::led_editor::LedEditor;
+use super::theme;
+use super::widgets::{field_spec, ParamField};
+use crate::conn::{Command, ConnState, Event, ManagerHandle, Page};
+use crate::model::card::CardParams;
+use crate::model::catalog::{entry, group_title, Group};
+use crate::Res;
+use kompoz::prelude::*;
+use picolink::{ParamDesc, Status};
+use std::rc::Rc;
+use std::sync::Arc;
+
+/// Katalogdaki grup sırası.
+pub const GROUP_ORDER: [Group; 12] = [
+    Group::Kanallar,
+    Group::Direksiyon,
+    Group::Gaz,
+    Group::Gimbal1,
+    Group::Gimbal2,
+    Group::Guvenlik,
+    Group::Anahtarlar,
+    Group::Isiklar,
+    Group::KoseLed,
+    Group::Fan,
+    Group::Telemetri,
+    Group::Diger,
+];
+
+/// Parametrenin grubu; katalogda yoksa "Diğer".
+pub fn group_of(name: &str) -> Group {
+    entry(name).map_or(Group::Diger, |e| e.group)
+}
+
+/// Grup kartının test etiketi: `grup-<ascii küçük harf>` (ör. `grup-diger`).
+pub fn group_tag(g: Group) -> String {
+    format!("grup-{}", format!("{g:?}").to_ascii_lowercase())
+}
+
+/// Değeri okunmuş parametreler, grup sırasıyla; boş gruplar yok. Grup içinde kartın sırası.
+pub fn grouped(card: &CardParams) -> Vec<(Group, Vec<ParamDesc>)> {
+    GROUP_ORDER
+        .iter()
+        .filter_map(|&g| {
+            let ds: Vec<ParamDesc> = card
+                .descs
+                .iter()
+                .filter(|d| card.values.contains_key(&d.id) && group_of(&d.name) == g)
+                .cloned()
+                .collect();
+            (!ds.is_empty()).then_some((g, ds))
+        })
+        .collect()
+}
+
+/// Kartta kaydedilmemiş değişiklik var mı: STATUS bayrağı ya da bu oturumda kayıtlı
+/// değerlerden farklı değer.
+pub fn has_unsaved(conn: &ConnState, status: Option<&Status>) -> bool {
+    match conn {
+        ConnState::Connected(c) => {
+            status.is_some_and(|s| s.unsaved_changes()) || c.card.values != c.saved
+        }
+        _ => false,
+    }
+}
+
+/// Sayfadan çıkış sorusu nereye gidiyordu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Leave {
+    Page(Page),
+    /// Pencere kapatılıyor.
+    Quit,
+}
+
+/// Sayfanın üstündeki bilgi.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Msg {
+    Saved,
+    Text(String),
+}
+
+/// Ayarlar sayfasının kabukta tutulan durumu (olaylar kabuktan gelir).
+#[derive(Clone)]
+pub struct SettingsUi {
+    /// Gönderilmiş ama kartın henüz onaylamadığı değerler (alan bunları gösterir).
+    pub local: SnapshotStateMap<u16, i32>,
+    /// Alanın altındaki hata metni; yeni geçerli değişiklikte silinir.
+    pub errors: SnapshotStateMap<u16, String>,
+    /// Ayar moduna girilemedi (araç hareket halinde): uyarı bandı, alanlar salt okunur.
+    pub denied: MutableState<Option<String>>,
+    /// Ret yüzünden gönderilemeyen değerler: "Tekrar dene" bunları yeniden gönderir.
+    retry: SnapshotStateMap<u16, i32>,
+    /// Sayfanın üstündeki bilgi (kaydedildi, kaydedilemedi, …).
+    pub message: MutableState<Option<Msg>>,
+    /// Açık çıkış sorusu.
+    pub leave: MutableState<Option<Leave>>,
+    /// "Kaydet" seçildi; `Saved` gelince çıkılır.
+    pub pending_leave: MutableState<Option<Leave>>,
+}
+
+impl Default for SettingsUi {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SettingsUi {
+    pub fn new() -> Self {
+        SettingsUi {
+            local: mutable_state_map_of([]),
+            errors: mutable_state_map_of([]),
+            denied: mutable_state_of(None),
+            retry: mutable_state_map_of([]),
+            message: mutable_state_of(None),
+            leave: mutable_state_of(None),
+            pending_leave: mutable_state_of(None),
+        }
+    }
+
+    /// Kullanıcı değeri değiştirdi: hemen gösterilir ve gönderilir (yönetici seyreltir).
+    pub fn change(&self, h: &ManagerHandle, id: u16, value: i32) {
+        self.local.put(id, value);
+        self.errors.remove(&id);
+        h.send(Command::Set { id, value });
+    }
+
+    /// Yerel düzenlemeleri bırakır (geri al, varsayılanlar, çıkış).
+    pub fn clear_edits(&self) {
+        self.local.clear();
+        self.retry.clear();
+        self.denied.set(None);
+    }
+
+    /// Sayfadan çıkılınca geçici durum silinir.
+    pub fn on_left(&self) {
+        self.clear_edits();
+        self.errors.clear();
+        self.message.set(None);
+    }
+
+    /// "Tekrar dene": uyarı kalkar, reddedilen değerler yeniden gönderilir.
+    pub fn retry(&self, h: &ManagerHandle) {
+        self.denied.set(None);
+        let values = self.retry.to_map();
+        self.retry.clear();
+        for (id, v) in values {
+            self.change(h, id, v);
+        }
+    }
+
+    /// Kartın değerleri güncellendi: kartın yetiştiği yerel değerler bırakılır.
+    pub fn prune(&self, card: &CardParams) {
+        let done: Vec<u16> = self.local.with(|m| {
+            m.iter()
+                .filter(|(id, v)| card.values.get(id) == Some(v))
+                .map(|(id, _)| *id)
+                .collect()
+        });
+        for id in done {
+            self.local.remove(&id);
+        }
+    }
+
+    /// Yöneticiden gelen olay.
+    pub fn on_event(&self, e: &Event) {
+        match e {
+            Event::SetRejected { id, reason, .. } => {
+                // Alan kartın (eski) değerine döner.
+                self.local.remove(id);
+                self.errors.put(*id, reason.clone());
+            }
+            Event::ConfigDenied(text) => {
+                let pending = self.local.to_map();
+                self.retry.put_all(pending);
+                self.local.clear();
+                self.pending_leave.set(None);
+                self.denied.set(Some(text.clone()));
+            }
+            Event::Saved => self.message.set(Some(Msg::Saved)),
+            Event::SaveFailed(t) => {
+                self.pending_leave.set(None);
+                self.message.set(Some(Msg::Text(t.clone())));
+            }
+            Event::Info(t) => self.message.set(Some(Msg::Text(t.clone()))),
+            _ => {}
+        }
+    }
+}
+
+/// Açık onay sorusu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ask {
+    None,
+    Revert,
+    Defaults,
+}
+
+#[kompozable]
+pub fn SettingsPage(
+    handle: Arc<ManagerHandle>,
+    conn: ConnState,
+    status: Option<Status>,
+    ui: SettingsUi,
+) {
+    let ConnState::Connected(c) = conn.clone() else {
+        Text(string_resource(Res::string::cihaz_bagli_degil()));
+        return;
+    };
+    let mut ask = remember(mutable_state_of(Ask::None));
+    let dirty = has_unsaved(&conn, status.as_ref());
+    let denied = ui.denied.get();
+    let read_only = denied.is_some();
+    let message = ui.message.get();
+    // Kart yetişince yerel değerler bırakılır.
+    {
+        let (u, card) = (ui.clone(), c.card.clone());
+        LaunchedEffect(c.card.values.clone(), {
+            u.prune(&card);
+        });
+    }
+    // Gösterilen değerler: kart + yerel düzenlemeler (önizleme de bunu kullanır).
+    let mut shown = c.card.clone();
+    ui.local.with(|m| {
+        for (id, v) in m {
+            if shown.values.contains_key(id) {
+                shown.values.insert(*id, *v);
+            }
+        }
+    });
+    let scroll = remember_scroll_state();
+    Column(
+        modifier = Modifier.fill_max_size(),
+        vertical_arrangement = Arrangement::spaced_by(8.dp()),
+        content = {
+            // Üst çubuk.
+            Row(
+                modifier = Modifier.fill_max_width(),
+                horizontal_arrangement = Arrangement::spaced_by(12.dp()),
+                vertical_alignment = Alignment::CenterVertically,
+                content = {
+                    let h = handle.clone();
+                    Button(
+                        on_click = { h.send(Command::Save) },
+                        modifier = Modifier.test_tag("kaydet"),
+                        content = { Text(string_resource(Res::string::ayar_kaydet())) },
+                    );
+                    OutlinedButton(
+                        on_click = ask = Ask::Revert,
+                        modifier = Modifier.test_tag("geri-al"),
+                        content = { Text(string_resource(Res::string::ayar_geri_al())) },
+                    );
+                    OutlinedButton(
+                        on_click = ask = Ask::Defaults,
+                        modifier = Modifier.test_tag("varsayilanlar"),
+                        content = { Text(string_resource(Res::string::ayar_varsayilanlar())) },
+                    );
+                    if dirty {
+                        let tone = theme::warn();
+                        Text(
+                            string_resource(Res::string::ayar_kaydedilmemis()),
+                            color = tone.fg,
+                            style = MaterialTheme::typography().label_large,
+                            modifier = Modifier
+                                .background(tone.bg)
+                                .padding_hv_with(12.dp(), 6.dp())
+                                .test_tag("kaydedilmemis-uyari"),
+                        );
+                    }
+                },
+            );
+            if let Some(m) = message.clone() {
+                let text = match m {
+                    Msg::Saved => string_resource(Res::string::ayar_kaydedildi()),
+                    Msg::Text(t) => t,
+                };
+                Text(
+                    text,
+                    style = MaterialTheme::typography().body_medium,
+                    modifier = Modifier.test_tag("ayar-mesaji"),
+                );
+            }
+            if let Some(t) = denied.clone() {
+                DeniedBand(t, ui.clone(), handle.clone());
+            }
+            Column(
+                modifier = Modifier
+                    .fill_max_width()
+                    .weight(1.0)
+                    .vertical_scroll(&scroll),
+                vertical_arrangement = Arrangement::spaced_by(12.dp()),
+                content = {
+                    for (g, descs) in grouped(&shown) {
+                        GroupCard(
+                            g,
+                            descs,
+                            shown.clone(),
+                            status.clone(),
+                            ui.clone(),
+                            handle.clone(),
+                            read_only,
+                        );
+                    }
+                },
+            );
+        },
+    );
+
+    if ask != Ask::None {
+        let (title, text, confirm, cmd) = if ask == Ask::Revert {
+            let text = if c.saved_known {
+                string_resource(Res::string::geri_al_aciklama())
+            } else {
+                string_resource(Res::string::geri_al_yeniden_baslat())
+            };
+            (
+                string_resource(Res::string::geri_al_soru()),
+                text,
+                string_resource(Res::string::ayar_geri_al()),
+                Command::Revert,
+            )
+        } else {
+            (
+                string_resource(Res::string::varsayilan_soru()),
+                string_resource(Res::string::varsayilan_aciklama()),
+                string_resource(Res::string::ayar_varsayilanlar()),
+                Command::ResetDefaults,
+            )
+        };
+        let cancel = string_resource(Res::string::vazgec());
+        let (h, u) = (handle.clone(), ui.clone());
+        AlertDialog(
+            on_dismiss_request = ask = Ask::None,
+            confirm_button = {
+                let (h, u, cmd) = (h.clone(), u.clone(), cmd.clone());
+                TextButton(
+                    on_click = {
+                        u.clear_edits();
+                        u.errors.clear();
+                        h.send(cmd.clone());
+                        ask = Ask::None;
+                    },
+                    modifier = Modifier.test_tag("onayla"),
+                    content = { Text(confirm.clone()) },
+                );
+            },
+            dismiss_button = Some(Rc::new(move || {
+                let cancel = cancel.clone();
+                TextButton(
+                    on_click = ask = Ask::None,
+                    content = { Text(cancel.clone()) },
+                );
+            })),
+            title = Some(Rc::new(move || Text(title.clone()))),
+            text = Some(Rc::new(move || Text(text.clone()))),
+        );
+    }
+}
+
+/// Ayar moduna girilemedi: sayfanın üstünde kırmızı bant ve "Tekrar dene".
+#[kompozable]
+fn DeniedBand(text: String, ui: SettingsUi, handle: Arc<ManagerHandle>) {
+    let tone = theme::alarm();
+    Row(
+        modifier = Modifier
+            .fill_max_width()
+            .background(tone.bg)
+            .padding_hv_with(16.dp(), 6.dp())
+            .test_tag("armed-bandi"),
+        horizontal_arrangement = Arrangement::spaced_by(16.dp()),
+        vertical_alignment = Alignment::CenterVertically,
+        content = {
+            Text(
+                text.clone(),
+                color = tone.fg,
+                style = MaterialTheme::typography().title_small,
+                modifier = Modifier.weight(1.0),
+            );
+            let (u, h) = (ui.clone(), handle.clone());
+            Button(
+                on_click = { u.retry(&h) },
+                modifier = Modifier.test_tag("tekrar-dene"),
+                content = { Text(string_resource(Res::string::tekrar_dene())) },
+            );
+        },
+    );
+}
+
+#[kompozable]
+fn GroupCard(
+    group: Group,
+    descs: Vec<ParamDesc>,
+    card: CardParams,
+    status: Option<Status>,
+    ui: SettingsUi,
+    handle: Arc<ManagerHandle>,
+    read_only: bool,
+) {
+    Card(
+        modifier = Modifier.fill_max_width().test_tag(group_tag(group)),
+        content = {
+            Column(
+                modifier = Modifier.fill_max_width().padding(16.dp()),
+                vertical_arrangement = Arrangement::spaced_by(8.dp()),
+                content = {
+                    Text(
+                        group_title(group),
+                        style = MaterialTheme::typography().title_medium,
+                    );
+                    if group == Group::KoseLed {
+                        LedEditor(
+                            card.clone(),
+                            status.clone(),
+                            ui.clone(),
+                            handle.clone(),
+                            read_only,
+                        );
+                    } else {
+                        for d in descs.clone() {
+                            let v = card.values.get(&d.id).copied().unwrap_or(d.default);
+                            let telemetry = d.name == "telemetry.rate_hz";
+                            ParamField(
+                                d.clone(),
+                                v,
+                                field_spec(&d),
+                                ui.clone(),
+                                handle.clone(),
+                                read_only,
+                            );
+                            if telemetry {
+                                Text(
+                                    string_resource(Res::string::telemetri_notu()),
+                                    style = MaterialTheme::typography().body_small,
+                                    color = MaterialTheme::color_scheme().on_surface_variant,
+                                );
+                            }
+                        }
+                    }
+                },
+            );
+        },
+    );
+}
+
+/// Kaydedilmemiş değişiklik sorusu: "Kaydet" / "Değişiklikleri at" / "Vazgeç".
+/// `go`: soru bitince gidilecek yer (sayfa ya da pencereyi kapat).
+#[kompozable]
+pub fn LeaveDialog(
+    target: Leave,
+    ui: SettingsUi,
+    handle: Arc<ManagerHandle>,
+    go: Rc<dyn Fn(Leave)>,
+) {
+    let title = string_resource(Res::string::cikis_soru());
+    let text = string_resource(Res::string::cikis_aciklama());
+    let save = string_resource(Res::string::cikis_kaydet());
+    let discard = string_resource(Res::string::cikis_at());
+    let cancel = string_resource(Res::string::vazgec());
+    let (u1, u2, u3) = (ui.clone(), ui.clone(), ui.clone());
+    let (h1, h2) = (handle.clone(), handle.clone());
+    AlertDialog(
+        on_dismiss_request = { u1.leave.set(None) },
+        confirm_button = {
+            let (u, h) = (u2.clone(), h1.clone());
+            TextButton(
+                on_click = {
+                    // Çıkış `Saved` gelince (kabukta); olmazsa sayfada kalınır.
+                    u.leave.set(None);
+                    u.pending_leave.set(Some(target));
+                    h.send(Command::Save);
+                },
+                modifier = Modifier.test_tag("cikis-kaydet"),
+                content = { Text(save.clone()) },
+            );
+        },
+        dismiss_button = Some(Rc::new(move || {
+            let (u, h, go, discard, cancel) = (
+                u3.clone(),
+                h2.clone(),
+                go.clone(),
+                discard.clone(),
+                cancel.clone(),
+            );
+            Row(
+                horizontal_arrangement = Arrangement::spaced_by(8.dp()),
+                content = {
+                    let (u, h, go) = (u.clone(), h.clone(), go.clone());
+                    TextButton(
+                        on_click = {
+                            // Discard = kayıtlı değerler + CONFIG_EXIT.
+                            u.leave.set(None);
+                            h.send(Command::Discard);
+                            u.on_left();
+                            go(target);
+                        },
+                        modifier = Modifier.test_tag("cikis-at"),
+                        content = { Text(discard.clone()) },
+                    );
+                    let u2 = u.clone();
+                    TextButton(
+                        on_click = { u2.leave.set(None) },
+                        modifier = Modifier.test_tag("cikis-vazgec"),
+                        content = { Text(cancel.clone()) },
+                    );
+                },
+            );
+        })),
+        title = Some(Rc::new(move || Text(title.clone()))),
+        text = Some(Rc::new(move || Text(text.clone()))),
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use picolink::ParamType;
+    use std::collections::HashMap;
+
+    fn d(id: u16, name: &str) -> ParamDesc {
+        ParamDesc {
+            id,
+            ty: ParamType::U8,
+            min: 0,
+            max: 10,
+            default: 0,
+            name: name.into(),
+        }
+    }
+
+    #[test]
+    fn gruplar_katalog_sirasinda_diger_sonda() {
+        let descs = vec![
+            d(200, "gps.rate"),
+            d(12, "steer.trim"),
+            d(1, "ch.steer"),
+            d(95, "telemetry.rate_hz"),
+            d(50, "okunmadi.x"),
+        ];
+        let values: HashMap<u16, i32> = [(200, 1), (12, 0), (1, 0), (95, 10)].into();
+        let g = grouped(&CardParams { descs, values });
+        let order: Vec<Group> = g.iter().map(|(g, _)| *g).collect();
+        assert_eq!(
+            order,
+            [
+                Group::Kanallar,
+                Group::Direksiyon,
+                Group::Telemetri,
+                Group::Diger
+            ]
+        );
+        assert_eq!(g[3].1[0].name, "gps.rate");
+        assert_eq!(group_tag(Group::Diger), "grup-diger");
+        assert_eq!(group_tag(Group::KoseLed), "grup-koseled");
+    }
+}

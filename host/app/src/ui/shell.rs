@@ -1,10 +1,11 @@
 //! Kabuk: üstte bağlantı şeridi ve ayar bandı, solda gezinme, sağda seçili sayfa.
 
 use super::device_page::DevicePage;
+use super::settings_page::{has_unsaved, Leave, LeaveDialog, SettingsPage, SettingsUi};
 use super::status_page::StatusPage;
 use super::theme::{self, Tone};
-use super::AppConfig;
-use crate::conn::{Command, ConnState, ManagerHandle, Page};
+use super::{AppConfig, CloseRequest};
+use crate::conn::{Command, ConnState, Event, ManagerHandle, Page};
 use crate::model::text::permission_hint;
 use crate::Res;
 use kompoz::prelude::*;
@@ -65,20 +66,97 @@ pub fn Shell(
     config: AppConfig,
     dark: bool,
     on_dark_change: impl Fn(bool) + 'static,
+    close: Option<CloseRequest>,
 ) {
     let _ = &config;
     let state = handle.state.collect_as_state();
     let status = handle.status.collect_as_state();
-    let mut selected = remember(mutable_state_of(Page::Status));
+    let selected = remember(mutable_state_of(Page::Status));
+    let ui = remember(SettingsUi::new());
     let conn = state.get();
-    let shown = shown_page(&conn, selected);
-    let config_mode = status.get().is_some_and(|s| s.config_mode());
+    let shown = shown_page(&conn, selected.get());
+    let st = status.get();
+    let config_mode = st.as_ref().is_some_and(|s| s.config_mode());
+    let connected = matches!(conn, ConnState::Connected(_));
+    let in_config = matches!(&conn, ConnState::Connected(c) if c.in_config);
+    let dirty = has_unsaved(&conn, st.as_ref());
+
+    // Çıkış sorusu bitince gidilecek yer: sayfa ya da pencereyi kapatmak.
+    let go: Rc<dyn Fn(Leave)> = {
+        let exit = close.as_ref().map(|c| c.exit.clone());
+        let selected = selected.clone();
+        Rc::new(move |t: Leave| match t {
+            Leave::Page(p) => selected.set(p),
+            Leave::Quit => {
+                if let Some(e) = &exit {
+                    e();
+                }
+            }
+        })
+    };
 
     // Sayfa değişince (ilk açılışta da) yöneticiye söylenir: Durum 20 Hz, diğerleri 10 Hz.
     let h = handle.clone();
     LaunchedEffect(shown, {
         h.send(Command::TelemetryFor(shown));
     });
+
+    // Yöneticinin olayları. Ayarlar sayfasına ait olanlar yalnız o sayfa seçiliyken işlenir.
+    {
+        let (u, h, go, events) = (
+            ui.clone(),
+            handle.clone(),
+            go.clone(),
+            handle.events.clone(),
+        );
+        LaunchedEffect((), {
+            while let Some(e) = events.receive().await {
+                if selected.get() != Page::Settings {
+                    continue;
+                }
+                u.on_event(&e);
+                if matches!(e, Event::Saved) {
+                    if let Some(t) = u.pending_leave.get() {
+                        u.pending_leave.set(None);
+                        h.send(Command::LeaveSettings);
+                        u.on_left();
+                        go(t);
+                    }
+                }
+            }
+        });
+    }
+
+    // Bağlantı koptuysa yarım düzenlemeler bırakılır (kart yeniden okununca ondan gelir).
+    {
+        let u = ui.clone();
+        LaunchedEffect(connected, {
+            if !connected {
+                u.clear_edits();
+                u.pending_leave.set(None);
+            }
+        });
+    }
+
+    // Pencere kapatılmak istendi: Ayarlar'da (ya da ayar modunda) kaydedilmemiş değişiklik
+    // varsa sorulur; yoksa kapanır (yönetici kapanırken CONFIG_EXIT gider).
+    if let Some(cr) = close.clone() {
+        let asked = cr.asked.get();
+        let u = ui.clone();
+        LaunchedEffect(asked, {
+            if asked {
+                cr.asked.set(false);
+                if dirty && (shown == Page::Settings || in_config) {
+                    if shown != Page::Settings {
+                        selected.set(Page::Settings);
+                    }
+                    u.leave.set(Some(Leave::Quit));
+                } else {
+                    (cr.exit)();
+                }
+            }
+        });
+    }
 
     Column(
         modifier = Modifier.fill_max_size(),
@@ -94,15 +172,20 @@ pub fn Shell(
                         content = {
                             for (page, tag) in PAGES {
                                 let enabled = page_enabled(&conn, page);
-                                let h = handle.clone();
+                                let (h, u) = (handle.clone(), ui.clone());
                                 NavigationRailItem(
                                     selected = shown == page,
                                     on_click = {
                                         if shown == Page::Settings && page != Page::Settings {
-                                            // Task 9: kaydedilmemiş değişiklik varsa önce sorulacak.
+                                            if dirty {
+                                                // Önce sorulur: Kaydet / Değişiklikleri at / Vazgeç.
+                                                u.leave.set(Some(Leave::Page(page)));
+                                                return;
+                                            }
                                             h.send(Command::LeaveSettings);
+                                            u.on_left();
                                         }
-                                        selected = page;
+                                        selected.set(page);
                                     },
                                     icon = { PageIcon(page) },
                                     modifier = Modifier.test_tag(tag),
@@ -118,6 +201,14 @@ pub fn Shell(
                             match shown {
                                 Page::Status => {
                                     StatusPage(conn.clone(), status.get());
+                                }
+                                Page::Settings => {
+                                    SettingsPage(
+                                        handle.clone(),
+                                        conn.clone(),
+                                        status.get(),
+                                        ui.clone(),
+                                    );
                                 }
                                 Page::Device => {
                                     DevicePage(
@@ -138,6 +229,10 @@ pub fn Shell(
             );
         },
     );
+
+    if let Some(target) = ui.leave.get() {
+        LeaveDialog(target, ui.clone(), handle.clone(), go.clone());
+    }
 }
 
 /// Şeridin rengi.

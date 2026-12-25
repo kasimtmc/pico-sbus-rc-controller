@@ -5,9 +5,12 @@
 
 mod car_view;
 mod device_page;
+mod led_editor;
+mod settings_page;
 mod shell;
 mod status_page;
 mod theme;
+mod widgets;
 
 pub use car_view::CarView;
 pub use status_page::sbus_to_us;
@@ -15,6 +18,7 @@ pub use status_page::sbus_to_us;
 use crate::conn::{Command, Manager, ManagerHandle, SerialDevices};
 use crate::model::profile::ProfileStore;
 use crate::model::settings;
+use crate::Res;
 use kompoz::prelude::*;
 use shell::Shell;
 use std::path::PathBuf;
@@ -42,16 +46,45 @@ impl Default for AppConfig {
     }
 }
 
-/// Uygulamanın kök bileşeni: gerçek seri portlarla bağlantı yöneticisini başlatır.
+/// Pencerenin kapatılma isteği: `asked` kullanıcı pencereyi kapatmak isteyince true olur;
+/// kabuk gerekiyorsa sorar, sonra `exit` ile uygulamayı bitirir.
+#[derive(Clone)]
+pub struct CloseRequest {
+    pub asked: MutableState<bool>,
+    pub exit: Rc<dyn Fn()>,
+}
+
+/// Uygulamanın kök bileşeni: gerçek seri portlarla bağlantı yöneticisini başlatır ve
+/// pencereyi açar. Pencere kapatılmak istenince kabuk kaydedilmemiş değişikliği sorar.
 #[kompozable]
-pub fn App() {
+pub fn App(app: ApplicationScope) {
     let owner = remember(Rc::new(OffUiThreadDrop::new(Manager::start(SerialDevices))));
-    AppContent(owner.handle(), AppConfig::default());
+    let asked = remember(mutable_state_of(false));
+    let window = remember_window_state(size = DpSize(1100.dp(), 760.dp()));
+    let close = CloseRequest {
+        asked: asked.clone(),
+        exit: Rc::new(move || app.exit_application()),
+    };
+    Window(
+        on_close_request = { asked.set(true) },
+        state = window,
+        title = string_resource(Res::string::app_name()),
+        content = move |_: &FrameWindowScope| {
+            AppWindowContent(owner.handle(), AppConfig::default(), Some(close.clone()));
+        },
+    );
 }
 
 /// Yöneticinin verildiği gövde: testler sahte kaynak ve geçici profil klasörüyle kurar.
+/// Pencere kapatma isteği yoktur.
 #[kompozable]
 pub fn AppContent(handle: Arc<ManagerHandle>, config: AppConfig) {
+    AppWindowContent(handle, config, None);
+}
+
+/// [`AppContent`], pencerenin kapatma isteğiyle.
+#[kompozable]
+pub fn AppWindowContent(handle: Arc<ManagerHandle>, config: AppConfig, close: Option<CloseRequest>) {
     // Tema seçimi ayar dosyasından; yoksa (ya da bozuksa) sistemin teması.
     let system_dark = is_system_in_dark_theme();
     let saved = {
@@ -75,6 +108,7 @@ pub fn AppContent(handle: Arc<ManagerHandle>, config: AppConfig) {
                             eprintln!("pico-rc: tema kaydedilemedi ({}): {e}", path.display());
                         }
                     },
+                    close.clone(),
                 );
             },
         );
