@@ -1,5 +1,8 @@
 # Pico 2 SBUS RC Araba Kontrolcüsü
 
+**GitHub:** [kasimtmc/pico-sbus-rc-controller](https://github.com/kasimtmc/pico-sbus-rc-controller)
+· **Lisans:** [GPL-3.0](LICENSE)
+
 DJI O4 Air Unit'in SBUS çıkışından kumanda kanallarını okuyan, RC arabanın direksiyon
 servosunu, ESC'sini, kamera gimbalını, dört köşe WS2812B farlarını ve O4 soğutma fanını
 süren Raspberry Pi Pico 2 (RP2350) firmware'i.
@@ -170,3 +173,15 @@ build.sh          derleme / test / yükleme betiği
 
 Donanımdan bağımsız modüller bilgisayarda test edilir. Donanım katmanı ince tutuldu ve
 sadece bu modülleri Pico'ya bağlar.
+
+## Lisans
+
+Copyright (C) 2026 Kasim
+
+Bu proje [GNU General Public License v3.0](LICENSE) ile lisanslanmıştır. Kodu kullanabilir,
+değiştirebilir ve dağıtabilirsin; değiştirilmiş hâlini dağıtırsan kaynak kodunu da aynı
+lisansla açman gerekir.
+
+`src/ws2812.pio`, Raspberry Pi'nin pico-examples deposundaki örneğe dayanır ve orijinal
+BSD-3-Clause lisansı ile telif notunu korur. Pico SDK kendi lisansıyla (BSD-3-Clause) ayrıca
+dağıtılır ve bu depoya dahil değildir.

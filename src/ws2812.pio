@@ -1,4 +1,10 @@
-; WS2812 sürücüsü (Pico SDK örneğine dayanır). Bit başına T1+T2+T3 = 10 döngü.
+;
+; Copyright (c) 2020 Raspberry Pi (Trading) Ltd.
+;
+; SPDX-License-Identifier: BSD-3-Clause
+;
+; WS2812 sürücüsü: Raspberry Pi pico-examples deposundaki ws2812 örneğine dayanır
+; (BSD-3-Clause). Bit başına T1+T2+T3 = 10 döngü.
 .program ws2812
 .side_set 1
 
