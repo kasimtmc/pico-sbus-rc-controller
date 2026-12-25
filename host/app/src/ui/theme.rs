@@ -44,7 +44,7 @@ pub fn ok() -> Tone {
 /// Dikkat isteyen durum: koyu kırmızı zemin, beyaz yazı.
 pub fn alarm() -> Tone {
     Tone {
-        bg: Color(0xFFB71C1C_i64),
+        bg: Color(0xFF8E0000_i64),
         fg: Color::White,
     }
 }

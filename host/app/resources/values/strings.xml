@@ -48,8 +48,9 @@
     <string name="arac">Araç ışıkları</string>
     <string name="grafik">Kanallar (son 10 sn)</string>
     <string name="grafik_kanal">K%1$d</string>
+    <string name="saniye_birim">sn</string>
     <string name="grafik_bos">Gösterilecek kanal seçilmedi.</string>
-    <string name="alt_satir">Döngü (en uzun): %1$d µs · Alıcı CRC hatası: %2$d</string>
+    <string name="alt_satir">Döngü (en uzun): %1$d µs · USB çerçeve hatası: %2$d</string>
 
     <!-- Cihaz sayfası -->
     <string name="cihaz_bagli_degil">Kart bağlı değil.</string>
@@ -62,7 +63,7 @@
     <string name="acilis_normal">Normal</string>
     <string name="acilis_watchdog">Watchdog (beklenmedik yeniden başlama)</string>
     <string name="acilis_bilinmeyen">Bilinmeyen (%1$d)</string>
-    <string name="cihaz_cerceve">Çerçeve hatası (alıcı CRC)</string>
+    <string name="cihaz_cerceve">USB çerçeve hatası</string>
     <string name="cihaz_dongu">Döngü süresi (en uzun)</string>
     <string name="deger_yok">—</string>
     <string name="yeniden_baslat">Yeniden başlat</string>

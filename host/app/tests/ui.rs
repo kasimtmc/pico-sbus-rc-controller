@@ -52,8 +52,12 @@ impl DeviceSource for FakeSource {
     }
 }
 
+fn temp_dir_path(name: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("pico-rc-ui-{}-{name}", std::process::id()))
+}
+
 fn temp_dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("pico-rc-ui-{}-{name}", std::process::id()));
+    let d = temp_dir_path(name);
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -61,8 +65,10 @@ fn temp_dir(name: &str) -> PathBuf {
 
 fn rule_for(dev: Option<FakeDevice>, name: &str) -> (KompozTestRule, Arc<ManagerHandle>) {
     let handle = Arc::new(Manager::start(FakeSource { dev }));
+    let dir = temp_dir(name);
     let config = AppConfig {
-        profile_dir: temp_dir(name),
+        profile_dir: dir.join("profiller"),
+        settings_path: dir.join("ayarlar.json"),
     };
     let h = handle.clone();
     let rule = KompozTestRule::with_viewport(
@@ -212,6 +218,36 @@ fn cihaz_sayfasi_onayla_yeniden_baslatir() {
     });
 }
 
+/// Tema seçimi `ayarlar.json`'a yazılır ve sonraki açılışta okunur.
+fn tema_secimi_hatirlanir() {
+    let path = {
+        let (rule, _h) = rule_for(None, "tema");
+        let path = temp_dir_path("tema").join("ayarlar.json");
+        rule.on_node_with_tag("nav-cihaz").perform_click();
+        rule.on_node_with_tag("tema-anahtari").assert_is_off();
+        rule.on_node_with_tag("tema-anahtari").perform_click();
+        rule.on_node_with_tag("tema-anahtari").assert_is_on();
+        assert_eq!(pico_rc_app::model::settings::load_dark(&path), Some(true));
+        path
+    };
+    // Yeni açılış, aynı ayar dosyasıyla: koyu başlar.
+    let handle = Arc::new(Manager::start(FakeSource { dev: None }));
+    let dir = path.parent().unwrap().to_path_buf();
+    let config = AppConfig {
+        profile_dir: dir.join("profiller"),
+        settings_path: path.clone(),
+    };
+    let h = handle.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || AppContent(h.clone(), config.clone())),
+        IntSize::new(1100, 800),
+    );
+    rule.on_node_with_tag("nav-cihaz").perform_click();
+    rule.on_node_with_tag("tema-anahtari").assert_is_on();
+    rule.on_node_with_tag("tema-anahtari").perform_click();
+    assert_eq!(pico_rc_app::model::settings::load_dark(&path), Some(false));
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -223,6 +259,7 @@ fn main() {
             "uyumsuz_kartta_yalniz_firmware",
             uyumsuz_kartta_yalniz_firmware,
         ),
+        ("tema_secimi_hatirlanir", tema_secimi_hatirlanir),
         (
             "cihaz_sayfasi_onayla_yeniden_baslatir",
             cihaz_sayfasi_onayla_yeniden_baslatir,

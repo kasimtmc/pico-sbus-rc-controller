@@ -4,4 +4,5 @@ pub mod card;
 pub mod catalog;
 pub mod lights;
 pub mod profile;
+pub mod settings;
 pub mod text;

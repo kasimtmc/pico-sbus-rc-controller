@@ -293,6 +293,7 @@ fn ChannelChart(st: Status) {
         .filter(|i| shown[*i])
         .map(|i| lines[i].clone())
         .collect();
+    let unit = string_resource(Res::string::saniye_birim());
     if enabled.is_empty() {
         Text(string_resource(Res::string::grafik_bos()));
     } else {
@@ -307,7 +308,13 @@ fn ChannelChart(st: Status) {
                 )],
                 start_axis = Some(remember_start_axis()),
                 bottom_axis = Some(remember_bottom_axis(
-                    value_formatter = Rc::new(seconds_label),
+                    value_formatter = Rc::new(
+                        move |_: &CartesianMeasuringContext,
+                              x: f64,
+                              _: Option<AxisPositionVertical>| {
+                            seconds_label(x, &unit)
+                        },
+                    ),
                 )),
             ),
             producer,
@@ -319,9 +326,11 @@ fn ChannelChart(st: Status) {
     }
 }
 
-/// Alt eksen: örnek sırası → "-10 sn" … "0 sn".
-fn seconds_label(_: &CartesianMeasuringContext, x: f64, _: Option<AxisPositionVertical>) -> String {
-    format!("{:.0} sn", (x - (HISTORY - 1) as f64) / 10.0)
+/// Alt eksen: örnek sırası → "-10 sn" … "0 sn" (yuvarlanınca "-0" yazılmaz).
+pub fn seconds_label(x: f64, unit: &str) -> String {
+    let s = ((x - (HISTORY - 1) as f64) / 10.0).round();
+    let s = if s == 0.0 { 0.0 } else { s };
+    format!("{s:.0} {unit}")
 }
 
 /// Grafiğin verisini geçmişten yeniden kurar: açık kanalların her biri bir seri; eksik
@@ -357,5 +366,13 @@ mod tests {
         assert_eq!(sbus_to_us(0), 1000);
         assert_eq!(sbus_to_us(2047), 2000);
         assert_eq!(sbus_to_us(992), 1500);
+    }
+
+    #[test]
+    fn eksen_saniyesi() {
+        assert_eq!(seconds_label(99.0, "sn"), "0 sn");
+        assert_eq!(seconds_label(98.6, "sn"), "0 sn");
+        assert_eq!(seconds_label(0.0, "sn"), "-10 sn");
+        assert_eq!(seconds_label(49.0, "sn"), "-5 sn");
     }
 }

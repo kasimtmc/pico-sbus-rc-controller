@@ -14,6 +14,7 @@ pub use status_page::sbus_to_us;
 
 use crate::conn::{Command, Manager, ManagerHandle, SerialDevices};
 use crate::model::profile::ProfileStore;
+use crate::model::settings;
 use kompoz::prelude::*;
 use shell::Shell;
 use std::path::PathBuf;
@@ -28,12 +29,15 @@ use theme::AppTheme;
 pub struct AppConfig {
     /// Profil dosyalarının klasörü.
     pub profile_dir: PathBuf,
+    /// Uygulama ayarları (tema) dosyası.
+    pub settings_path: PathBuf,
 }
 
 impl Default for AppConfig {
     fn default() -> Self {
         AppConfig {
             profile_dir: ProfileStore::default_dir(),
+            settings_path: settings::default_path(),
         }
     }
 }
@@ -48,18 +52,29 @@ pub fn App() {
 /// Yöneticinin verildiği gövde: testler sahte kaynak ve geçici profil klasörüyle kurar.
 #[kompozable]
 pub fn AppContent(handle: Arc<ManagerHandle>, config: AppConfig) {
+    // Tema seçimi ayar dosyasından; yoksa (ya da bozuksa) sistemin teması.
     let system_dark = is_system_in_dark_theme();
-    let dark = remember_saveable(mutable_state_of(system_dark));
+    let saved = {
+        let path = config.settings_path.clone();
+        remember(settings::load_dark(&path))
+    };
+    let dark = remember(mutable_state_of(saved.unwrap_or(system_dark)));
     AppTheme(dark.get(), move || {
         Surface(
             modifier = Modifier.fill_max_size(),
             content = {
-                let d = dark.clone();
+                let (d, path) = (dark.clone(), config.settings_path.clone());
                 Shell(
                     handle.clone(),
                     config.clone(),
                     dark.get(),
-                    move |v: bool| d.set(v),
+                    move |v: bool| {
+                        d.set(v);
+                        // Küçük bir dosya; yazılamazsa seçim yalnız bu oturumda kalır.
+                        if let Err(e) = settings::save_dark(&path, v) {
+                            eprintln!("pico-rc: tema kaydedilemedi ({}): {e}", path.display());
+                        }
+                    },
                 );
             },
         );
@@ -104,7 +119,11 @@ fn release_off_thread(h: Arc<ManagerHandle>) {
     h.send(Command::Quit);
     let spawned = std::thread::Builder::new()
         .name("pico-rc-shutdown".into())
-        .spawn(move || drop(h));
+        .spawn(move || {
+            eprintln!("pico-rc: bağlantı yöneticisi kapatılıyor");
+            drop(h);
+            eprintln!("pico-rc: bağlantı yöneticisi kapandı");
+        });
     if let Ok(t) = spawned {
         *SHUTDOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(t);
     }
