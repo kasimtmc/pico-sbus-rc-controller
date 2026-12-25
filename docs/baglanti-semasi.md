@@ -45,6 +45,11 @@ Fan 25–30 mm, 5V; O4'ün üstüne hava üfleyecek şekilde. Hız `config.h` i�
 `FAN_DUTY_PCT` ile ayarlanır (varsayılan %100, açılışta hemen başlar; PWM 25 kHz).
 Firmware çalışmazsa 10 kΩ gate direnci MOSFET'i kapalı tutar.
 
+Fan dönmüyorsa sırayla kontrol et:
+- GP10 ile MOSFET gate'i arasındaki 100 Ω direnç
+- Fanın artısının 5V rayına bağlı olması
+- MOSFET'in source bacağının GND'de olması
+
 ## Güç
 
 - **Batarya → ESC:** kalın güç kabloları.
@@ -57,6 +62,8 @@ Firmware çalışmazsa 10 kΩ gate direnci MOSFET'i kapalı tutar.
 - **LED besleme girişi:** +5V ile GND arasına 470–1000 µF elektrolitik kondansatör koy.
 
 ## Dikkat
+
+Şemanın altındaki numaralı dipnotlar aynı maddeleri özetler; şemadaki `[n]` işaretleri ilgili parçayı gösterir.
 
 - **VSYS en fazla 5,5V alır.** BEC 6V ya da 7,4V'a ayarlıysa Pico ve LED'ler için ayrı bir 5V regülatör kullan. Servo BEC'ten beslenmeye devam edebilir.
 - **Akım bütçesi:** Servolar (direksiyon + gimbal) ani akım çekiminde BEC'i zorlayabilir. LED'ler yazılımda %40 parlaklıkla sınırlı (`LED_BRIGHTNESS_PCT`). Köşe başına LED sayısını artırırsan BEC kapasitesini hesapla. WS2812B tam beyazda LED başına yaklaşık 60 mA çeker.
