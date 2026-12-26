@@ -319,7 +319,18 @@ fn FlashCloseDialog(flash: FlashUi, exit: Option<Rc<dyn Fn()>>) {
     );
 }
 
-/// Şeridin rengi.
+/// Şeridin simgesi.
+fn strip_icon(state: &ConnState) -> ImageVector {
+    match state {
+        ConnState::Connected(_) => Icons::Filled::CheckCircle(),
+        ConnState::NotFound => Icons::Filled::UsbOff(),
+        ConnState::Connecting(_) => Icons::Filled::Sync(),
+        ConnState::NoPermission(_) => Icons::Filled::Block(),
+        ConnState::Incompatible { .. } => Icons::Filled::Warning(),
+    }
+}
+
+/// Simgenin yuvarlak zemin rengi.
 fn strip_tone(state: &ConnState) -> Tone {
     match state {
         ConnState::Connected(_) => theme::ok(),
@@ -328,35 +339,43 @@ fn strip_tone(state: &ConnState) -> Tone {
     }
 }
 
-/// Üstteki bağlantı şeridi (etiket `baglanti-seridi`). Güncelleme sürerken (`flashing`: son
-/// adım) bağlantı yerine ilerleme gösterilir: yönetici bu sırada bağlantıyı bırakmıştır.
+/// Üstteki bağlantı şeridi (etiket `baglanti-seridi`): `surface_container` zemin, solda durum
+/// simgesi. Durum rengi yalnız simgenin yuvarlak zemininde (temadan bağımsız ton: zemin–simge
+/// kontrastı sabit); yazılar temanın `on_surface` renginde, böylece duvar kâğıdı hangi renkte
+/// olursa olsun `surface_container` üzerinde okunur. Güncelleme sürerken (`flashing`: son adım)
+/// bağlantı yerine ilerleme gösterilir: yönetici bu sırada bağlantıyı bırakmıştır.
 #[kompozable]
 fn ConnStrip(state: ConnState, flashing: Option<String>) {
-    let tone = if flashing.is_some() {
-        theme::warn()
+    let (tone, icon) = if flashing.is_some() {
+        (theme::warn(), Icons::Filled::SystemUpdateAlt())
     } else {
-        strip_tone(&state)
+        (strip_tone(&state), strip_icon(&state))
     };
     Row(
         modifier = Modifier
             .fill_max_width()
-            .background(tone.bg)
+            .background(MaterialTheme::color_scheme().surface_container)
             .padding_hv_with(16.dp(), 8.dp())
             .test_tag("baglanti-seridi"),
-        horizontal_arrangement = Arrangement::spaced_by(16.dp()),
+        horizontal_arrangement = Arrangement::spaced_by(12.dp()),
         vertical_alignment = Alignment::CenterVertically,
         content = {
+            Box(
+                modifier = Modifier
+                    .background_with(tone.bg, RoundedCornerShape(16.dp()))
+                    .padding(4.dp()),
+                content = {
+                    VectorIcon(icon.clone(), None, tint = tone.fg);
+                },
+            );
             if let Some(step) = flashing.clone() {
-                StripMain(
-                    string_resource_formatted(Res::string::serit_guncelleniyor(), &[&step]),
-                    tone,
-                );
-                StripNote(
-                    string_resource(Res::string::serit_guncelleniyor_ipucu()),
-                    tone,
-                );
+                StripMain(string_resource_formatted(
+                    Res::string::serit_guncelleniyor(),
+                    &[&step],
+                ));
+                StripNote(string_resource(Res::string::serit_guncelleniyor_ipucu()));
             } else {
-                StripState(state.clone(), tone);
+                StripState(state.clone());
             }
         },
     );
@@ -364,50 +383,44 @@ fn ConnStrip(state: ConnState, flashing: Option<String>) {
 
 /// Şeridin bağlantı durumu metinleri.
 #[kompozable]
-fn StripState(state: ConnState, tone: Tone) {
+fn StripState(state: ConnState) {
     Row(
         horizontal_arrangement = Arrangement::spaced_by(16.dp()),
         vertical_alignment = Alignment::CenterVertically,
         content = {
             match state.clone() {
                 ConnState::NotFound => {
-                    StripMain(string_resource(Res::string::serit_yok()), tone);
-                    StripNote(string_resource(Res::string::serit_yok_ipucu()), tone);
+                    StripMain(string_resource(Res::string::serit_yok()));
+                    StripNote(string_resource(Res::string::serit_yok_ipucu()));
                 }
                 ConnState::Connecting(port) => {
-                    StripMain(string_resource(Res::string::serit_baglaniyor()), tone);
-                    StripNote(port, tone);
+                    StripMain(string_resource(Res::string::serit_baglaniyor()));
+                    StripNote(port);
                 }
                 ConnState::Connected(c) => {
-                    StripMain(
-                        string_resource_formatted(
-                            Res::string::serit_bagli(),
-                            &[&c.info.fw_version],
-                        ),
-                        tone,
-                    );
-                    StripNote(
-                        string_resource_formatted(Res::string::serit_port(), &[&c.port]),
-                        tone,
-                    );
+                    StripMain(string_resource_formatted(
+                        Res::string::serit_bagli(),
+                        &[&c.info.fw_version],
+                    ));
+                    StripNote(string_resource_formatted(
+                        Res::string::serit_port(),
+                        &[&c.port],
+                    ));
                     if c.others > 0 {
                         let n = c.others as i64;
-                        StripNote(
-                            string_resource_formatted(Res::string::serit_diger(), &[&n]),
-                            tone,
-                        );
+                        StripNote(string_resource_formatted(Res::string::serit_diger(), &[&n]));
                     }
                 }
                 ConnState::NoPermission(port) => {
-                    StripMain(string_resource(Res::string::serit_izin_yok()), tone);
-                    StripNote(format!("{port}: {}", permission_hint()), tone);
+                    StripMain(string_resource(Res::string::serit_izin_yok()));
+                    StripNote(format!("{port}: {}", permission_hint()));
                 }
                 ConnState::Incompatible { reason, .. } => {
-                    StripMain(
-                        string_resource_formatted(Res::string::serit_uyumsuz(), &[&reason]),
-                        tone,
-                    );
-                    StripNote(string_resource(Res::string::serit_uyumsuz_ipucu()), tone);
+                    StripMain(string_resource_formatted(
+                        Res::string::serit_uyumsuz(),
+                        &[&reason],
+                    ));
+                    StripNote(string_resource(Res::string::serit_uyumsuz_ipucu()));
                 }
             }
         },
@@ -415,19 +428,19 @@ fn StripState(state: ConnState, tone: Tone) {
 }
 
 #[kompozable]
-fn StripMain(text: String, tone: Tone) {
+fn StripMain(text: String) {
     Text(
         text,
-        color = tone.fg,
+        color = MaterialTheme::color_scheme().on_surface,
         style = MaterialTheme::typography().title_medium,
     );
 }
 
 #[kompozable]
-fn StripNote(text: String, tone: Tone) {
+fn StripNote(text: String) {
     Text(
         text,
-        color = tone.fg,
+        color = MaterialTheme::color_scheme().on_surface_variant,
         style = MaterialTheme::typography().body_small,
     );
 }

@@ -62,6 +62,12 @@
     <string name="alt_satir">Döngü (en uzun): %1$d µs · USB çerçeve hatası: %2$d</string>
 
     <!-- Cihaz sayfası -->
+    <string name="kart_profiller">Profiller</string>
+    <string name="kart_surum">Sürüm</string>
+    <string name="kart_guncelleme">Güncelleme</string>
+    <string name="kart_bilgi">Kart bilgisi</string>
+    <string name="kart_eylemler">Eylemler</string>
+    <string name="kart_gorunum">Görünüm</string>
     <string name="cihaz_bagli_degil">Kart bağlı değil.</string>
     <string name="cihaz_kart">Kart</string>
     <string name="cihaz_port">Port</string>

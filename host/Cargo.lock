@@ -679,6 +679,7 @@ dependencies = [
  "kompoz-lifecycle",
  "kompoz-macros",
  "kompoz-material-icons-core",
+ "kompoz-material-icons-extended",
  "kompoz-material-ripple",
  "kompoz-material3",
  "kompoz-material3-ripple",
@@ -865,6 +866,14 @@ source = "git+https://github.com/kasimtmc/KompozR?tag=v0.4.0#eb2ef489d942787e46f
 dependencies = [
  "kompoz-graphics",
  "kompoz-runtime",
+]
+
+[[package]]
+name = "kompoz-material-icons-extended"
+version = "0.4.0"
+source = "git+https://github.com/kasimtmc/KompozR?tag=v0.4.0#eb2ef489d942787e46f943b4f855013699767e2d"
+dependencies = [
+ "kompoz-material-icons-core",
 ]
 
 [[package]]

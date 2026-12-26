@@ -11,7 +11,9 @@ use kompoz::test::{
 };
 use kompoz::ui::platform::PlatformCallbacks;
 use pico_rc_app::conn::{ConnState, DeviceSource, Manager, ManagerHandle};
-use pico_rc_app::ui::{AppConfig, AppContent, AppWindowContent, CloseRequest, PartsProbe, StatusPage};
+use pico_rc_app::ui::{
+    AppConfig, AppContent, AppWindowContent, CloseRequest, PartsProbe, StatusPage,
+};
 use picolink::fake::FakeDevice;
 use picolink::{FlashEnv, Link, LinkState, ParamDesc, ParamType, Request, Status, Transport};
 use std::cell::{Cell, RefCell};
@@ -476,7 +478,10 @@ fn ayar_gruplari_kartta() {
     wait(&rule, "Direksiyon değişti işareti", || {
         has_tag(&rule, "grup-direksiyon-degisti")
     });
-    assert!(!has_tag(&rule, "grup-diger-degisti"), "başka grup işaretlendi");
+    assert!(
+        !has_tag(&rule, "grup-diger-degisti"),
+        "başka grup işaretlendi"
+    );
 }
 
 fn armed_iken_alan_eski_degerde() {
@@ -1241,7 +1246,10 @@ fn durum_kopmada_iskelete_doner() {
 
 /// Sol üst köşe (x, y) ve sağ kenar: başlık düğümünün sınırları.
 fn title_bounds(rule: &KompozTestRule, tag: &str) -> (f32, f32, f32) {
-    let r = rule.on_node_with_tag(tag).fetch_semantics_node().bounds_in_root();
+    let r = rule
+        .on_node_with_tag(tag)
+        .fetch_semantics_node()
+        .bounds_in_root();
     (r.left, r.top, r.right)
 }
 
@@ -1266,9 +1274,60 @@ fn durum_dar_ve_genis_yerlesim() {
     assert!(ax > gx + 300.0, "geniş: Araç sağ sütunda");
 }
 
+/// Profiller, Firmware ve Cihaz sayfaları kartlarla dizilir; Görünüm kartı anahtar ve renk
+/// seçiciyi içerir.
+fn sayfa_kartlari() {
+    let (rule, _h) = rule_for(None, "sayfa-kartlari");
+    rule.on_node_with_tag("nav-cihaz").perform_click();
+    for t in ["kart-bilgi", "kart-eylemler", "kart-gorunum"] {
+        wait(&rule, t, || has_tag(&rule, t));
+    }
+    for t in [
+        "tema-anahtari",
+        "renk-duvar",
+        "renk-sistem",
+        "renk-uygulama",
+    ] {
+        assert!(
+            exists(
+                &rule,
+                has_test_tag(t).and(has_any_ancestor(has_test_tag("kart-gorunum")))
+            ),
+            "{t} kart-gorunum içinde değil"
+        );
+    }
+    rule.on_node_with_tag("nav-firmware").perform_click();
+    for t in ["kart-surum", "kart-guncelleme"] {
+        wait(&rule, t, || has_tag(&rule, t));
+    }
+    for t in ["uf2-sec", "guncelle"] {
+        assert!(
+            exists(
+                &rule,
+                has_test_tag(t).and(has_any_ancestor(has_test_tag("kart-guncelleme")))
+            ),
+            "{t} kart-guncelleme içinde değil"
+        );
+    }
+    assert!(exists(
+        &rule,
+        has_test_tag("karttaki-surum").and(has_any_ancestor(has_test_tag("kart-surum")))
+    ));
+
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev), "sayfa-kartlari-profil");
+    open_profiles(&rule);
+    wait(&rule, "kart-profiller", || has_tag(&rule, "kart-profiller"));
+    assert!(exists(
+        &rule,
+        has_test_tag("karttan-olustur").and(has_any_ancestor(has_test_tag("kart-profiller")))
+    ));
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
+        ("sayfa_kartlari", sayfa_kartlari),
         ("parca_iskelet_ve_deger", parca_iskelet_ve_deger),
         ("durum_iskelet_kart_yokken", durum_iskelet_kart_yokken),
         ("durum_panosu_bagliyken", durum_panosu_bagliyken),

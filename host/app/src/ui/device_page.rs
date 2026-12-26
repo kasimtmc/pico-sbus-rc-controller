@@ -3,10 +3,12 @@
 //! Komutların sonucu ([`DeviceUi`]) kabukta tutulur: ret (ör. ARMED) kabuğun tek olay
 //! döngüsünden gelir ve bu sayfada gösterilir.
 
+use super::parts::SectionCard;
 use crate::conn::{Command, ConnState, Event, ManagerHandle};
 use crate::model::settings::ColorSource;
 use crate::Res;
 use kompoz::prelude::*;
+use kompoz::Icons;
 use picolink::Status;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -83,6 +85,53 @@ fn InfoRow(label: String, value: String) {
     );
 }
 
+/// Kart bilgisi satırları (kart yoksa "bağlı değil").
+#[kompozable]
+fn InfoRows(conn: ConnState, status: Option<Status>, none: String) {
+    match conn {
+        ConnState::Connected(c) => {
+            let reset = match c.info.reset_reason {
+                0 => string_resource(Res::string::acilis_normal()),
+                1 => string_resource(Res::string::acilis_watchdog()),
+                n => string_resource_formatted(Res::string::acilis_bilinmeyen(), &[&(n as i64)]),
+            };
+            InfoRow(
+                string_resource(Res::string::cihaz_kart()),
+                c.info.board.clone(),
+            );
+            InfoRow(string_resource(Res::string::cihaz_port()), c.port.clone());
+            InfoRow(
+                string_resource(Res::string::cihaz_firmware()),
+                c.info.fw_version.clone(),
+            );
+            InfoRow(
+                string_resource(Res::string::cihaz_protokol()),
+                format!("{}.{}", c.info.proto_major, c.info.proto_minor),
+            );
+            InfoRow(
+                string_resource(Res::string::cihaz_parametre()),
+                c.info.param_count.to_string(),
+            );
+            InfoRow(string_resource(Res::string::cihaz_acilis()), reset);
+            let (crc, lp) = match status {
+                Some(s) => (
+                    s.rx_crc_errors.to_string(),
+                    string_resource_formatted(
+                        Res::string::mikrosaniye(),
+                        &[&(s.loop_max_us as i64)],
+                    ),
+                ),
+                None => (none.clone(), none.clone()),
+            };
+            InfoRow(string_resource(Res::string::cihaz_cerceve()), crc);
+            InfoRow(string_resource(Res::string::cihaz_dongu()), lp);
+        }
+        _ => {
+            Text(string_resource(Res::string::cihaz_bagli_degil()));
+        }
+    }
+}
+
 #[kompozable]
 pub fn DevicePage(
     handle: Arc<ManagerHandle>,
@@ -95,103 +144,103 @@ pub fn DevicePage(
     ui: DeviceUi,
 ) {
     let note = ui.note.get();
-    let mut ask = remember(mutable_state_of(Ask::None));
+    let ask_state = remember(mutable_state_of(Ask::None));
+    let ask = ask_state.get();
     let connected = matches!(conn, ConnState::Connected(_));
     let none = string_resource(Res::string::deger_yok());
     let scroll = remember_scroll_state();
     Column(
         modifier = Modifier.fill_max_size().vertical_scroll(&scroll),
-        vertical_arrangement = Arrangement::spaced_by(8.dp()),
+        vertical_arrangement = Arrangement::spaced_by(16.dp()),
         content = {
-            match conn.clone() {
-                ConnState::Connected(c) => {
-                    let reset = match c.info.reset_reason {
-                        0 => string_resource(Res::string::acilis_normal()),
-                        1 => string_resource(Res::string::acilis_watchdog()),
-                        n => string_resource_formatted(
-                            Res::string::acilis_bilinmeyen(),
-                            &[&(n as i64)],
-                        ),
-                    };
-                    InfoRow(
-                        string_resource(Res::string::cihaz_kart()),
-                        c.info.board.clone(),
-                    );
-                    InfoRow(string_resource(Res::string::cihaz_port()), c.port.clone());
-                    InfoRow(
-                        string_resource(Res::string::cihaz_firmware()),
-                        c.info.fw_version.clone(),
-                    );
-                    InfoRow(
-                        string_resource(Res::string::cihaz_protokol()),
-                        format!("{}.{}", c.info.proto_major, c.info.proto_minor),
-                    );
-                    InfoRow(
-                        string_resource(Res::string::cihaz_parametre()),
-                        c.info.param_count.to_string(),
-                    );
-                    InfoRow(string_resource(Res::string::cihaz_acilis()), reset);
-                    let (crc, lp) = match status.clone() {
-                        Some(s) => (
-                            s.rx_crc_errors.to_string(),
-                            string_resource_formatted(
-                                Res::string::mikrosaniye(),
-                                &[&(s.loop_max_us as i64)],
-                            ),
-                        ),
-                        None => (none.clone(), none.clone()),
-                    };
-                    InfoRow(string_resource(Res::string::cihaz_cerceve()), crc);
-                    InfoRow(string_resource(Res::string::cihaz_dongu()), lp);
-                }
-                _ => {
-                    Text(string_resource(Res::string::cihaz_bagli_degil()));
-                }
-            }
-            Spacer(Modifier.height(8.dp()));
-            Row(
-                horizontal_arrangement = Arrangement::spaced_by(12.dp()),
+            let (c1, n1) = (conn.clone(), none.clone());
+            let st = status.clone();
+            Box(
+                modifier = Modifier.fill_max_width().test_tag("kart-bilgi"),
                 content = {
-                    OutlinedButton(
-                        on_click = ask = Ask::Reboot,
-                        enabled = connected,
-                        modifier = Modifier.test_tag("yeniden-baslat"),
-                        content = { Text(string_resource(Res::string::yeniden_baslat())) },
-                    );
-                    OutlinedButton(
-                        on_click = ask = Ask::Bootsel,
-                        enabled = connected,
-                        modifier = Modifier.test_tag("bootsel"),
-                        content = { Text(string_resource(Res::string::bootsel())) },
+                    let (c1, n1, st) = (c1.clone(), n1.clone(), st.clone());
+                    SectionCard(
+                        string_resource(Res::string::kart_bilgi()),
+                        Icons::Filled::DeveloperBoard(),
+                        "kart-bilgi-baslik",
+                        None,
+                        move || InfoRows(c1.clone(), st.clone(), n1.clone()),
                     );
                 },
             );
-            if let Some(t) = note.clone() {
-                Text(
-                    t,
-                    color = MaterialTheme::color_scheme().error,
-                    style = MaterialTheme::typography().body_medium,
-                    modifier = Modifier.test_tag("cihaz-mesaji"),
-                );
-            }
-            Spacer(Modifier.height(8.dp()));
-            Row(
-                horizontal_arrangement = Arrangement::spaced_by(12.dp()),
-                vertical_alignment = Alignment::CenterVertically,
+            let (a1, note1) = (ask_state.clone(), note.clone());
+            Box(
+                modifier = Modifier.fill_max_width().test_tag("kart-eylemler"),
                 content = {
-                    Text(string_resource(Res::string::koyu_tema()));
-                    Switch(
-                        dark,
-                        Some(Rc::new({
-                            let f = on_dark_change.clone();
-                            move |v| f(v)
-                        })),
-                        modifier = Modifier.test_tag("tema-anahtari"),
+                    let (a1, note1) = (a1.clone(), note1.clone());
+                    SectionCard(
+                        string_resource(Res::string::kart_eylemler()),
+                        Icons::Filled::PowerSettingsNew(),
+                        "kart-eylemler-baslik",
+                        None,
+                        move || {
+                            Row(
+                                horizontal_arrangement = Arrangement::spaced_by(12.dp()),
+                                content = {
+                                    OutlinedButton(
+                                        on_click = { a1.set(Ask::Reboot) },
+                                        enabled = connected,
+                                        modifier = Modifier.test_tag("yeniden-baslat"),
+                                        content = {
+                                            Text(string_resource(Res::string::yeniden_baslat()))
+                                        },
+                                    );
+                                    OutlinedButton(
+                                        on_click = { a1.set(Ask::Bootsel) },
+                                        enabled = connected,
+                                        modifier = Modifier.test_tag("bootsel"),
+                                        content = { Text(string_resource(Res::string::bootsel())) },
+                                    );
+                                },
+                            );
+                            if let Some(t) = note1.clone() {
+                                Text(
+                                    t,
+                                    color = MaterialTheme::color_scheme().error,
+                                    style = MaterialTheme::typography().body_medium,
+                                    modifier = Modifier.test_tag("cihaz-mesaji"),
+                                );
+                            }
+                        },
                     );
                 },
             );
-            Spacer(Modifier.height(8.dp()));
-            ColorSourcePicker(color, on_color_change.clone());
+            let (d, f, col, g) = (dark, on_dark_change.clone(), color, on_color_change.clone());
+            Box(
+                modifier = Modifier.fill_max_width().test_tag("kart-gorunum"),
+                content = {
+                    let (f, g) = (f.clone(), g.clone());
+                    SectionCard(
+                        string_resource(Res::string::kart_gorunum()),
+                        Icons::Filled::Palette(),
+                        "kart-gorunum-baslik",
+                        None,
+                        move || {
+                            Row(
+                                horizontal_arrangement = Arrangement::spaced_by(12.dp()),
+                                vertical_alignment = Alignment::CenterVertically,
+                                content = {
+                                    Text(string_resource(Res::string::koyu_tema()));
+                                    Switch(
+                                        d,
+                                        Some(Rc::new({
+                                            let f = f.clone();
+                                            move |v| f(v)
+                                        })),
+                                        modifier = Modifier.test_tag("tema-anahtari"),
+                                    );
+                                },
+                            );
+                            ColorSourcePicker(col, g.clone());
+                        },
+                    );
+                },
+            );
         },
     );
 
@@ -214,13 +263,13 @@ pub fn DevicePage(
         let cancel = string_resource(Res::string::vazgec());
         let (h, u) = (handle.clone(), ui.clone());
         AlertDialog(
-            on_dismiss_request = ask = Ask::None,
+            on_dismiss_request = { ask_state.set(Ask::None) },
             confirm_button = {
                 let (h, u, cmd) = (h.clone(), u.clone(), cmd.clone());
                 TextButton(
                     on_click = {
                         u.send(&h, cmd.clone());
-                        ask = Ask::None;
+                        ask_state.set(Ask::None);
                     },
                     modifier = Modifier.test_tag("onayla"),
                     content = { Text(confirm.clone()) },
@@ -229,7 +278,7 @@ pub fn DevicePage(
             dismiss_button = Some(Rc::new(move || {
                 let cancel = cancel.clone();
                 TextButton(
-                    on_click = ask = Ask::None,
+                    on_click = { ask_state.set(Ask::None) },
                     content = { Text(cancel.clone()) },
                 );
             })),

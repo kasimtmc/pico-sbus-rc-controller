@@ -4,12 +4,14 @@
 //! Güncellemenin durumu ([`FlashUi`]) kabukta tutulur: olaylar kabuğun tek olay döngüsünden
 //! gelir, şerit ve pencere kapatma sorusu da onu okur.
 
+use super::parts::SectionCard;
 use super::theme;
 use crate::conn::{Command, ConnState, Event, FlashFail, ManagerHandle};
 use crate::model::text::{error_text, flash_step_text};
 use crate::Res;
 use kompoz::filekit::{remember_file_picker_launcher, FileKitType, PlatformFile};
 use kompoz::prelude::*;
+use kompoz::Icons;
 use picolink::{FlashStep, Status};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -111,7 +113,8 @@ pub fn FirmwarePage(
     status: Option<Status>,
     ui: FlashUi,
 ) {
-    let mut ask = remember(mutable_state_of(false));
+    let ask_state = remember(mutable_state_of(false));
+    let ask = ask_state.get();
     let running = ui.running.get();
     let file = ui.file.get();
     let steps = ui.steps.get();
@@ -133,7 +136,7 @@ pub fn FirmwarePage(
     let scroll = remember_scroll_state();
     Column(
         modifier = Modifier.fill_max_size().vertical_scroll(&scroll),
-        vertical_arrangement = Arrangement::spaced_by(12.dp()),
+        vertical_arrangement = Arrangement::spaced_by(16.dp()),
         content = {
             let version = match conn.clone() {
                 ConnState::Connected(c) => {
@@ -144,89 +147,126 @@ pub fn FirmwarePage(
                 }
                 _ => string_resource(Res::string::fw_kart_yok()),
             };
-            Text(
-                version,
-                style = MaterialTheme::typography().title_medium,
-                modifier = Modifier.test_tag("karttaki-surum"),
-            );
-            Row(
-                horizontal_arrangement = Arrangement::spaced_by(12.dp()),
-                vertical_alignment = Alignment::CenterVertically,
+            Box(
+                modifier = Modifier.fill_max_width().test_tag("kart-surum"),
                 content = {
-                    let p = picker.clone();
-                    OutlinedButton(
-                        on_click = { p.launch() },
-                        enabled = !running,
-                        modifier = Modifier.test_tag("uf2-sec"),
-                        content = { Text(string_resource(Res::string::fw_uf2_sec())) },
-                    );
-                    Button(
-                        on_click = ask = true,
-                        enabled = valid && !running,
-                        modifier = Modifier.test_tag("guncelle"),
-                        content = { Text(string_resource(Res::string::fw_guncelle())) },
+                    let version = version.clone();
+                    SectionCard(
+                        string_resource(Res::string::kart_surum()),
+                        Icons::Filled::Memory(),
+                        "kart-surum-baslik",
+                        None,
+                        move || {
+                            Text(
+                                version.clone(),
+                                style = MaterialTheme::typography().body_large,
+                                modifier = Modifier.test_tag("karttaki-surum"),
+                            );
+                        },
                     );
                 },
             );
-            match file.clone() {
-                None => {
-                    Text(
-                        string_resource(Res::string::fw_secilmedi()),
-                        style = MaterialTheme::typography().body_medium,
-                    );
-                }
-                Some(f) => {
-                    Text(
-                        f.path.display().to_string(),
-                        style = MaterialTheme::typography().body_medium,
-                    );
-                    match f.check.clone() {
-                        Ok(kb) => {
-                            let kb = kb as i64;
-                            Text(
-                                string_resource_formatted(Res::string::fw_gecerli(), &[&kb]),
-                                color = MaterialTheme::color_scheme().primary,
-                                style = MaterialTheme::typography().body_medium,
-                                modifier = Modifier.test_tag("uf2-gecerli"),
+            Box(
+                modifier = Modifier.fill_max_width().test_tag("kart-guncelleme"),
+                content = {
+                    let (picker, ask_state) = (picker.clone(), ask_state.clone());
+                    let (file, steps, error) = (file.clone(), steps.clone(), error.clone());
+                    SectionCard(
+                        string_resource(Res::string::kart_guncelleme()),
+                        Icons::Filled::SystemUpdateAlt(),
+                        "kart-guncelleme-baslik",
+                        None,
+                        move || {
+                            Row(
+                                horizontal_arrangement = Arrangement::spaced_by(12.dp()),
+                                vertical_alignment = Alignment::CenterVertically,
+                                content = {
+                                    let p = picker.clone();
+                                    OutlinedButton(
+                                        on_click = { p.launch() },
+                                        enabled = !running,
+                                        modifier = Modifier.test_tag("uf2-sec"),
+                                        content =
+                                            { Text(string_resource(Res::string::fw_uf2_sec())) },
+                                    );
+                                    let a = ask_state.clone();
+                                    Button(
+                                        on_click = { a.set(true) },
+                                        enabled = valid && !running,
+                                        modifier = Modifier.test_tag("guncelle"),
+                                        content =
+                                            { Text(string_resource(Res::string::fw_guncelle())) },
+                                    );
+                                },
                             );
-                        }
-                        Err(e) => {
-                            Text(
-                                e,
-                                color = MaterialTheme::color_scheme().error,
-                                style = MaterialTheme::typography().body_medium,
-                                modifier = Modifier.test_tag("uf2-hata"),
-                            );
-                        }
-                    }
-                }
-            }
-            if let Some(e) = error.clone() {
-                ErrorBand(e);
-            }
-            if !steps.is_empty() {
-                Text(
-                    string_resource(Res::string::fw_ilerleme()),
-                    style = MaterialTheme::typography().title_small,
-                );
-                let last = steps.len() - 1;
-                for (i, s) in steps.iter().enumerate() {
-                    // Süren adım öne çıkar.
-                    let style = if running && i == last {
-                        MaterialTheme::typography().title_small
-                    } else {
-                        MaterialTheme::typography().body_medium
-                    };
-                    Text(
-                        s.clone(),
-                        style = style,
-                        modifier = Modifier.test_tag(format!("adim-{i}")),
+                            match file.clone() {
+                                None => {
+                                    Text(
+                                        string_resource(Res::string::fw_secilmedi()),
+                                        style = MaterialTheme::typography().body_medium,
+                                    );
+                                }
+                                Some(f) => {
+                                    Text(
+                                        f.path.display().to_string(),
+                                        style = MaterialTheme::typography().body_medium,
+                                    );
+                                    match f.check.clone() {
+                                        Ok(kb) => {
+                                            let kb = kb as i64;
+                                            Text(
+                                                string_resource_formatted(
+                                                    Res::string::fw_gecerli(),
+                                                    &[&kb],
+                                                ),
+                                                color = MaterialTheme::color_scheme().primary,
+                                                style = MaterialTheme::typography().body_medium,
+                                                modifier = Modifier.test_tag("uf2-gecerli"),
+                                            );
+                                        }
+                                        Err(e) => {
+                                            Text(
+                                                e,
+                                                color = MaterialTheme::color_scheme().error,
+                                                style = MaterialTheme::typography().body_medium,
+                                                modifier = Modifier.test_tag("uf2-hata"),
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                            if let Some(e) = error.clone() {
+                                ErrorBand(e);
+                            }
+                            if !steps.is_empty() {
+                                Text(
+                                    string_resource(Res::string::fw_ilerleme()),
+                                    style = MaterialTheme::typography().title_small,
+                                );
+                                let last = steps.len() - 1;
+                                for (i, s) in steps.iter().enumerate() {
+                                    // Süren adım öne çıkar.
+                                    let style = if running && i == last {
+                                        MaterialTheme::typography().title_small
+                                    } else {
+                                        MaterialTheme::typography().body_medium
+                                    };
+                                    Text(
+                                        s.clone(),
+                                        style = style,
+                                        modifier = Modifier.test_tag(format!("adim-{i}")),
+                                    );
+                                }
+                                if running {
+                                    IndeterminateLinearProgressIndicator(
+                                        modifier = Modifier.width(320.dp()),
+                                    );
+                                }
+                            }
+                        },
                     );
-                }
-                if running {
-                    IndeterminateLinearProgressIndicator(modifier = Modifier.width(320.dp()));
-                }
-            }
+                },
+            );
         },
     );
 
@@ -239,12 +279,12 @@ pub fn FirmwarePage(
         let cancel = string_resource(Res::string::vazgec());
         let (h, u) = (handle.clone(), ui.clone());
         AlertDialog(
-            on_dismiss_request = ask = false,
+            on_dismiss_request = { ask_state.set(false) },
             confirm_button = {
                 let (h, u, path) = (h.clone(), u.clone(), path.clone());
                 TextButton(
                     on_click = {
-                        ask = false;
+                        ask_state.set(false);
                         if let Some(p) = path.clone() {
                             u.start(&h, p);
                         }
@@ -256,7 +296,7 @@ pub fn FirmwarePage(
             dismiss_button = Some(Rc::new(move || {
                 let cancel = cancel.clone();
                 TextButton(
-                    on_click = ask = false,
+                    on_click = { ask_state.set(false) },
                     modifier = Modifier.test_tag("guncelle-vazgec"),
                     content = { Text(cancel.clone()) },
                 );

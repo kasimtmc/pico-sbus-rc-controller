@@ -5,6 +5,7 @@
 //! Uygulamanın durumu ([`ProfilesUi`]) kabukta tutulur: sonuç olayları kabuğun tek olay
 //! döngüsünden gelir.
 
+use super::parts::SectionCard;
 use super::settings_page::{grouped, GroupCard};
 use super::theme;
 use super::widgets::FieldCtx;
@@ -18,6 +19,7 @@ use kompoz::filekit::{
     remember_file_picker_launcher, remember_file_saver_launcher, FileKitType, PlatformFile,
 };
 use kompoz::prelude::*;
+use kompoz::Icons;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -310,10 +312,9 @@ pub fn ProfilesPage(
     }
 
     let scroll = remember_scroll_state();
-    Column(
-        modifier = Modifier.fill_max_size(),
-        vertical_arrangement = Arrangement::spaced_by(12.dp()),
-        content = {
+    let trailing: Rc<dyn Fn()> = {
+        let (name_ask, importer, can_create) = (name_ask.clone(), importer.clone(), card.is_some());
+        Rc::new(move || {
             Row(
                 horizontal_arrangement = Arrangement::spaced_by(12.dp()),
                 vertical_alignment = Alignment::CenterVertically,
@@ -321,7 +322,7 @@ pub fn ProfilesPage(
                     let n = name_ask.clone();
                     Button(
                         on_click = { n.set(Some(NameAsk::Create)) },
-                        enabled = card.is_some(),
+                        enabled = can_create,
                         modifier = Modifier.test_tag("karttan-olustur"),
                         content = { Text(string_resource(Res::string::profil_karttan_olustur())) },
                     );
@@ -339,6 +340,79 @@ pub fn ProfilesPage(
                     }
                 },
             );
+        })
+    };
+    let rows = {
+        let (list, card, name_ask, delete_ask, apply_ask, editing, export_target, exporter) = (
+            list.clone(),
+            card.clone(),
+            name_ask.clone(),
+            delete_ask.clone(),
+            apply_ask.clone(),
+            editing.clone(),
+            export_target.clone(),
+            exporter.clone(),
+        );
+        move || {
+            if list.is_empty() {
+                Text(
+                    string_resource(Res::string::profil_bos()),
+                    style = MaterialTheme::typography().body_medium,
+                );
+            }
+            for item in list.clone() {
+                match item {
+                    Err(e) => {
+                        Text(
+                            e,
+                            color = MaterialTheme::color_scheme().error,
+                            style = MaterialTheme::typography().body_medium,
+                            modifier = Modifier.test_tag("profil-hatasi"),
+                        );
+                    }
+                    Ok(p) => {
+                        let counts = card.as_ref().map(|(c, _)| diff_counts(&diff(&p, c)));
+                        let actions = RowActions {
+                            apply: {
+                                let (a, ad) = (apply_ask.clone(), p.ad.clone());
+                                Rc::new(move || a.set(Some(ad.clone())))
+                            },
+                            edit: {
+                                let (e, p) = (editing.clone(), p.clone());
+                                Rc::new(move || e.set(Some(p.clone())))
+                            },
+                            rename: {
+                                let (n, ad) = (name_ask.clone(), p.ad.clone());
+                                Rc::new(move || n.set(Some(NameAsk::Rename(ad.clone()))))
+                            },
+                            export: {
+                                let (t, x, p) =
+                                    (export_target.clone(), exporter.clone(), p.clone());
+                                Rc::new(move || {
+                                    t.set(Some(p.clone()));
+                                    x.launch(
+                                        p.ad.clone(),
+                                        Some("json".into()),
+                                        vec!["json".into()],
+                                        None,
+                                    );
+                                })
+                            },
+                            delete: {
+                                let (d, ad) = (delete_ask.clone(), p.ad.clone());
+                                Rc::new(move || d.set(Some(ad.clone())))
+                            },
+                        };
+                        ProfileRow(p.clone(), counts, card.is_some() && !applying, actions);
+                    }
+                }
+            }
+        }
+    };
+    Column(
+        modifier = Modifier.fill_max_size(),
+        vertical_arrangement = Arrangement::spaced_by(12.dp()),
+        content = {
             if let Some(n) = ui.note.get() {
                 let tone = if n.is_error() {
                     theme::alarm()
@@ -362,61 +436,19 @@ pub fn ProfilesPage(
                     .fill_max_width()
                     .weight(1.0)
                     .vertical_scroll(&scroll),
-                vertical_arrangement = Arrangement::spaced_by(8.dp()),
                 content = {
-                    if list.is_empty() {
-                        Text(
-                            string_resource(Res::string::profil_bos()),
-                            style = MaterialTheme::typography().body_medium,
-                        );
-                    }
-                    for item in list.clone() {
-                        match item {
-                            Err(e) => {
-                                Text(
-                                    e,
-                                    color = MaterialTheme::color_scheme().error,
-                                    style = MaterialTheme::typography().body_medium,
-                                    modifier = Modifier.test_tag("profil-hatasi"),
-                                );
-                            }
-                            Ok(p) => {
-                                let counts = card.as_ref().map(|(c, _)| diff_counts(&diff(&p, c)));
-                                let actions = RowActions {
-                                    apply: {
-                                        let (a, ad) = (apply_ask.clone(), p.ad.clone());
-                                        Rc::new(move || a.set(Some(ad.clone())))
-                                    },
-                                    edit: {
-                                        let (e, p) = (editing.clone(), p.clone());
-                                        Rc::new(move || e.set(Some(p.clone())))
-                                    },
-                                    rename: {
-                                        let (n, ad) = (name_ask.clone(), p.ad.clone());
-                                        Rc::new(move || n.set(Some(NameAsk::Rename(ad.clone()))))
-                                    },
-                                    export: {
-                                        let (t, x, p) =
-                                            (export_target.clone(), exporter.clone(), p.clone());
-                                        Rc::new(move || {
-                                            t.set(Some(p.clone()));
-                                            x.launch(
-                                                p.ad.clone(),
-                                                Some("json".into()),
-                                                vec!["json".into()],
-                                                None,
-                                            );
-                                        })
-                                    },
-                                    delete: {
-                                        let (d, ad) = (delete_ask.clone(), p.ad.clone());
-                                        Rc::new(move || d.set(Some(ad.clone())))
-                                    },
-                                };
-                                ProfileRow(p.clone(), counts, card.is_some() && !applying, actions);
-                            }
-                        }
-                    }
+                    Box(
+                        modifier = Modifier.fill_max_width().test_tag("kart-profiller"),
+                        content = {
+                            SectionCard(
+                                string_resource(Res::string::kart_profiller()),
+                                Icons::Filled::Folder(),
+                                "kart-profiller-baslik",
+                                Some(trailing.clone()),
+                                rows.clone(),
+                            );
+                        },
+                    );
                 },
             );
         },

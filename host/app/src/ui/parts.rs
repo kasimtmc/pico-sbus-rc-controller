@@ -1,9 +1,6 @@
 //! Sayfaların ortak parçaları: başlıklı kart, değer karosu (iskelet halli) ve yay gösterge.
 //! Durum, Ayarlar ve öteki sayfalar bunlarla dizilir.
 
-// Görev 3-5'te sayfalar bu parçaları kullanır; o zamana dek kullanılmayanlar uyarı vermesin.
-#![allow(dead_code)]
-
 use super::theme::Tone;
 use crate::Res;
 use kompoz::prelude::*;
