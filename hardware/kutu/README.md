@@ -37,7 +37,7 @@ Araca bağlamak için iki kulakta M3 delik var.
 | USB'nin karşısındaki kısa duvar | GPS, SD — 1×4 (sonraki adımlar için), ortada üstten çentik |
 | USB duvarı | Pico'nun USB penceresi, altında XT60 penceresi |
 
-1×3 yuvaların boyu 9,8 mm (`wl3`); 1×4 yuvalar 2,54 mm adıma göre (10,36 mm).
+1×3 yuvaların boyu 9,8 mm (`wl3`); 1×4 yuvaların boyu 12,56 mm (`wl4`; 2,54 mm adım + 2 mm).
 
 Soketi içeriden pencereye it. Dış yüzdeki ince set soketin dışarı kaçmasını önler, ama fiş
 takarken soketi içeri iter: her soketi çerçevesine bir damla yapıştırıcıyla sabitle. Kapakta, Pico'nun BOOTSEL düğmesinin üstünde tel ile basmak için küçük bir delik ve
