@@ -233,6 +233,7 @@ fn status(flags: u8) -> Status {
         gimbal_us: [1500, 1500],
         loop_max_us: 40,
         rx_crc_errors: 0,
+        sbus: None,
     }
 }
 

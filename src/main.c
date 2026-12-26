@@ -141,6 +141,7 @@ int main(void) {
     control_out_t out = control_update(&ctl, now_ms(), &cfg, false); /* bağlantı yok: nötr çıkış */
     uint32_t next_lights_ms = 0;
     uint16_t loop_max_us = 0;
+    uint32_t sbus_frames = 0;
     bool was_connected = false;
 
     /* Döngü takılırsa (hard fault, kilitlenme) kart sıfırlanır: PWM durur, ESC kendi failsafe'ine geçer. */
@@ -155,6 +156,7 @@ int main(void) {
         sbus_frame_t frame;
         while (hw_sbus_read(&byte)) {
             if (sbus_parser_feed(&parser, byte, time_us_32(), &frame)) {
+                sbus_frames++;
                 control_on_frame(&ctl, &frame, now_ms(), &cfg);
             }
         }
@@ -204,12 +206,17 @@ int main(void) {
             update_lights(&out, now);
         }
 
+        uint32_t sbus_ok, sbus_err;
+        hw_sbus_counts(&sbus_ok, &sbus_err);
         proto_status_in_t st = {
             .frame = &ctl.last,
             .out = &out,
             .armed = ctl.armed,
             .loop_max_us = loop_max_us,
             .rx_crc_errors = frame_rx_errors(&usb_rx),
+            .sbus_bytes = sbus_ok,
+            .sbus_errors = sbus_err,
+            .sbus_frames = sbus_frames,
         };
         proto_tick(&proto, now, connected, &st);
         usb_tx_pump();

@@ -326,6 +326,7 @@ mod tests {
             gimbal_us: [0; 2],
             loop_max_us: 0,
             rx_crc_errors: 0,
+            sbus: None,
         }
     }
 

@@ -26,6 +26,7 @@ fn preview_status(st: Option<Status>) -> Status {
         gimbal_us: [1500, 0],
         loop_max_us: 0,
         rx_crc_errors: 0,
+        sbus: None,
     })
 }
 

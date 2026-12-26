@@ -70,6 +70,7 @@ fn status_aboneye_ulasir() {
         gimbal_us: [1700, 1800],
         loop_max_us: 321,
         rx_crc_errors: 7,
+        sbus: None,
     };
     dev.send_status(&s);
     assert_eq!(rx.recv_timeout(T).unwrap(), s);

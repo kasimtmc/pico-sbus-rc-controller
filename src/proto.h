@@ -11,7 +11,7 @@
 #define PROTO_TXQ_SIZE 2048
 #define PROTO_CONFIG_TIMEOUT_MS 3000
 #define PROTO_STATUS_MIN_FREE 256
-#define PROTO_STATUS_LEN 51
+#define PROTO_STATUS_LEN 63
 
 /* Ring buffer; head = write index, tail = read index (both < PROTO_TXQ_SIZE). One byte stays unused. */
 typedef struct {
@@ -47,6 +47,9 @@ typedef struct {
     bool armed;
     uint16_t loop_max_us;
     uint16_t rx_crc_errors;
+    uint32_t sbus_bytes;  /* SBUS tanı: sağlam bayt */
+    uint32_t sbus_errors; /*   parite/çerçeve hatasıyla atılan bayt */
+    uint32_t sbus_frames; /*   geçerli paket */
 } proto_status_in_t;
 
 void proto_init(proto_t *p, settings_t *cfg, const char *fw_version, const char *board,

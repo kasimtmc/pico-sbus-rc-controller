@@ -236,6 +236,9 @@ static void send_status(proto_t *p, uint32_t now_ms, const proto_status_in_t *st
     i = put16(b, i, o ? o->gimbal_us[1] : 0);
     i = put16(b, i, st ? st->loop_max_us : 0);
     i = put16(b, i, st ? st->rx_crc_errors : 0);
+    i = put32(b, i, st ? st->sbus_bytes : 0);
+    i = put32(b, i, st ? st->sbus_errors : 0);
+    i = put32(b, i, st ? st->sbus_frames : 0);
     send_frame(p, M_STATUS, 0, b, i);
 }
 

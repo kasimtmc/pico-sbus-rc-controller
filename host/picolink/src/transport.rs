@@ -388,6 +388,11 @@ pub mod fake {
         for v in [s.steer_us, s.throttle_us, s.gimbal_us[0], s.gimbal_us[1], s.loop_max_us, s.rx_crc_errors] {
             b.extend_from_slice(&v.to_le_bytes());
         }
+        if let Some(d) = s.sbus {
+            for v in [d.bytes, d.errors, d.frames] {
+                b.extend_from_slice(&v.to_le_bytes());
+            }
+        }
         b
     }
 
@@ -413,6 +418,7 @@ pub mod fake {
                 gimbal_us: [0; 2],
                 loop_max_us: 0,
                 rx_crc_errors: 0,
+                sbus: None,
             });
             assert_eq!(lock(&d.inner.conns).len(), 1);
             drop(t2);

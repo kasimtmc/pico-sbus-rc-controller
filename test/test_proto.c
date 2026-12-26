@@ -34,7 +34,7 @@ static void setup(void) {
     memset(&sf, 0, sizeof sf);
     memset(&co, 0, sizeof co);
     co.link = LINK_OK;
-    st = (proto_status_in_t){ &sf, &co, false, 0, 0 };
+    st = (proto_status_in_t){ .frame = &sf, .out = &co };
 }
 
 static frame_t mk(uint8_t type, uint8_t seq, const uint8_t *pl, uint16_t len) {
@@ -308,6 +308,7 @@ static void test_status_rate_and_layout(void) {
     co.link = LINK_FAILSAFE; co.headlights = true; co.braking = true; co.turn = -1;
     co.steer_us = 1600; co.throttle_us = 1500; co.gimbal_us[0] = 1300; co.gimbal_us[1] = 1700;
     st.loop_max_us = 321; st.rx_crc_errors = 4; st.armed = false;
+    st.sbus_bytes = 0x01020304u; st.sbus_errors = 77; st.sbus_frames = 9;
     p.unsaved = true;
     int n = 0;
     frame_t first; memset(&first, 0, sizeof first);
@@ -319,7 +320,7 @@ static void test_status_rate_and_layout(void) {
         for (int i = 0; i < c; i++) { CHECK_EQ(got[i].type, T_STATUS); CHECK_EQ(got[i].seq, 0); }
     }
     CHECK_EQ(n, 10);
-    CHECK_EQ(first.len, 51);
+    CHECK_EQ(first.len, 63);
     const uint8_t *b = first.payload;
     CHECK_EQ(rd32(b), 0);
     CHECK_EQ(b[4], 2);
@@ -333,6 +334,9 @@ static void test_status_rate_and_layout(void) {
     CHECK_EQ(b[45] | b[46] << 8, 1700);
     CHECK_EQ(b[47] | b[48] << 8, 321);
     CHECK_EQ(b[49] | b[50] << 8, 4);
+    CHECK_EQ(rd32(b + 51), 0x01020304u); /* SBUS tanı: sağlam bayt, hatalı bayt, geçerli paket */
+    CHECK_EQ(rd32(b + 55), 77);
+    CHECK_EQ(rd32(b + 59), 9);
     /* uptime of a later one */
     proto_tick(&p, 1000, true, &st);
     st.armed = true;

@@ -149,6 +149,7 @@ fn status(flags: u8) -> Status {
         gimbal_us: [1500, 0],
         loop_max_us: 120,
         rx_crc_errors: 3,
+        sbus: None,
     }
 }
 
@@ -275,6 +276,23 @@ fn cihaz_sayfasi_onayla_yeniden_baslatir() {
     wait(&rule, "Durum sayfasında 20 Hz", || {
         dev.requests().last() == Some(&Request::TelemetryRate(20))
     });
+}
+
+/// SBUS tanı sayaçları Cihaz sayfasında görünür; eski firmware (sayaçsız) "—" gösterir.
+fn cihaz_sayfasi_sbus_sayaclari() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "cihaz-sbus");
+    wait_connected(&rule);
+    rule.on_node_with_tag("nav-cihaz").perform_click();
+    wait(&rule, "Cihaz sayfasında 10 Hz", || {
+        dev.requests().last() == Some(&Request::TelemetryRate(10))
+    });
+    dev.send_status(&status(0));
+    wait(&rule, "sayaçsız satır", || field_shows(&rule, "sbus-sayac", "—"));
+    let mut s = status(0);
+    s.sbus = Some(picolink::SbusDiag { bytes: 2500, errors: 12, frames: 100 });
+    dev.send_status(&s);
+    wait(&rule, "sayaçlar görünür", || field_shows(&rule, "sbus-sayac", "2500 / 12 / 100"));
 }
 
 /// Araç armed iken yeniden başlatma reddedilir: ret Cihaz sayfasında görünür.
@@ -1381,6 +1399,7 @@ fn main() {
             "cihaz_sayfasi_onayla_yeniden_baslatir",
             cihaz_sayfasi_onayla_yeniden_baslatir,
         ),
+        ("cihaz_sayfasi_sbus_sayaclari", cihaz_sayfasi_sbus_sayaclari),
         (
             "cihaz_sayfasi_armed_reddi_gorunur",
             cihaz_sayfasi_armed_reddi_gorunur,

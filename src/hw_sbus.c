@@ -6,6 +6,8 @@
 #define SBUS_UART uart1
 #define UART_DR_ERROR_BITS 0xF00u /* OE | BE | PE | FE */
 
+static uint32_t n_ok, n_err;
+
 void hw_sbus_init(void) {
     uart_init(SBUS_UART, 100000);
     uart_set_format(SBUS_UART, 8, 2, UART_PARITY_EVEN);
@@ -19,10 +21,17 @@ bool hw_sbus_read(uint8_t *byte) {
     while (uart_is_readable(SBUS_UART)) {
         uint32_t dr = uart_get_hw(SBUS_UART)->dr;
         if (dr & UART_DR_ERROR_BITS) {
+            n_err++;
             continue; /* parite/çerçeve hatalı baytı at */
         }
+        n_ok++;
         *byte = (uint8_t)dr;
         return true;
     }
     return false;
+}
+
+void hw_sbus_counts(uint32_t *ok, uint32_t *err) {
+    *ok = n_ok;
+    *err = n_err;
 }

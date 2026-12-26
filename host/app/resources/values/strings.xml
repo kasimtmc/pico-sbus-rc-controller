@@ -80,6 +80,7 @@
     <string name="acilis_bilinmeyen">Bilinmeyen (%1$d)</string>
     <string name="cihaz_cerceve">USB çerçeve hatası</string>
     <string name="cihaz_dongu">Döngü süresi (en uzun)</string>
+    <string name="cihaz_sbus">SBUS: sağlam / hatalı bayt / paket</string>
     <string name="deger_yok">—</string>
     <string name="yeniden_baslat">Yeniden başlat</string>
     <string name="bootsel">BOOTSEL'e al</string>

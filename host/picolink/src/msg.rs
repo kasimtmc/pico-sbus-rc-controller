@@ -220,6 +220,19 @@ pub struct Status {
     pub gimbal_us: [u16; 2],
     pub loop_max_us: u16,
     pub rx_crc_errors: u16,
+    /// SBUS receive counters; firmware 0.2.2 and later append them.
+    pub sbus: Option<SbusDiag>,
+}
+
+/// SBUS receive counters since boot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SbusDiag {
+    /// Bytes read without a UART error.
+    pub bytes: u32,
+    /// Bytes dropped for a parity, framing, break or overrun error.
+    pub errors: u32,
+    /// Valid SBUS frames parsed.
+    pub frames: u32,
 }
 
 impl Status {
@@ -331,6 +344,7 @@ impl Response {
                     gimbal_us: [r.u16()?, r.u16()?],
                     loop_max_us: r.u16()?,
                     rx_crc_errors: r.u16()?,
+                    sbus: (|| Some(SbusDiag { bytes: r.u32()?, errors: r.u32()?, frames: r.u32()? }))(),
                 })
             }
             T_PARAM_DESC => Response::ParamDesc(ParamDesc {
@@ -407,6 +421,28 @@ mod tests {
         }
         assert_eq!(Request::decode(0x55, &[]), None);
         assert_eq!(Request::decode(T_ACK, &[]), None);
+    }
+
+    #[test]
+    fn status_sbus_diag_is_optional() {
+        let mut p = vec![0u8; STATUS_LEN];
+        let Some(Response::Status(s)) = Response::decode(&fr(T_STATUS, p.clone())) else {
+            panic!("not status")
+        };
+        assert_eq!(s.sbus, None);
+        for v in [0x0102_0304u32, 77, 9] {
+            p.extend_from_slice(&v.to_le_bytes());
+        }
+        let Some(Response::Status(s)) = Response::decode(&fr(T_STATUS, p.clone())) else {
+            panic!("not status")
+        };
+        assert_eq!(s.sbus, Some(SbusDiag { bytes: 0x0102_0304, errors: 77, frames: 9 }));
+        // a truncated diagnostic block is ignored, the rest still decodes
+        p.truncate(STATUS_LEN + 5);
+        let Some(Response::Status(s)) = Response::decode(&fr(T_STATUS, p)) else {
+            panic!("not status")
+        };
+        assert_eq!(s.sbus, None);
     }
 
     #[test]

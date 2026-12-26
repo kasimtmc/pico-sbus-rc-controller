@@ -328,6 +328,7 @@ fn blank_status() -> Status {
         gimbal_us: [0, 0],
         loop_max_us: 0,
         rx_crc_errors: 0,
+        sbus: None,
     }
 }
 

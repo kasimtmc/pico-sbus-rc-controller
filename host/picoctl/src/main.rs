@@ -101,8 +101,13 @@ fn format_status_line(s: &Status) -> String {
         t if t > 0 => 'R',
         _ => '-',
     };
+    let sbus = match s.sbus {
+        // sağlam bayt / hatalı bayt / geçerli paket (firmware 0.2.2+)
+        Some(d) => format!(" sbus={}/{}/{}", d.bytes, d.errors, d.frames),
+        None => String::new(),
+    };
     format!(
-        "link={} arm={} ch={} steer={} thr={} g1={} g2={} lights={} turn={} brake={} cfg={}",
+        "link={} arm={} ch={} steer={} thr={} g1={} g2={} lights={} turn={} brake={} cfg={}{}",
         link,
         s.armed() as u8,
         ch.join(","),
@@ -114,6 +119,7 @@ fn format_status_line(s: &Status) -> String {
         turn,
         s.braking() as u8,
         s.config_mode() as u8,
+        sbus,
     )
 }
 
@@ -403,6 +409,7 @@ mod tests {
             gimbal_us: [1500, 0],
             loop_max_us: 0,
             rx_crc_errors: 0,
+            sbus: None,
         }
     }
 
@@ -421,5 +428,12 @@ mod tests {
         assert!(l.ends_with("lights=0 turn=R brake=0 cfg=1"));
         let l = format_status_line(&status(0, 0, LinkState::None));
         assert!(l.starts_with("link=NONE ") && l.contains(" turn=- "));
+    }
+
+    #[test]
+    fn status_line_appends_sbus_counters() {
+        let mut s = status(0, 0, LinkState::None);
+        s.sbus = Some(picolink::SbusDiag { bytes: 250, errors: 12, frames: 10 });
+        assert!(format_status_line(&s).ends_with(" cfg=0 sbus=250/12/10"));
     }
 }

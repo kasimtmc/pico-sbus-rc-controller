@@ -71,6 +71,12 @@ enum Ask {
 
 #[kompozable]
 fn InfoRow(label: String, value: String) {
+    InfoRowTagged(label, value, "");
+}
+
+/// `tag` boş değilse değer metnine test etiketi olarak verilir.
+#[kompozable]
+fn InfoRowTagged(label: String, value: String, tag: &'static str) {
     Row(
         horizontal_arrangement = Arrangement::spaced_by(16.dp()),
         content = {
@@ -80,7 +86,8 @@ fn InfoRow(label: String, value: String) {
                 style = MaterialTheme::typography().body_medium,
                 color = MaterialTheme::color_scheme().on_surface_variant,
             );
-            Text(value, style = MaterialTheme::typography().body_medium);
+            let m = if tag.is_empty() { Modifier } else { Modifier.test_tag(tag) };
+            Text(value, modifier = m, style = MaterialTheme::typography().body_medium);
         },
     );
 }
@@ -113,6 +120,11 @@ fn InfoRows(conn: ConnState, status: Option<Status>, none: String) {
                 c.info.param_count.to_string(),
             );
             InfoRow(string_resource(Res::string::cihaz_acilis()), reset);
+            // SBUS tanı: sağlam bayt / hatalı bayt / geçerli paket (eski firmware göndermez)
+            let sbus = match status.as_ref().and_then(|s| s.sbus) {
+                Some(d) => format!("{} / {} / {}", d.bytes, d.errors, d.frames),
+                None => none.clone(),
+            };
             let (crc, lp) = match status {
                 Some(s) => (
                     s.rx_crc_errors.to_string(),
@@ -125,6 +137,7 @@ fn InfoRows(conn: ConnState, status: Option<Status>, none: String) {
             };
             InfoRow(string_resource(Res::string::cihaz_cerceve()), crc);
             InfoRow(string_resource(Res::string::cihaz_dongu()), lp);
+            InfoRowTagged(string_resource(Res::string::cihaz_sbus()), sbus, "sbus-sayac");
         }
         _ => {
             Text(string_resource(Res::string::cihaz_bagli_degil()));
