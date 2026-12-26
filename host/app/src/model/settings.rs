@@ -43,21 +43,25 @@ pub fn default_path() -> PathBuf {
 /// Kayıtlı tema: `Some(true)` koyu, `Some(false)` açık; dosya yoksa ya da bozuksa `None`
 /// (sistem teması kullanılır).
 pub fn load_dark(path: &Path) -> Option<bool> {
-    let text = std::fs::read_to_string(path).ok()?;
-    let s: AppSettings = serde_json::from_str(&text).ok()?;
-    match s.tema.as_deref() {
+    match read(path).tema.as_deref() {
         Some(DARK) => Some(true),
         Some(LIGHT) => Some(false),
         _ => None,
     }
 }
 
-/// Dosyadaki ayarlar; yoksa ya da bozuksa boş.
+/// Dosyadaki ayarlar; yoksa ya da bozuksa boş. Alanlar tek tek okunur: yanlış tipli bir alan
+/// ötekini düşürmez (sonraki kayıtta `tema` kaybolmasın).
 fn read(path: &Path) -> AppSettings {
-    std::fs::read_to_string(path)
+    let value: serde_json::Value = std::fs::read_to_string(path)
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let field = |k: &str| value.get(k).and_then(|v| v.as_str()).map(str::to_string);
+    AppSettings {
+        tema: field("tema"),
+        renk: field("renk"),
+    }
 }
 
 /// Kayıtlı renk kaynağı; alan yoksa, bilinmiyorsa ya da dosya bozuksa duvar kağıdı.
@@ -163,6 +167,21 @@ mod tests {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(&p, "{{bozuk").unwrap();
         assert_eq!(load_color(&p), ColorSource::Wallpaper);
+    }
+
+    #[test]
+    fn yanlis_tipli_alan_ote_alani_bozmaz() {
+        let p = temp("tip");
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, r#"{"tema":"koyu","renk":1}"#).unwrap();
+        assert_eq!(load_dark(&p), Some(true));
+        assert_eq!(load_color(&p), ColorSource::Wallpaper);
+        save_color(&p, ColorSource::App).unwrap();
+        assert_eq!(load_dark(&p), Some(true));
+        assert_eq!(load_color(&p), ColorSource::App);
+        std::fs::write(&p, r#"{"tema":true,"renk":"sistem"}"#).unwrap();
+        assert_eq!(load_color(&p), ColorSource::System);
+        assert_eq!(load_dark(&p), None);
     }
 
     #[test]

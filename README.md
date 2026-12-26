@@ -245,6 +245,8 @@ Beş sayfası var:
 
 ![Kart yokken Durum sayfası](docs/ekran/durum-iskelet.png)
 
+![Firmware sayfası](docs/ekran/firmware.png)
+
 ```bash
 ./build.sh app                   # derle
 host/target/release/pico-rc      # çalıştır

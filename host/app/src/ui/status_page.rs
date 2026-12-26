@@ -239,7 +239,7 @@ fn Tiles(st: Option<Status>) {
         ]
     });
     let specs = [
-        ("rozet-link", Icons::Filled::Usb(), Res::string::kutu_link()),
+        ("rozet-link", Icons::Filled::SettingsInputAntenna(), Res::string::kutu_link()),
         ("rozet-armed", Icons::Filled::Lock(), Res::string::kutu_armed()),
         ("rozet-ayar", Icons::Filled::ToggleOn(), Res::string::kutu_ayar()),
         (

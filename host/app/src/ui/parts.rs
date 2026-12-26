@@ -152,6 +152,11 @@ pub fn ArcGauge(tag: &'static str, label: String, us: Option<u16>) {
     );
 }
 
+/// Değer yayı: ortadan (tepe) başlar, `f` 0.5'in altında negatif (saat yönü tersi) süpürür.
+fn gauge_arc(f: f32) -> (f32, f32) {
+    (ARC_START + ARC_SWEEP / 2.0, ARC_SWEEP * (f - 0.5))
+}
+
 fn draw_gauge(d: &mut DrawScope, track: Color, mark: Color, fill: Color, fraction: Option<f32>) {
     let size = d.size();
     let stroke_w = (size.width * 0.09).max(4.0);
@@ -167,11 +172,12 @@ fn draw_gauge(d: &mut DrawScope, track: Color, mark: Color, fill: Color, fractio
         size = oval,
         style = Stroke(stroke_w).into(),
     ));
-    if let Some(f) = fraction.filter(|f| *f > 0.0) {
+    if let Some(f) = fraction.filter(|f| (*f - 0.5).abs() > f32::EPSILON) {
+        let (start, sweep) = gauge_arc(f);
         named_args!(d.draw_arc(
             fill,
-            ARC_START,
-            ARC_SWEEP * f,
+            start,
+            sweep,
             false,
             top_left = top_left,
             size = oval,
@@ -224,5 +230,13 @@ mod tests {
         assert_eq!(gauge_fraction(2000), 1.0);
         assert_eq!(gauge_fraction(800), 0.0);
         assert_eq!(gauge_fraction(2300), 1.0);
+    }
+
+    #[test]
+    fn yay_ortadan_dolar() {
+        let top = ARC_START + ARC_SWEEP / 2.0;
+        assert_eq!(gauge_arc(gauge_fraction(1500)), (top, 0.0));
+        assert_eq!(gauge_arc(gauge_fraction(2000)), (top, 120.0));
+        assert_eq!(gauge_arc(gauge_fraction(1000)), (top, -120.0));
     }
 }

@@ -1242,6 +1242,32 @@ fn durum_kopmada_iskelete_doner() {
     wait(&rule, "iskelet geri geldi", || {
         has_tag(&rule, "durum-iskelet") && tag_has_text(&rule, "gosterge-direksiyon", "—")
     });
+    // Kart yeniden takılınca (kaynak her zaman bulur) pano yeni değerlerle döner.
+    wait_connected(&rule);
+    wait(&rule, "yeni değerli pano", || {
+        let mut st = card_status(&dev);
+        st.ch[0] = 1811;
+        dev.send_status(&st);
+        tag_has_text(&rule, "gosterge-direksiyon", "2000 µs")
+            && !has_tag(&rule, "durum-iskelet")
+            && !tag_has_text(&rule, "gosterge-direksiyon", "—")
+    });
+}
+
+/// Durum rozetlerinden biri "Ayarlar" adını taşımaz: o ad gezinme öğesinindir.
+fn durum_rozet_adi_gezinmeyle_cakismaz() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "rozet-ad");
+    wait_connected(&rule);
+    wait(&rule, "rozetler", || {
+        dev.send_status(&card_status(&dev));
+        has_tag(&rule, "rozet-varsayilan")
+    });
+    let n = rule
+        .on_all_nodes_with(test::has_text("Ayarlar", false, false), false)
+        .fetch_semantics_nodes()
+        .len();
+    assert!(n <= 1, "\"Ayarlar\" {n} düğümde (yalnız gezinme öğesi olmalı)");
 }
 
 /// Sol üst köşe (x, y) ve sağ kenar: başlık düğümünün sınırları.
@@ -1333,6 +1359,10 @@ fn main() {
         ("durum_panosu_bagliyken", durum_panosu_bagliyken),
         ("durum_kopmada_iskelete_doner", durum_kopmada_iskelete_doner),
         ("durum_dar_ve_genis_yerlesim", durum_dar_ve_genis_yerlesim),
+        (
+            "durum_rozet_adi_gezinmeyle_cakismaz",
+            durum_rozet_adi_gezinmeyle_cakismaz,
+        ),
         ("serit_kart_yokken", serit_kart_yokken),
         ("serit_bagliyken_surum", serit_bagliyken_surum),
         ("rozet_armed_degisir", rozet_armed_degisir),

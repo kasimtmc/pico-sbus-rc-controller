@@ -256,6 +256,8 @@ It has five pages (the UI text is Turkish):
 
 ![Status page with no board](docs/ekran/durum-iskelet.png)
 
+![Firmware page](docs/ekran/firmware.png)
+
 ```bash
 ./build.sh app                   # build
 host/target/release/pico-rc      # run

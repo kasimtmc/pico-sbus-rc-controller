@@ -527,7 +527,8 @@ pub fn GroupCard(
             Box(
                 modifier = Modifier
                     .size(10.dp())
-                    .background(theme::warn().fg)
+                    .background_with(theme::warn().bg, RoundedCornerShape(5.dp()))
+                    .border(1.dp(), theme::warn().fg, std::sync::Arc::new(RoundedCornerShape(5.dp())))
                     .test_tag(dot_tag.clone()),
                 content = {},
             );
