@@ -317,7 +317,10 @@ fn ColorSourcePicker(color: ColorSource, on_change: impl Fn(ColorSource) + 'stat
         string_resource(Res::string::renk_kaynagi()),
         style = MaterialTheme::typography().body_medium,
     );
+    // Satır varsayılanı en küçük içsel genişlik: dar kalıp etiketleri sarar. Genişlik verilir,
+    // üç parça eşit bölüşür (Compose'ta da fill_max_width/width verilir).
     SingleChoiceSegmentedButtonRow(
+        modifier = Modifier.width(420.dp()),
         content = move |row| {
             for (i, (value, label, tag)) in options.iter().enumerate() {
                 let (f, value, label) = (on_change.clone(), *value, label.clone());
