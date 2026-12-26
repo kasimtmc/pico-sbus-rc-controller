@@ -408,8 +408,8 @@ impl<S: DeviceSource> Worker<S> {
         if let Some(mut conn) = self.conn.take() {
             drop(conn.session.take());
         }
-        self.state.set_value(ConnState::NotFound);
         self.status.set_value(None);
+        self.state.set_value(ConnState::NotFound);
         self.next_find = Instant::now() + FIND_EVERY;
     }
 
@@ -881,8 +881,8 @@ impl<S: DeviceSource> Worker<S> {
                 let _ = s.exit();
             }
         }
-        self.state.set_value(ConnState::NotFound);
         self.status.set_value(None);
+        self.state.set_value(ConnState::NotFound);
         let events = self.events.clone();
         let port = self.last_port.clone();
         let r = flash_firmware(path, port.as_deref(), &mut self.flash_env, &mut |s| {

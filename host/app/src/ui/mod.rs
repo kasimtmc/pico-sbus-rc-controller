@@ -17,6 +17,8 @@ mod widgets;
 
 pub use car_view::CarView;
 pub use parts::PartsProbe;
+#[doc(hidden)]
+pub use status_page::StatusPage;
 pub use status_page::sbus_to_us;
 
 use crate::conn::{Command, Manager, ManagerHandle, SerialDevices};

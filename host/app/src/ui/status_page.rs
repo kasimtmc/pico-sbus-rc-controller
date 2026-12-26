@@ -177,7 +177,7 @@ fn Dashboard(st: Option<Status>, card: CardParams, banner: Option<(String, Optio
             let s = st.clone();
             SectionCard(
                 string_resource(Res::string::grafik()),
-                Icons::Filled::Info(),
+                Icons::Filled::Timeline(),
                 "kart-kanallar",
                 None,
                 move || ChannelChart(s.clone()),
@@ -239,17 +239,17 @@ fn Tiles(st: Option<Status>) {
         ]
     });
     let specs = [
-        ("rozet-link", Icons::Filled::Refresh(), Res::string::kutu_link()),
-        ("rozet-armed", Icons::Filled::Star(), Res::string::kutu_armed()),
-        ("rozet-ayar", Icons::Filled::Settings(), Res::string::kutu_ayar()),
+        ("rozet-link", Icons::Filled::Usb(), Res::string::kutu_link()),
+        ("rozet-armed", Icons::Filled::Lock(), Res::string::kutu_armed()),
+        ("rozet-ayar", Icons::Filled::ToggleOn(), Res::string::kutu_ayar()),
         (
             "rozet-kaydedilmemis",
-            Icons::Filled::Edit(),
+            Icons::Filled::Save(),
             Res::string::kutu_kayit(),
         ),
         (
             "rozet-varsayilan",
-            Icons::Filled::Build(),
+            Icons::Filled::Tune(),
             Res::string::kutu_ayarlar(),
         ),
     ];
@@ -272,7 +272,7 @@ fn Tiles(st: Option<Status>) {
 fn InputsCard(st: Option<Status>, card: CardParams) {
     SectionCard(
         string_resource(Res::string::girisler()),
-        Icons::Filled::Edit(),
+        Icons::Filled::SportsEsports(),
         "kart-girisler",
         None,
         move || Inputs(st.clone(), card.clone()),
@@ -283,7 +283,7 @@ fn InputsCard(st: Option<Status>, card: CardParams) {
 fn OutputsCard(st: Option<Status>) {
     SectionCard(
         string_resource(Res::string::cikislar()),
-        Icons::Filled::Share(),
+        Icons::Filled::Output(),
         "kart-cikislar",
         None,
         move || Outputs(st.clone()),
@@ -296,7 +296,7 @@ fn OutputsCard(st: Option<Status>) {
 fn CarCard(st: Option<Status>, card: CardParams) {
     SectionCard(
         string_resource(Res::string::arac()),
-        Icons::Filled::Home(),
+        Icons::Filled::DirectionsCar(),
         "kart-arac",
         None,
         move || {

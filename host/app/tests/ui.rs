@@ -10,8 +10,8 @@ use kompoz::test::{
     self, has_any_ancestor, has_any_descendant, has_test_tag, has_text_exactly, KompozTestRule,
 };
 use kompoz::ui::platform::PlatformCallbacks;
-use pico_rc_app::conn::{DeviceSource, Manager, ManagerHandle};
-use pico_rc_app::ui::{AppConfig, AppContent, AppWindowContent, CloseRequest, PartsProbe};
+use pico_rc_app::conn::{ConnState, DeviceSource, Manager, ManagerHandle};
+use pico_rc_app::ui::{AppConfig, AppContent, AppWindowContent, CloseRequest, PartsProbe, StatusPage};
 use picolink::fake::FakeDevice;
 use picolink::{FlashEnv, Link, LinkState, ParamDesc, ParamType, Request, Status, Transport};
 use std::cell::{Cell, RefCell};
@@ -1205,12 +1205,56 @@ fn durum_panosu_bagliyken() {
     }
 }
 
+/// Kart kopunca pano iskelete döner; gösterge eski değeri göstermez.
+fn durum_kopmada_iskelete_doner() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "pano-kopma");
+    wait_connected(&rule);
+    wait(&rule, "gösterge değeri", || {
+        dev.send_status(&card_status(&dev));
+        tag_has_text(&rule, "gosterge-direksiyon", "1500 µs") && !has_tag(&rule, "durum-iskelet")
+    });
+    dev.disconnect();
+    wait(&rule, "iskelet geri geldi", || {
+        has_tag(&rule, "durum-iskelet") && tag_has_text(&rule, "gosterge-direksiyon", "—")
+    });
+}
+
+/// Sol üst köşe (x, y) ve sağ kenar: başlık düğümünün sınırları.
+fn title_bounds(rule: &KompozTestRule, tag: &str) -> (f32, f32, f32) {
+    let r = rule.on_node_with_tag(tag).fetch_semantics_node().bounds_in_root();
+    (r.left, r.top, r.right)
+}
+
+/// 900 dp altında orta sıra tek sütun: Araç, Çıkışlar'ın altında ve aynı soldan; üstüste binmez.
+/// Geniş pencerede Araç sağ sütunda.
+fn durum_dar_ve_genis_yerlesim() {
+    let narrow = KompozTestRule::with_viewport(
+        kompozable_lambda!(|| StatusPage(ConnState::NotFound, None)),
+        IntSize::new(800, 800),
+    );
+    let (cx, cy, _) = title_bounds(&narrow, "kart-cikislar");
+    let (ax, ay, ar) = title_bounds(&narrow, "kart-arac");
+    assert!(ay > cy, "dar: Araç Çıkışlar'ın altında");
+    assert!((ax - cx).abs() < 1.0, "dar: aynı sütun");
+    assert!(ar <= 800.0, "dar: taşma yok");
+    let wide = KompozTestRule::with_viewport(
+        kompozable_lambda!(|| StatusPage(ConnState::NotFound, None)),
+        IntSize::new(1100, 800),
+    );
+    let (gx, _, _) = title_bounds(&wide, "kart-girisler");
+    let (ax, _, _) = title_bounds(&wide, "kart-arac");
+    assert!(ax > gx + 300.0, "geniş: Araç sağ sütunda");
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
         ("parca_iskelet_ve_deger", parca_iskelet_ve_deger),
         ("durum_iskelet_kart_yokken", durum_iskelet_kart_yokken),
         ("durum_panosu_bagliyken", durum_panosu_bagliyken),
+        ("durum_kopmada_iskelete_doner", durum_kopmada_iskelete_doner),
+        ("durum_dar_ve_genis_yerlesim", durum_dar_ve_genis_yerlesim),
         ("serit_kart_yokken", serit_kart_yokken),
         ("serit_bagliyken_surum", serit_bagliyken_surum),
         ("rozet_armed_degisir", rozet_armed_degisir),
