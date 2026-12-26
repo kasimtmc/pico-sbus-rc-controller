@@ -11,7 +11,7 @@ use kompoz::test::{
 };
 use kompoz::ui::platform::PlatformCallbacks;
 use pico_rc_app::conn::{DeviceSource, Manager, ManagerHandle};
-use pico_rc_app::ui::{AppConfig, AppContent, AppWindowContent, CloseRequest};
+use pico_rc_app::ui::{AppConfig, AppContent, AppWindowContent, CloseRequest, PartsProbe};
 use picolink::fake::FakeDevice;
 use picolink::{FlashEnv, Link, LinkState, ParamDesc, ParamType, Request, Status, Transport};
 use std::cell::{Cell, RefCell};
@@ -1169,9 +1169,19 @@ fn profil_disa_ice_aktar() {
     wait(&rule, "içe aktarıldı", || has_tag(&rule, "profil-Test"));
 }
 
+/// Ortak parçalar: renkli karo değeri, iskelet karo "—", gösterge µs metni ya da "—".
+fn parca_iskelet_ve_deger() {
+    let rule = KompozTestRule::new(PartsProbe);
+    assert!(tag_has_text(&rule, "t1", "Bağlı"));
+    assert!(tag_has_text(&rule, "t2", "—"));
+    assert!(tag_has_text(&rule, "g1", "1500 µs"));
+    assert!(tag_has_text(&rule, "g2", "—"));
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
+        ("parca_iskelet_ve_deger", parca_iskelet_ve_deger),
         ("serit_kart_yokken", serit_kart_yokken),
         ("serit_bagliyken_surum", serit_bagliyken_surum),
         ("rozet_armed_degisir", rozet_armed_degisir),

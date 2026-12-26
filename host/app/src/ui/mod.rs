@@ -7,6 +7,7 @@ mod car_view;
 mod device_page;
 mod firmware_page;
 mod led_editor;
+mod parts;
 mod profiles_page;
 mod settings_page;
 mod shell;
@@ -15,6 +16,7 @@ mod theme;
 mod widgets;
 
 pub use car_view::CarView;
+pub use parts::PartsProbe;
 pub use status_page::sbus_to_us;
 
 use crate::conn::{Command, Manager, ManagerHandle, SerialDevices};

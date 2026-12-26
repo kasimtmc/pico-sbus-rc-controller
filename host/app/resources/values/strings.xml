@@ -25,6 +25,10 @@
     <!-- Ayar modu bandı -->
     <string name="ayar_bandi">Ayar modu: gaz kilitli</string>
 
+    <!-- Ortak parçalar -->
+    <string name="parca_bos">—</string>
+    <string name="gosterge_us">%1$d µs</string>
+
     <!-- Durum sayfası -->
     <string name="durum_veri_bekleniyor">Kart verisi bekleniyor…</string>
     <string name="rozet_armed">ARMED</string>
