@@ -1,5 +1,6 @@
-//! Uygulamanın kendi ayarları (kart ayarları değil): şimdilik yalnız tema.
-//! Dosya: `dirs::config_dir()/pico-rc/ayarlar.json`, biçim `{"tema": "koyu"|"acik"}`.
+//! Uygulamanın kendi ayarları (kart ayarları değil): tema ve renk kaynağı.
+//! Dosya: `dirs::config_dir()/pico-rc/ayarlar.json`, biçim
+//! `{"tema": "koyu"|"acik", "renk": "duvar"|"sistem"|"uygulama"}`.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -8,7 +9,25 @@ use std::path::{Path, PathBuf};
 struct AppSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tema: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    renk: Option<String>,
 }
+
+/// Renklerin nereden geldiği.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum ColorSource {
+    /// Masaüstü duvar kağıdının paleti.
+    #[default]
+    Wallpaper,
+    /// Sistemin vurgu rengi.
+    System,
+    /// Uygulamanın kendi mavisi.
+    App,
+}
+
+const WALLPAPER: &str = "duvar";
+const SYSTEM: &str = "sistem";
+const APP: &str = "uygulama";
 
 const DARK: &str = "koyu";
 const LIGHT: &str = "acik";
@@ -33,15 +52,49 @@ pub fn load_dark(path: &Path) -> Option<bool> {
     }
 }
 
-/// Tema seçimini yazar (klasörü gerekirse oluşturur).
+/// Dosyadaki ayarlar; yoksa ya da bozuksa boş.
+fn read(path: &Path) -> AppSettings {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+/// Kayıtlı renk kaynağı; alan yoksa, bilinmiyorsa ya da dosya bozuksa duvar kağıdı.
+pub fn load_color(path: &Path) -> ColorSource {
+    match read(path).renk.as_deref() {
+        Some(SYSTEM) => ColorSource::System,
+        Some(APP) => ColorSource::App,
+        _ => ColorSource::Wallpaper,
+    }
+}
+
+/// Renk kaynağını yazar; `tema`'yı korur.
+pub fn save_color(path: &Path, c: ColorSource) -> std::io::Result<()> {
+    let mut s = read(path);
+    s.renk = Some(
+        match c {
+            ColorSource::Wallpaper => WALLPAPER,
+            ColorSource::System => SYSTEM,
+            ColorSource::App => APP,
+        }
+        .to_string(),
+    );
+    write(path, &s)
+}
+
+/// Tema seçimini yazar (klasörü gerekirse oluşturur); `renk`'i korur.
 pub fn save_dark(path: &Path, dark: bool) -> std::io::Result<()> {
+    let mut s = read(path);
+    s.tema = Some(if dark { DARK } else { LIGHT }.to_string());
+    write(path, &s)
+}
+
+fn write(path: &Path, s: &AppSettings) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let s = AppSettings {
-        tema: Some(if dark { DARK } else { LIGHT }.to_string()),
-    };
-    let text = serde_json::to_string_pretty(&s).map_err(std::io::Error::other)?;
+    let text = serde_json::to_string_pretty(s).map_err(std::io::Error::other)?;
     std::fs::write(path, text)
 }
 
@@ -79,6 +132,37 @@ mod tests {
         assert_eq!(load_dark(&p), None);
         std::fs::write(&p, r#"{"tema": "mor"}"#).unwrap();
         assert_eq!(load_dark(&p), None);
+    }
+
+    #[test]
+    fn renk_yoksa_duvar() {
+        let p = temp("renk-yok");
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, r#"{"tema":"koyu"}"#).unwrap();
+        assert_eq!(load_color(&p), ColorSource::Wallpaper);
+        assert_eq!(load_dark(&p), Some(true));
+    }
+
+    #[test]
+    fn renk_gidip_gelir_tema_korunur() {
+        let p = temp("renk-gg");
+        save_dark(&p, true).unwrap();
+        save_color(&p, ColorSource::System).unwrap();
+        assert_eq!(load_color(&p), ColorSource::System);
+        assert_eq!(load_dark(&p), Some(true));
+        save_dark(&p, false).unwrap();
+        assert_eq!(load_color(&p), ColorSource::System);
+        save_color(&p, ColorSource::App).unwrap();
+        assert_eq!(load_color(&p), ColorSource::App);
+        assert_eq!(load_dark(&p), Some(false));
+    }
+
+    #[test]
+    fn bozuk_dosyada_duvar() {
+        let p = temp("renk-bozuk");
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, "{{bozuk").unwrap();
+        assert_eq!(load_color(&p), ColorSource::Wallpaper);
     }
 
     #[test]

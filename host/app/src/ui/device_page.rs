@@ -4,6 +4,7 @@
 //! döngüsünden gelir ve bu sayfada gösterilir.
 
 use crate::conn::{Command, ConnState, Event, ManagerHandle};
+use crate::model::settings::ColorSource;
 use crate::Res;
 use kompoz::prelude::*;
 use picolink::Status;
@@ -89,6 +90,8 @@ pub fn DevicePage(
     status: Option<Status>,
     dark: bool,
     on_dark_change: impl Fn(bool) + 'static,
+    color: ColorSource,
+    on_color_change: impl Fn(ColorSource) + 'static,
     ui: DeviceUi,
 ) {
     let note = ui.note.get();
@@ -187,6 +190,8 @@ pub fn DevicePage(
                     );
                 },
             );
+            Spacer(Modifier.height(8.dp()));
+            ColorSourcePicker(color, on_color_change.clone());
         },
     );
 
@@ -257,5 +262,49 @@ mod tests {
         ui.on_lost();
         ui.on_event(&Event::Info("y".into()));
         assert_eq!(ui.note.get(), None);
+    }
+}
+
+/// "Görünüm" grubundaki renk kaynağı seçici: duvar kağıdı, sistem vurgusu, uygulama rengi.
+/// Masaüstü paleti vermiyorsa o seçeneğin yanında not görünür (seçim yine de kaydedilir).
+#[kompozable]
+fn ColorSourcePicker(color: ColorSource, on_change: impl Fn(ColorSource) + 'static) {
+    let missing = (
+        !is_wallpaper_color_available(),
+        !is_dynamic_color_available(),
+    );
+    let options = [
+        (ColorSource::Wallpaper, Res::string::renk_duvar(), "renk-duvar"),
+        (ColorSource::System, Res::string::renk_sistem(), "renk-sistem"),
+        (ColorSource::App, Res::string::renk_uygulama(), "renk-uygulama"),
+    ];
+    Text(
+        string_resource(Res::string::renk_kaynagi()),
+        style = MaterialTheme::typography().body_medium,
+    );
+    SingleChoiceSegmentedButtonRow(content = move |row| {
+        for (i, (value, label, tag)) in options.iter().enumerate() {
+            let (f, value, label) = (on_change.clone(), *value, label.clone());
+            row.SegmentedButton(
+                color == value,
+                move || f(value),
+                named_args!(SegmentedButtonDefaults.item_shape(i as i32, 3)),
+                modifier = Modifier.test_tag(*tag),
+                label = move || Text(string_resource(label.clone())),
+            );
+        }
+    });
+    let unavailable = match color {
+        ColorSource::Wallpaper => missing.0,
+        ColorSource::System => missing.1,
+        ColorSource::App => false,
+    };
+    if unavailable {
+        Text(
+            string_resource(Res::string::renk_yok()),
+            color = MaterialTheme::color_scheme().on_surface_variant,
+            style = MaterialTheme::typography().body_small,
+            modifier = Modifier.test_tag("renk-yok"),
+        );
     }
 }

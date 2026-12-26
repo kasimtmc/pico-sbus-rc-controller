@@ -334,6 +334,35 @@ fn tema_secimi_hatirlanir() {
     assert_eq!(pico_rc_app::model::settings::load_dark(&path), Some(false));
 }
 
+/// Renk kaynağı seçimi `ayarlar.json`'a yazılır ve sonraki açılışta seçili görünür.
+fn renk_secimi_hatirlanir() {
+    use pico_rc_app::model::settings::{load_color, ColorSource};
+    let path = {
+        let (rule, _h) = rule_for(None, "renk");
+        let path = temp_dir_path("renk").join("ayarlar.json");
+        rule.on_node_with_tag("nav-cihaz").perform_click();
+        rule.on_node_with_tag("renk-duvar").assert_is_selected();
+        rule.on_node_with_tag("renk-sistem").perform_click();
+        rule.on_node_with_tag("renk-sistem").assert_is_selected();
+        assert_eq!(load_color(&path), ColorSource::System);
+        path
+    };
+    let handle = Arc::new(Manager::start(FakeSource { dev: None }));
+    let dir = path.parent().unwrap().to_path_buf();
+    let config = AppConfig {
+        profile_dir: dir.join("profiller"),
+        settings_path: path.clone(),
+    };
+    let h = handle.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || AppContent(h.clone(), config.clone())),
+        IntSize::new(1100, 800),
+    );
+    rule.on_node_with_tag("nav-cihaz").perform_click();
+    rule.on_node_with_tag("renk-sistem").assert_is_selected();
+    assert_eq!(load_color(&path), ColorSource::System);
+}
+
 /// Kartın o anki ayar modu ve kaydedilmemiş değişiklik bayraklarıyla STATUS.
 fn card_status(dev: &FakeDevice) -> Status {
     let mut flags = 0;
@@ -1139,6 +1168,7 @@ fn main() {
             uyumsuz_kartta_yalniz_firmware,
         ),
         ("tema_secimi_hatirlanir", tema_secimi_hatirlanir),
+        ("renk_secimi_hatirlanir", renk_secimi_hatirlanir),
         (
             "cihaz_sayfasi_onayla_yeniden_baslatir",
             cihaz_sayfasi_onayla_yeniden_baslatir,

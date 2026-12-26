@@ -29,6 +29,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
+use crate::model::settings::ColorSource;
 use theme::AppTheme;
 
 /// Uygulamanın dış ayarları.
@@ -96,11 +97,17 @@ pub fn AppWindowContent(handle: Arc<ManagerHandle>, config: AppConfig, close: Op
         remember(settings::load_dark(&path))
     };
     let dark = remember(mutable_state_of(saved.unwrap_or(system_dark)));
-    AppTheme(dark.get(), move || {
+    // Renk kaynağı da ayar dosyasından; yoksa duvar kağıdı.
+    let source = {
+        let path = config.settings_path.clone();
+        remember(mutable_state_of(settings::load_color(&path)))
+    };
+    AppTheme(dark.get(), source.get(), move || {
         Surface(
             modifier = Modifier.fill_max_size(),
             content = {
                 let (d, path) = (dark.clone(), config.settings_path.clone());
+                let (src, src_path) = (source.clone(), config.settings_path.clone());
                 Shell(
                     handle.clone(),
                     config.clone(),
@@ -110,6 +117,16 @@ pub fn AppWindowContent(handle: Arc<ManagerHandle>, config: AppConfig, close: Op
                         // Küçük bir dosya; yazılamazsa seçim yalnız bu oturumda kalır.
                         if let Err(e) = settings::save_dark(&path, v) {
                             eprintln!("pico-rc: tema kaydedilemedi ({}): {e}", path.display());
+                        }
+                    },
+                    source.get(),
+                    move |c: ColorSource| {
+                        src.set(c);
+                        if let Err(e) = settings::save_color(&src_path, c) {
+                            eprintln!(
+                                "pico-rc: renk kaynağı kaydedilemedi ({}): {e}",
+                                src_path.display()
+                            );
                         }
                     },
                     close.clone(),

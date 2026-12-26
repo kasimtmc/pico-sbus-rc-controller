@@ -73,6 +73,11 @@
     <string name="bootsel_aciklama">Kart USB sürücüsü olarak açılır. Firmware yüklenene ya da kart yeniden takılana kadar araç çalışmaz.</string>
     <string name="vazgec">Vazgeç</string>
     <string name="koyu_tema">Koyu tema</string>
+    <string name="renk_kaynagi">Renk kaynağı</string>
+    <string name="renk_duvar">Duvar kağıdı</string>
+    <string name="renk_sistem">Sistem vurgusu</string>
+    <string name="renk_uygulama">Uygulama</string>
+    <string name="renk_yok">Bu masaüstünde yok; uygulama rengi kullanılıyor.</string>
 
     <!-- Ayarlar sayfası -->
     <string name="ayar_kaydet">Kaydet</string>

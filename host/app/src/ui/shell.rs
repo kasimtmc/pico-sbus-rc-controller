@@ -9,6 +9,7 @@ use super::theme::{self, Tone};
 use super::{AppConfig, CloseRequest};
 use crate::conn::{Command, ConnState, Event, ManagerHandle, Page};
 use crate::model::text::permission_hint;
+use crate::model::settings::ColorSource;
 use crate::Res;
 use kompoz::prelude::*;
 use kompoz::Icons;
@@ -68,6 +69,8 @@ pub fn Shell(
     config: AppConfig,
     dark: bool,
     on_dark_change: impl Fn(bool) + 'static,
+    color: ColorSource,
+    on_color_change: impl Fn(ColorSource) + 'static,
     close: Option<CloseRequest>,
 ) {
     let state = handle.state.collect_as_state();
@@ -238,6 +241,8 @@ pub fn Shell(
                                         status.get(),
                                         dark,
                                         on_dark_change.clone(),
+                                        color,
+                                        on_color_change.clone(),
                                         device.clone(),
                                     );
                                 }
