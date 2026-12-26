@@ -35,9 +35,9 @@ pdb_delik_d = 3.0        # M3                                             DOGRUL
 pdb_direk_d = 5.5
 
 # --- Yukseklik paylari ---
-pdb_alt = 3              # PDB alti bosluk
+pdb_alt = 5              # PDB alti bosluk (M3 icin ~4,4 mm vida boyu)
 pdb_ust = 10             # PDB ustu: lehim, kalin kablo, Pico altindaki parcalar
-pico_ust = 10            # Pico ustundeki parcalar (74AHCT125 vb.)
+pico_ust = 10            # Pico ustundeki parcalar (74AHCT125 vb.); EN AZ 8 (altinda kapak dudagi soket cercevelerine carpar)
 
 # --- Soketler (2,54 mm 1xN disi) ---
 soket_kalin = 2.5        #                                                DOGRULA
@@ -70,8 +70,8 @@ govde = govde | add(union([direk(x_pdb + sx * pdb_delik / 2, sy * pdb_delik / 2,
 govde = govde | add(union([direk(x, sy * pico_delik_y / 2, pico_direk_d, pico_vida_d, z_pico) for (x, sy) in [(pico_x1, -1), (pico_x1, 1), (pico_x2, -1), (pico_x2, 1)]]))
 
 # --- USB penceresi ve kablo delikleri (x=0 duvari) ---
-kablo_en = 8             # oval kablo gecis deligi (y)
-kablo_yuk = 5            #                         (z)
+kablo_en = 10            # oval kablo gecis deligi (y); 2 x 12 AWG
+kablo_yuk = 6            #                         (z)
 kablo_y = 14             # merkezin y uzakligi
 z_usb = z_pico + pico_kalin + usb_yuk / 2                # USB soketinin ekseni
 z_kablo = z_pdb + pdb_kalin + 3
@@ -86,24 +86,26 @@ soket_aralik = 12
 soket_kaydir = 2         # uzun duvar soketlerini vida cikintisindan uzaklastirir
 z_sok = z_pico + pico_kalin + 2
 z_sok_uzak = z_pdb + pdb_kalin + 3
-uzak_y = 7.5             # 1x4 soketlerin y uzakligi
+uzak_y = 14              # 1x4 soketlerin y uzakligi (Pico direklerinin disinda)
 etiket_boy = 3.5
 etiket_derin = 0.4
 wh = soket_kalin + 2 * soket_bosluk
+dur = 0.6                # dis yuzde soketin disari kacmasini durduran set (kalinlik)
+dur_kenar = 0.45         # setin uzun kenarlardan iceri tasmasi (soket delikleri kenardan ~0,75 mm iceride)
 def wl(n) = 2.54 * n + 0.1 + 2 * soket_bosluk
 def sx(i) = ic_boy / 2 + soket_kaydir + (i - 2) * soket_aralik
 def kama(L) = extrude2d([(0, 0), (cerceve_d, 0), (0, -cerceve_d)], 0, L) | rot(90, 0, 0) | move(0, L / 2, 0)
 # -y duvari (ic yuz y=-H, iceri +y)
 def cer_m(x, z, n) = union([bx(x - wl(n) / 2 - et, x + wl(n) / 2 + et, -H, -H + cerceve_d, z - wh / 2 - et, z + wh / 2 + et), kama(wl(n) + 2 * et) | rot(0, 0, 90) | move(x, -H, z - wh / 2 - et)])
-def pen_m(x, z, n) = bx(x - wl(n) / 2, x + wl(n) / 2, -H - et - 1, -H + cerceve_d + 1, z - wh / 2, z + wh / 2)
+def pen_m(x, z, n) = bx(x - wl(n) / 2, x + wl(n) / 2, -H - et + dur, -H + cerceve_d + 1, z - wh / 2, z + wh / 2) | add(bx(x - wl(n) / 2, x + wl(n) / 2, -H - et - 1, -H, z - wh / 2 + dur_kenar, z + wh / 2 - dur_kenar))
 def yaz_m(x, z, s) = text3d(s, height=etiket_boy, depth=etiket_derin) | rot(90, 0, 0) | move(x, -H - et + etiket_derin, z)
 # +y duvari (ic yuz y=+H, iceri -y)
 def cer_p(x, z, n) = union([bx(x - wl(n) / 2 - et, x + wl(n) / 2 + et, H - cerceve_d, H, z - wh / 2 - et, z + wh / 2 + et), kama(wl(n) + 2 * et) | rot(0, 0, -90) | move(x, H, z - wh / 2 - et)])
-def pen_p(x, z, n) = bx(x - wl(n) / 2, x + wl(n) / 2, H - cerceve_d - 1, H + et + 1, z - wh / 2, z + wh / 2)
+def pen_p(x, z, n) = bx(x - wl(n) / 2, x + wl(n) / 2, H - cerceve_d - 1, H + et - dur, z - wh / 2, z + wh / 2) | add(bx(x - wl(n) / 2, x + wl(n) / 2, H, H + et + 1, z - wh / 2 + dur_kenar, z + wh / 2 - dur_kenar))
 def yaz_p(x, z, s) = text3d(s, height=etiket_boy, depth=etiket_derin) | rot(90, 0, 180) | move(x, H + et - etiket_derin, z)
 # uzak kisa duvar (ic yuz x=ic_boy, iceri -x)
 def cer_u(y, z, n) = union([bx(ic_boy - cerceve_d, ic_boy, y - wl(n) / 2 - et, y + wl(n) / 2 + et, z - wh / 2 - et, z + wh / 2 + et), kama(wl(n) + 2 * et) | rot(0, 0, 180) | move(ic_boy, y, z - wh / 2 - et)])
-def pen_u(y, z, n) = bx(ic_boy - cerceve_d - 1, ic_boy + et + 1, y - wl(n) / 2, y + wl(n) / 2, z - wh / 2, z + wh / 2)
+def pen_u(y, z, n) = bx(ic_boy - cerceve_d - 1, ic_boy + et - dur, y - wl(n) / 2, y + wl(n) / 2, z - wh / 2, z + wh / 2) | add(bx(ic_boy, ic_boy + et + 1, y - wl(n) / 2, y + wl(n) / 2, z - wh / 2 + dur_kenar, z + wh / 2 - dur_kenar))
 def yaz_u(y, z, s) = text3d(s, height=etiket_boy, depth=etiket_derin) | rot(90, 0, 90) | move(ic_boy + et - etiket_derin, y, z)
 
 z_yaz = z_sok - wh / 2 - et - etiket_boy / 2 - 0.8
@@ -123,7 +125,7 @@ vida_delik = 1.7         # M2 dogrudan plastige; M2 isil somun kullanacaksan 3.2
 vida_x = vida_r
 vida_y = H - vida_r      # +y koseside
 dil_en = 6
-dil_kalin = 1.6
+dil_kalin = 1.3
 dil_y = 12
 dil_ust = 1.5            # yarigin ust kenari, govde ust kenarindan asagi
 dudak_yuk = 3
@@ -139,7 +141,7 @@ kulak_delik = 3.2
 def kama2(d, L) = extrude2d([(0, 0), (d, 0), (0, -d)], 0, L) | rot(90, 0, 0) | move(0, L / 2, 0)
 govde = govde | add(bx(0, 2 * vida_r, H - 2 * vida_r, H, z_ust - vida_boy, z_ust)) | add(kama2(2 * vida_r, 2 * vida_r) | move(0, H - vida_r, z_ust - vida_boy))
 govde = govde | cut(cyl(vida_delik / 2, vida_boy + 1, at=(vida_x, vida_y, 0), z0=z_ust - vida_boy + 0.6))
-govde = govde | cut(union([bx(ic_boy - 1, ic_boy + et + 1, s * dil_y - dil_en / 2, s * dil_y + dil_en / 2, z_ust - dil_ust - dil_kalin - 0.2, z_ust - dil_ust) for s in [-1, 1]]))
+govde = govde | cut(union([bx(ic_boy - 1, ic_boy + et + 1, s * dil_y - dil_en / 2, s * dil_y + dil_en / 2, z_ust - dil_ust - dil_kalin - 0.2, z_ust - dil_ust + 0.3) for s in [-1, 1]]))
 govde = govde | add(union([bx(ic_boy / 2 - kulak_en / 2, ic_boy / 2 + kulak_en / 2, s * (H + et) - (1 - s) * kulak_boy / 2, s * (H + et) + (1 + s) * kulak_boy / 2, 0, kulak_kalin) for s in [-1, 1]]))
 govde = govde | cut(union([cyl(kulak_delik / 2, kulak_kalin + 2, at=(ic_boy / 2, s * (H + et + kulak_boy / 2), 0), z0=-1) for s in [-1, 1]]))
 
@@ -152,11 +154,10 @@ kapak = kapak | cut(cyl(kapak_vida_d / 2, et + 2, at=(vida_x, vida_y, 0), z0=z_u
 kapak = kapak | cut(cyl(bootsel_d / 2, et + 2, at=(x_pico0 + bootsel_x, bootsel_y, 0), z0=z_ust - 1))
 kapak = kapak | cut(cyl(led_d / 2, et + 2, at=(x_pico0 + led_x, led_y, 0), z0=z_ust - 1))
 
-# --- Kor tapalar (kullanilmayan soket yuvasi icin; flans asagida basilir) ---
+# --- Kor tapalar (bos yuvaya soket gibi iceriden itilir; cikintisi dis yuzu kapatir) ---
 tapa_bosluk = 0.1
 tapa_boy = 5
-flans_kalin = 0.8
-def tapa_n(n) = bx(-wl(n) / 2 - 1, wl(n) / 2 + 1, -wh / 2 - 1, wh / 2 + 1, 0, flans_kalin) | add(bx(-wl(n) / 2 + tapa_bosluk, wl(n) / 2 - tapa_bosluk, -wh / 2 + tapa_bosluk, wh / 2 - tapa_bosluk, flans_kalin, flans_kalin + tapa_boy))
+def tapa_n(n) = bx(-wl(n) / 2 + tapa_bosluk, wl(n) / 2 - tapa_bosluk, -wh / 2 + tapa_bosluk, wh / 2 - tapa_bosluk, 0, tapa_boy) | add(bx(-wl(n) / 2 + tapa_bosluk, wl(n) / 2 - tapa_bosluk, -wh / 2 + dur_kenar + tapa_bosluk, wh / 2 - dur_kenar - tapa_bosluk, tapa_boy, tapa_boy + dur))
 tapa = tapa_n(3)
 tapa4 = tapa_n(4)
 

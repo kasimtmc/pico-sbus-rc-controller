@@ -11,17 +11,19 @@ Matek Mini Power Hub V3.1 (PDB) ile Pico 2 için 3D baskı kutu. PDB altta, Pico
 |---|---|---|
 | `kutu-govde.stl` | 1 | Tabanı aşağıda bas |
 | `kutu-kapak.stl` | 1 | Baskı konumunda (levha aşağıda) |
-| `kutu-tapa-1x3.stl` | gerektiği kadar | Boş 1×3 yuvayı kapatır |
+| `kutu-tapa-1x3.stl` | gerektiği kadar | Boş 1×3 yuvayı kapatır; soket gibi içeriden itilir |
 | `kutu-tapa-1x4.stl` | gerektiği kadar | Boş 1×4 yuvayı kapatır |
 
-Dış ölçü yaklaşık 68,5 × 50 × 28 mm (kulaklar dahil en 66 mm).
+Dış ölçü yaklaşık 68,5 × 50 × 30 mm (kulaklar dahil en 66 mm).
 
 **Baskı:** 0,4 mm nozul, 3 çevre (1,2 mm et), destek gerekmez. Etiketler duvara 0,4 mm kazınmıştır.
 
 **Gereken vidalar:**
-- 4 × M3 (PDB direklerine),
-- 4 × M2 (Pico direklerine; doğrudan plastiğe),
+- 4 × M3 × 5 (PDB direklerine; 6 mm olursa tabandan çıkar),
+- 4 × M2 × 6–8 (Pico direklerine; doğrudan plastiğe),
 - 1 × M2 × 6 (kapak).
+
+Güç kablosu delikleri iki adet 12 AWG kabloya göre (10 × 6 mm); daha kalın kablo sığmaz.
 
 Araca bağlamak için iki kulakta M3 delik var.
 
@@ -34,16 +36,18 @@ Araca bağlamak için iki kulakta M3 delik var.
 | USB'nin karşısındaki kısa duvar | GPS, SD — 1×4 (sonraki adımlar için) |
 | USB duvarı | Pico'nun USB penceresi, iki yanında güç kablosu delikleri |
 
-Soketi içeriden pencereye it, ağzı duvarla aynı hizada dursun. Gevşekse bir damla
-yapıştırıcı yeter. Kapakta, Pico'nun BOOTSEL düğmesinin üstünde tel ile basmak için küçük bir delik ve
+Soketi içeriden pencereye it. Dış yüzdeki ince set soketin dışarı kaçmasını önler, ama fiş
+takarken soketi içeri iter: her soketi çerçevesine bir damla yapıştırıcıyla sabitle. Kapakta, Pico'nun BOOTSEL düğmesinin üstünde tel ile basmak için küçük bir delik ve
 durum LED'i için ışık deliği var.
 
 ## Montaj sırası
 
 1. PDB'yi alt direklere vidala, güç kablolarını USB duvarındaki deliklerden geçir.
-2. Pico'yu üst direklere vidala; USB ağzı pencereye bakar.
-3. Soketleri yuvalara it, kablolarını Pico'ya ve PDB'ye lehimle.
-4. Kapağın iki dilini uzak duvardaki yarıklara geçir, USB tarafını indir, M2 vidayı tak.
+2. PDB'ye gidecek bütün kabloları (Pico'nun 5 V beslemesi, ESC, O4, fan, LED beslemeleri) şimdi
+   lehimle; Pico takılınca PDB'nin pedlerine erişilmez.
+3. Pico'yu üst direklere vidala; USB ağzı pencereye bakar.
+4. Soketleri yuvalara it, yapıştır, kablolarını Pico'ya lehimle.
+5. Kapağın iki dilini uzak duvardaki yarıklara geçir, USB tarafını indir, M2 vidayı tak.
 
 ## Ölçüleri değiştirmek
 
@@ -55,7 +59,8 @@ bilgiden alınmış değerler. Basmadan önce şunları kumpasla ölç:
 - PDB delik çapı.
 
 Pico'nun altında ve üstünde lehimli parçalar için pay (`pdb_ust`, `pico_ust`) değişkenlerde. Bunlar
-değişince USB penceresi, soket sırası ve kapak birlikte kayar.
+değişince USB penceresi, soket sırası ve kapak birlikte kayar. `pico_ust` en az 8 olmalı; daha azında
+kapağın dudağı soket çerçevelerine çarpar.
 
 Değiştirdikten sonra STL'leri Sculta (`sculta` komutu) ile yeniden üret, örneğin gövde için:
 
