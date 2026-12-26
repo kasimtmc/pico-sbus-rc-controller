@@ -955,7 +955,7 @@ fn ProfileEditor(profile: Profile, done: Rc<dyn Fn(Option<Profile>)>) {
                         Text(string_resource(Res::string::profil_degeri_yok()));
                     }
                     for (g, descs) in groups {
-                        GroupCard(g, descs, card.clone(), None, ctx.clone(), false);
+                        GroupCard(g, descs, card.clone(), None, ctx.clone(), false, false);
                     }
                 },
             );

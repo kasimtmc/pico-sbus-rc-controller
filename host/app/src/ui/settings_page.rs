@@ -5,13 +5,15 @@
 //! [`SettingsUi::on_event`] ile gelir.
 
 use super::led_editor::LedEditor;
+use super::parts::{SectionCard, NARROW_DP};
 use super::theme;
 use super::widgets::{field_spec, FieldCtx, ParamField};
 use crate::conn::{Command, ConnState, Event, ManagerHandle, Page};
 use crate::model::card::CardParams;
-use crate::model::catalog::{entry, group_title, Group};
+use crate::model::catalog::{entry, group_title, Group, Widget};
 use crate::Res;
 use kompoz::prelude::*;
+use kompoz::Icons;
 use picolink::{ParamDesc, Status};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -313,24 +315,60 @@ pub fn SettingsPage(
             if let Some(t) = denied.clone() {
                 DeniedBand(t, ui.clone(), handle.clone());
             }
-            Column(
-                modifier = Modifier
-                    .fill_max_width()
-                    .weight(1.0)
-                    .vertical_scroll(&scroll),
-                vertical_arrangement = Arrangement::spaced_by(12.dp()),
-                content = {
-                    let ctx = ui.field_ctx(handle.clone());
-                    for (g, descs) in grouped(&shown) {
-                        GroupCard(
-                            g,
-                            descs,
-                            shown.clone(),
-                            status.clone(),
-                            ctx.clone(),
-                            read_only,
-                        );
-                    }
+            let ctx = ui.field_ctx(handle.clone());
+            // Kartta kaydedilmiş değerden farklı (yerel düzenleme dahil) alanı olan gruplar.
+            let groups: Vec<(Group, Vec<ParamDesc>, bool)> = grouped(&shown)
+                .into_iter()
+                .map(|(g, ds)| {
+                    let changed = ds
+                        .iter()
+                        .any(|d| shown.values.get(&d.id) != c.saved.get(&d.id));
+                    (g, ds, changed)
+                })
+                .collect();
+            let wide: Vec<bool> = groups.iter().map(|(g, ds, _)| is_wide(*g, ds)).collect();
+            let (shown, status) = (shown.clone(), status.clone());
+            BoxWithConstraints(
+                modifier = Modifier.fill_max_width().weight(1.0),
+                content = move |scope: &BoxWithConstraintsScope| {
+                    let runs = column_runs(&wide, scope.max_width().0 >= NARROW_DP);
+                    let (groups, shown, status, ctx) =
+                        (groups.clone(), shown.clone(), status.clone(), ctx.clone());
+                    Column(
+                        modifier = Modifier.fill_max_size().vertical_scroll(&scroll),
+                        vertical_arrangement = Arrangement::spaced_by(16.dp()),
+                        content = {
+                            for run in runs.clone() {
+                                Row(
+                                    modifier = Modifier.fill_max_width(),
+                                    horizontal_arrangement = Arrangement::spaced_by(16.dp()),
+                                    content = {
+                                        for col in run.clone() {
+                                            Column(
+                                                modifier = Modifier.weight(1.0),
+                                                vertical_arrangement =
+                                                    Arrangement::spaced_by(16.dp()),
+                                                content = {
+                                                    for i in col.clone() {
+                                                        let (g, descs, changed) = groups[i].clone();
+                                                        GroupCard(
+                                                            g,
+                                                            descs,
+                                                            shown.clone(),
+                                                            status.clone(),
+                                                            ctx.clone(),
+                                                            read_only,
+                                                            changed,
+                                                        );
+                                                    }
+                                                },
+                                            );
+                                        }
+                                    },
+                                );
+                            }
+                        },
+                    );
                 },
             );
         },
@@ -416,7 +454,61 @@ fn DeniedBand(text: String, ui: SettingsUi, handle: Arc<ManagerHandle>) {
     );
 }
 
-/// Bir grubun kartı (Ayarlar'da kartın, profil düzenlerken profilin değerleriyle).
+/// Renk alanı ya da köşe LED düzenleyicisi olan grup yarım sütuna sığmaz (satırlar ~600 dp ister):
+/// iki sütunlu düzende tam genişlikte çizilir.
+fn is_wide(g: Group, descs: &[ParamDesc]) -> bool {
+    g == Group::KoseLed || descs.iter().any(|d| field_spec(d).widget == Widget::Color)
+}
+
+/// Grupların yerleşimi: parçalar (satır) üst üste; her parça yan yana sütunlar; her sütun grup
+/// sırası listesi. Dar düzende tek parça, tek sütun. Geniş düzende gruplar sırayla iki sütuna
+/// dağılır; `wide` grup kendi parçasında tek sütunda tam genişlikte durur.
+fn column_runs(wide: &[bool], two_columns: bool) -> Vec<Vec<Vec<usize>>> {
+    if !two_columns {
+        return vec![vec![(0..wide.len()).collect()]];
+    }
+    let mut runs: Vec<Vec<Vec<usize>>> = Vec::new();
+    let mut pending: Vec<usize> = Vec::new();
+    let flush = |pending: &mut Vec<usize>, runs: &mut Vec<Vec<Vec<usize>>>| {
+        if !pending.is_empty() {
+            let left = pending.iter().copied().step_by(2).collect();
+            let right = pending.iter().copied().skip(1).step_by(2).collect();
+            runs.push(vec![left, right]);
+            pending.clear();
+        }
+    };
+    for (i, &w) in wide.iter().enumerate() {
+        if w {
+            flush(&mut pending, &mut runs);
+            runs.push(vec![vec![i]]);
+        } else {
+            pending.push(i);
+        }
+    }
+    flush(&mut pending, &mut runs);
+    runs
+}
+
+/// Grup simgesi.
+fn group_icon(g: Group) -> ImageVector {
+    match g {
+        Group::Kanallar => Icons::Filled::SettingsInputComponent(),
+        Group::Direksiyon => Icons::Filled::DirectionsCar(),
+        Group::Gaz => Icons::Filled::Speed(),
+        Group::Gimbal1 | Group::Gimbal2 => Icons::Filled::Videocam(),
+        Group::Guvenlik => Icons::Filled::Security(),
+        Group::Anahtarlar => Icons::Filled::ToggleOn(),
+        Group::Isiklar => Icons::Filled::Lightbulb(),
+        Group::KoseLed => Icons::Filled::Palette(),
+        Group::Fan => Icons::Filled::Air(),
+        Group::Telemetri => Icons::Filled::Sensors(),
+        Group::Diger => Icons::Filled::MoreHoriz(),
+    }
+}
+
+/// Bir grubun kartı (Ayarlar'da kartın, profil düzenlerken profilin değerleriyle). `changed`:
+/// gruptaki bir alan kaydedilmiş değerden farklı; başlığın yanında `<grup etiketi>-degisti`
+/// noktası çıkar. Kartın etiketi `group_tag(group)` (alanlar onun altında).
 #[kompozable]
 pub fn GroupCard(
     group: Group,
@@ -425,31 +517,48 @@ pub fn GroupCard(
     status: Option<Status>,
     ctx: FieldCtx,
     read_only: bool,
+    changed: bool,
 ) {
-    Card(
-        modifier = Modifier.fill_max_width().test_tag(group_tag(group)),
+    let tag = group_tag(group);
+    let dot_tag = format!("{tag}-degisti");
+    let trailing: Option<Rc<dyn Fn()>> = changed.then(|| {
+        let dot_tag = dot_tag.clone();
+        Rc::new(move || {
+            Box(
+                modifier = Modifier
+                    .size(10.dp())
+                    .background(theme::warn().fg)
+                    .test_tag(dot_tag.clone()),
+                content = {},
+            );
+        }) as Rc<dyn Fn()>
+    });
+    Box(
+        modifier = Modifier.fill_max_width().test_tag(tag),
         content = {
-            Column(
-                modifier = Modifier.fill_max_width().padding(16.dp()),
-                vertical_arrangement = Arrangement::spaced_by(8.dp()),
-                content = {
-                    Text(
-                        group_title(group),
-                        style = MaterialTheme::typography().title_medium,
-                    );
-                    if group == Group::KoseLed {
-                        LedEditor(card.clone(), status.clone(), ctx.clone(), read_only);
-                    } else {
-                        for d in descs.clone() {
-                            let v = card.values.get(&d.id).copied().unwrap_or(d.default);
-                            let telemetry = d.name == "telemetry.rate_hz";
-                            ParamField(d.clone(), v, field_spec(&d), ctx.clone(), read_only);
-                            if telemetry {
-                                Text(
-                                    string_resource(Res::string::telemetri_notu()),
-                                    style = MaterialTheme::typography().body_small,
-                                    color = MaterialTheme::color_scheme().on_surface_variant,
-                                );
+            SectionCard(
+                group_title(group).to_string(),
+                group_icon(group),
+                "grup-baslik",
+                trailing.clone(),
+                {
+                    let (descs, card, status, ctx) =
+                        (descs.clone(), card.clone(), status.clone(), ctx.clone());
+                    move || {
+                        if group == Group::KoseLed {
+                            LedEditor(card.clone(), status.clone(), ctx.clone(), read_only);
+                        } else {
+                            for d in descs.clone() {
+                                let v = card.values.get(&d.id).copied().unwrap_or(d.default);
+                                let telemetry = d.name == "telemetry.rate_hz";
+                                ParamField(d.clone(), v, field_spec(&d), ctx.clone(), read_only);
+                                if telemetry {
+                                    Text(
+                                        string_resource(Res::string::telemetri_notu()),
+                                        style = MaterialTheme::typography().body_small,
+                                        color = MaterialTheme::color_scheme().on_surface_variant,
+                                    );
+                                }
                             }
                         }
                     }
@@ -570,6 +679,21 @@ mod tests {
             value: 25,
         });
         assert_eq!(ui.local.get(&12), None);
+    }
+
+    #[test]
+    fn sutun_yerlesimi() {
+        // Dar: tek sütun.
+        assert_eq!(column_runs(&[false, true, false], false), vec![vec![vec![0, 1, 2]]]);
+        // Geniş: sırayla iki sütun; geniş grup kendi satırında.
+        assert_eq!(
+            column_runs(&[false, false, false, true, false], true),
+            vec![
+                vec![vec![0, 2], vec![1]],
+                vec![vec![3]],
+                vec![vec![4], vec![]],
+            ]
+        );
     }
 
     #[test]

@@ -460,6 +460,25 @@ fn kaydirici_set_gonderir() {
     assert!(field_shows(&rule, "param-steer.trim", "20"));
 }
 
+/// Her grup kartı `grup-…` etiketli; bir alan değişince yalnız o grubun "değişti" noktası çıkar.
+fn ayar_gruplari_kartta() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "grup-kart");
+    open_settings(&rule, &dev);
+    assert!(has_tag(&rule, "grup-direksiyon"), "Direksiyon kartı yok");
+    assert!(has_tag(&rule, "grup-diger"), "Diğer kartı yok");
+    // 1100 px pencere: içerik 900 dp üstünde, kartlar sırayla iki sütunda.
+    let (kx, _, _) = title_bounds(&rule, "grup-kanallar");
+    let (dx, _, _) = title_bounds(&rule, "grup-direksiyon");
+    assert!(dx > kx + 300.0, "geniş: Direksiyon sağ sütunda");
+    assert!(!has_tag(&rule, "grup-direksiyon-degisti"));
+    type_value(&rule, "param-steer.trim", "20");
+    wait(&rule, "Direksiyon değişti işareti", || {
+        has_tag(&rule, "grup-direksiyon-degisti")
+    });
+    assert!(!has_tag(&rule, "grup-diger-degisti"), "başka grup işaretlendi");
+}
+
 fn armed_iken_alan_eski_degerde() {
     let dev = device();
     let (rule, _h) = rule_for(Some(dev.clone()), "armed-alan");
@@ -1278,6 +1297,7 @@ fn main() {
             cihaz_sayfasi_armed_reddi_gorunur,
         ),
         ("gruplar_ve_diger", gruplar_ve_diger),
+        ("ayar_gruplari_kartta", ayar_gruplari_kartta),
         ("kaydirici_set_gonderir", kaydirici_set_gonderir),
         ("armed_iken_alan_eski_degerde", armed_iken_alan_eski_degerde),
         ("cikista_kaydedilmemis_soru", cikista_kaydedilmemis_soru),
