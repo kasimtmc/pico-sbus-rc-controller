@@ -20,6 +20,7 @@ pub use status_page::sbus_to_us;
 use crate::conn::{Command, Manager, ManagerHandle, SerialDevices};
 use crate::model::profile::ProfileStore;
 use crate::model::settings;
+use crate::model::settings::ColorSource;
 use crate::Res;
 use kompoz::prelude::*;
 use shell::Shell;
@@ -29,7 +30,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use crate::model::settings::ColorSource;
 use theme::AppTheme;
 
 /// Uygulamanın dış ayarları.
@@ -89,7 +89,11 @@ pub fn AppContent(handle: Arc<ManagerHandle>, config: AppConfig) {
 
 /// [`AppContent`], pencerenin kapatma isteğiyle.
 #[kompozable]
-pub fn AppWindowContent(handle: Arc<ManagerHandle>, config: AppConfig, close: Option<CloseRequest>) {
+pub fn AppWindowContent(
+    handle: Arc<ManagerHandle>,
+    config: AppConfig,
+    close: Option<CloseRequest>,
+) {
     // Tema seçimi ayar dosyasından; yoksa (ya da bozuksa) sistemin teması.
     let system_dark = is_system_in_dark_theme();
     let saved = {

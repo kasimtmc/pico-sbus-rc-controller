@@ -282,7 +282,10 @@ fn cihaz_sayfasi_armed_reddi_gorunur() {
     wait_connected(&rule);
     rule.on_node_with_tag("nav-cihaz").perform_click();
     wait(&rule, "yeniden başlat açık", || {
-        exists(&rule, has_test_tag("yeniden-baslat").and(test::is_enabled()))
+        exists(
+            &rule,
+            has_test_tag("yeniden-baslat").and(test::is_enabled()),
+        )
     });
     dev.set_armed(true);
     rule.on_node_with_tag("yeniden-baslat").perform_click();
@@ -361,6 +364,16 @@ fn renk_secimi_hatirlanir() {
     rule.on_node_with_tag("nav-cihaz").perform_click();
     rule.on_node_with_tag("renk-sistem").assert_is_selected();
     assert_eq!(load_color(&path), ColorSource::System);
+}
+
+/// `renk-yok` notu seçimden bağımsız: palet eksikse uygulama rengi seçiliyken de görünür.
+fn renk_yok_notu_secimden_bagimsiz() {
+    let (rule, _h) = rule_for(None, "renk-yok");
+    rule.on_node_with_tag("nav-cihaz").perform_click();
+    rule.on_node_with_tag("renk-uygulama").perform_click();
+    rule.on_node_with_tag("renk-uygulama").assert_is_selected();
+    let missing = !is_wallpaper_color_available() || !is_dynamic_color_available();
+    assert_eq!(exists(&rule, has_test_tag("renk-yok")), missing);
 }
 
 /// Kartın o anki ayar modu ve kaydedilmemiş değişiklik bayraklarıyla STATUS.
@@ -1169,6 +1182,10 @@ fn main() {
         ),
         ("tema_secimi_hatirlanir", tema_secimi_hatirlanir),
         ("renk_secimi_hatirlanir", renk_secimi_hatirlanir),
+        (
+            "renk_yok_notu_secimden_bagimsiz",
+            renk_yok_notu_secimden_bagimsiz,
+        ),
         (
             "cihaz_sayfasi_onayla_yeniden_baslatir",
             cihaz_sayfasi_onayla_yeniden_baslatir,

@@ -77,7 +77,7 @@
     <string name="renk_duvar">Duvar kağıdı</string>
     <string name="renk_sistem">Sistem vurgusu</string>
     <string name="renk_uygulama">Uygulama</string>
-    <string name="renk_yok">Bu masaüstünde yok; uygulama rengi kullanılıyor.</string>
+    <string name="renk_yok">bu masaüstünde yok; uygulama rengi kullanılıyor</string>
 
     <!-- Ayarlar sayfası -->
     <string name="ayar_kaydet">Kaydet</string>

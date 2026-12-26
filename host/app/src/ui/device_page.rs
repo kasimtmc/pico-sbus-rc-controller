@@ -239,9 +239,99 @@ pub fn DevicePage(
     }
 }
 
+/// "Görünüm" grubundaki renk kaynağı seçici: duvar kağıdı, sistem vurgusu, uygulama rengi.
+/// Masaüstü paleti vermiyorsa o seçeneğin yanında not görünür (seçim yine de kaydedilir).
+#[kompozable]
+fn ColorSourcePicker(color: ColorSource, on_change: impl Fn(ColorSource) + 'static) {
+    let missing = (
+        !is_wallpaper_color_available(),
+        !is_dynamic_color_available(),
+    );
+    let options = [
+        (
+            ColorSource::Wallpaper,
+            Res::string::renk_duvar(),
+            "renk-duvar",
+        ),
+        (
+            ColorSource::System,
+            Res::string::renk_sistem(),
+            "renk-sistem",
+        ),
+        (
+            ColorSource::App,
+            Res::string::renk_uygulama(),
+            "renk-uygulama",
+        ),
+    ];
+    Text(
+        string_resource(Res::string::renk_kaynagi()),
+        style = MaterialTheme::typography().body_medium,
+    );
+    SingleChoiceSegmentedButtonRow(
+        content = move |row| {
+            for (i, (value, label, tag)) in options.iter().enumerate() {
+                let (f, value, label) = (on_change.clone(), *value, label.clone());
+                row.SegmentedButton(
+                    color == value,
+                    move || f(value),
+                    named_args!(SegmentedButtonDefaults.item_shape(i as i32, 3)),
+                    modifier = Modifier.test_tag(*tag),
+                    label = move || Text(string_resource(label.clone())),
+                );
+            }
+        },
+    );
+    let names: Vec<String> = missing_sources(!missing.0, !missing.1)
+        .into_iter()
+        .map(|c| {
+            let label = match c {
+                ColorSource::Wallpaper => Res::string::renk_duvar(),
+                _ => Res::string::renk_sistem(),
+            };
+            string_resource(label)
+        })
+        .collect();
+    if !names.is_empty() {
+        Text(
+            format!(
+                "{}: {}",
+                names.join(", "),
+                string_resource(Res::string::renk_yok())
+            ),
+            color = MaterialTheme::color_scheme().on_surface_variant,
+            style = MaterialTheme::typography().body_small,
+            modifier = Modifier.test_tag("renk-yok"),
+        );
+    }
+}
+
+/// Bu masaüstünde paleti olmayan renk kaynakları (seçimden bağımsız).
+fn missing_sources(wallpaper_ok: bool, dynamic_ok: bool) -> Vec<ColorSource> {
+    let mut v = Vec::new();
+    if !wallpaper_ok {
+        v.push(ColorSource::Wallpaper);
+    }
+    if !dynamic_ok {
+        v.push(ColorSource::System);
+    }
+    v
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn eksik_renk_kaynaklari() {
+        assert!(missing_sources(true, true).is_empty());
+        assert_eq!(missing_sources(false, true), vec![ColorSource::Wallpaper]);
+        assert_eq!(missing_sources(true, false), vec![ColorSource::System]);
+        assert_eq!(
+            missing_sources(false, false),
+            vec![ColorSource::Wallpaper, ColorSource::System]
+        );
+    }
 
     #[test]
     fn yalniz_bekleyen_komutun_reddi_tutulur() {
@@ -250,7 +340,9 @@ mod tests {
         ui.on_event(&Event::ConfigDenied("x".into()));
         assert_eq!(ui.note.get(), None);
         ui.pending.set(true);
-        ui.on_event(&Event::ConfigDenied("Araç hareket halinde: gazı ortala".into()));
+        ui.on_event(&Event::ConfigDenied(
+            "Araç hareket halinde: gazı ortala".into(),
+        ));
         assert_eq!(
             ui.note.get(),
             Some("Araç hareket halinde: gazı ortala".to_string())
@@ -262,49 +354,5 @@ mod tests {
         ui.on_lost();
         ui.on_event(&Event::Info("y".into()));
         assert_eq!(ui.note.get(), None);
-    }
-}
-
-/// "Görünüm" grubundaki renk kaynağı seçici: duvar kağıdı, sistem vurgusu, uygulama rengi.
-/// Masaüstü paleti vermiyorsa o seçeneğin yanında not görünür (seçim yine de kaydedilir).
-#[kompozable]
-fn ColorSourcePicker(color: ColorSource, on_change: impl Fn(ColorSource) + 'static) {
-    let missing = (
-        !is_wallpaper_color_available(),
-        !is_dynamic_color_available(),
-    );
-    let options = [
-        (ColorSource::Wallpaper, Res::string::renk_duvar(), "renk-duvar"),
-        (ColorSource::System, Res::string::renk_sistem(), "renk-sistem"),
-        (ColorSource::App, Res::string::renk_uygulama(), "renk-uygulama"),
-    ];
-    Text(
-        string_resource(Res::string::renk_kaynagi()),
-        style = MaterialTheme::typography().body_medium,
-    );
-    SingleChoiceSegmentedButtonRow(content = move |row| {
-        for (i, (value, label, tag)) in options.iter().enumerate() {
-            let (f, value, label) = (on_change.clone(), *value, label.clone());
-            row.SegmentedButton(
-                color == value,
-                move || f(value),
-                named_args!(SegmentedButtonDefaults.item_shape(i as i32, 3)),
-                modifier = Modifier.test_tag(*tag),
-                label = move || Text(string_resource(label.clone())),
-            );
-        }
-    });
-    let unavailable = match color {
-        ColorSource::Wallpaper => missing.0,
-        ColorSource::System => missing.1,
-        ColorSource::App => false,
-    };
-    if unavailable {
-        Text(
-            string_resource(Res::string::renk_yok()),
-            color = MaterialTheme::color_scheme().on_surface_variant,
-            style = MaterialTheme::typography().body_small,
-            modifier = Modifier.test_tag("renk-yok"),
-        );
     }
 }
