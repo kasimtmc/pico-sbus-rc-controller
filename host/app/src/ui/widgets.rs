@@ -273,7 +273,15 @@ fn NumberBox(desc: ParamDesc, value: i32, unit: String, ctx: FieldCtx, read_only
                 Ok(v) if v == value => {
                     u.errors.remove(&d.id);
                 }
-                Ok(v) => u.change(d.id, v),
+                Ok(v) => {
+                    // Değer sahibine (kart ya da profil) geçer; kutu yeniden gösterilen değeri
+                    // izler. Sahip değeri hemen (ör. yerel düzenleme olarak) gösterirse kutu
+                    // yeni değerle yeniden kurulur. Değer bir kompozisyon bile görülmeden geri
+                    // dönerse (ret, ayar moduna girilemedi) anahtar değişmez: metin burada
+                    // bırakılmasa yazılan sayı kutuda kalır, alan kartın değerini göstermezdi.
+                    t.set(format_value(d.ty, value));
+                    u.change(d.id, v);
+                }
                 Err(e) => {
                     let text = match e {
                         InputError::OutOfRange => nack_text(NackCode::OutOfRange),
