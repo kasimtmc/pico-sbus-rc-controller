@@ -23,7 +23,8 @@ Dış ölçü yaklaşık 68,5 × 50 × 30 mm (kulaklar dahil en 66 mm).
 - 4 × M2 × 6–8 (Pico direklerine; doğrudan plastiğe),
 - 1 × M2 × 6 (kapak).
 
-Güç kablosu delikleri iki adet 12 AWG kabloya göre (10 × 6 mm); daha kalın kablo sığmaz.
+USB penceresinin altında pilin XT60 fişi için 19 × 11 mm pencere var (XT60 gövdesi yaklaşık 15,8 × 8,2 mm).
+USB'nin tam karşısındaki duvarda üstten 16 mm derin, 12 mm geniş bir çentik var (kablo çıkışı); kapağın dudağı da orada açık.
 
 Araca bağlamak için iki kulakta M3 delik var.
 
@@ -33,8 +34,10 @@ Araca bağlamak için iki kulakta M3 delik var.
 |---|---|
 | Uzun duvar 1 | FL, FR, RL, RR (LED zincirleri), SBUS (O4) — 1×3 |
 | Uzun duvar 2 | STR (direksiyon), ESC, G1, G2 (gimbal), FAN — 1×3 |
-| USB'nin karşısındaki kısa duvar | GPS, SD — 1×4 (sonraki adımlar için) |
-| USB duvarı | Pico'nun USB penceresi, iki yanında güç kablosu delikleri |
+| USB'nin karşısındaki kısa duvar | GPS, SD — 1×4 (sonraki adımlar için), ortada üstten çentik |
+| USB duvarı | Pico'nun USB penceresi, altında XT60 penceresi |
+
+1×3 yuvaların boyu 9,8 mm (`wl3`); 1×4 yuvalar 2,54 mm adıma göre (10,36 mm).
 
 Soketi içeriden pencereye it. Dış yüzdeki ince set soketin dışarı kaçmasını önler, ama fiş
 takarken soketi içeri iter: her soketi çerçevesine bir damla yapıştırıcıyla sabitle. Kapakta, Pico'nun BOOTSEL düğmesinin üstünde tel ile basmak için küçük bir delik ve
@@ -42,7 +45,8 @@ durum LED'i için ışık deliği var.
 
 ## Montaj sırası
 
-1. PDB'yi alt direklere vidala, güç kablolarını USB duvarındaki deliklerden geçir.
+1. PDB'yi alt direklere vidala. Pilin kablosunu XT60 penceresinden geçir; pencerenin hemen arkasında
+   Pico'nun direkleri var, kablo ikisinin arasından (yaklaşık 7 mm) PDB'ye gider.
 2. PDB'ye gidecek bütün kabloları (Pico'nun 5 V beslemesi, ESC, O4, fan, LED beslemeleri) şimdi
    lehimle; Pico takılınca PDB'nin pedlerine erişilmez.
 3. Pico'yu üst direklere vidala; USB ağzı pencereye bakar.

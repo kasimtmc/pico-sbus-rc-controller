@@ -69,15 +69,13 @@ govde = bx(-et, ic_boy + et, -H - et, H + et, 0, z_ust) | cut(bx(0, ic_boy, -H, 
 govde = govde | add(union([direk(x_pdb + sx * pdb_delik / 2, sy * pdb_delik / 2, pdb_direk_d, pdb_delik_d - 0.4, z_pdb) for (sx, sy) in [(-1, -1), (-1, 1), (1, -1), (1, 1)]]))
 govde = govde | add(union([direk(x, sy * pico_delik_y / 2, pico_direk_d, pico_vida_d, z_pico) for (x, sy) in [(pico_x1, -1), (pico_x1, 1), (pico_x2, -1), (pico_x2, 1)]]))
 
-# --- USB penceresi ve kablo delikleri (x=0 duvari) ---
-kablo_en = 10            # oval kablo gecis deligi (y); 2 x 12 AWG
-kablo_yuk = 6            #                         (z)
-kablo_y = 14             # merkezin y uzakligi
+# --- USB penceresi ve altinda XT60 penceresi (x=0 duvari) ---
+xt60_en = 19             # pil fisi (XT60, govde ~15,8 x 8,2) disari gecsin diye pencere (y)
+xt60_yuk = 11            #                                                (z)
+xt60_z0 = et + 1         # pencerenin alt kenari (tabandan 1 mm set)
 z_usb = z_pico + pico_kalin + usb_yuk / 2                # USB soketinin ekseni
-z_kablo = z_pdb + pdb_kalin + 3
-def oval(y, z, w, h) = union([bx(-et - 1, 1, y - (w - h) / 2, y + (w - h) / 2, z - h / 2, z + h / 2), cyl(h / 2, et + 2, axis=x, at=(-et - 1, y - (w - h) / 2, z)), cyl(h / 2, et + 2, axis=x, at=(-et - 1, y + (w - h) / 2, z))])
 govde = govde | cut(bx(-et - 1, 1, -(fis_en + fis_pay) / 2, (fis_en + fis_pay) / 2, z_usb - (fis_yuk + fis_pay) / 2, z_usb + (fis_yuk + fis_pay) / 2))
-govde = govde | cut(oval(-kablo_y, z_kablo, kablo_en, kablo_yuk)) | cut(oval(kablo_y, z_kablo, kablo_en, kablo_yuk))
+govde = govde | cut(bx(-et - 1, 1, -xt60_en / 2, xt60_en / 2, xt60_z0, xt60_z0 + xt60_yuk))
 
 # --- Soket yuvalari ---
 # Uzun duvarlar: 5'er adet 1x3, Pico seviyesinde. Uzak kisa duvar (x=ic_boy): 2 adet 1x4, PDB seviyesinde
@@ -92,28 +90,29 @@ etiket_derin = 0.4
 wh = soket_kalin + 2 * soket_bosluk
 dur = 0.6                # dis yuzde soketin disari kacmasini durduran set (kalinlik)
 dur_kenar = 0.45         # setin uzun kenarlardan iceri tasmasi (soket delikleri kenardan ~0,75 mm iceride)
-def wl(n) = 2.54 * n + 0.1 + 2 * soket_bosluk
+wl3 = 9.8                # 1x3 yuvanin boyu (olculen)
+wl4 = 2.54 * 4 + 0.1 + 2 * soket_bosluk
 def sx(i) = ic_boy / 2 + soket_kaydir + (i - 2) * soket_aralik
 def kama(L) = extrude2d([(0, 0), (cerceve_d, 0), (0, -cerceve_d)], 0, L) | rot(90, 0, 0) | move(0, L / 2, 0)
 # -y duvari (ic yuz y=-H, iceri +y)
-def cer_m(x, z, n) = union([bx(x - wl(n) / 2 - et, x + wl(n) / 2 + et, -H, -H + cerceve_d, z - wh / 2 - et, z + wh / 2 + et), kama(wl(n) + 2 * et) | rot(0, 0, 90) | move(x, -H, z - wh / 2 - et)])
-def pen_m(x, z, n) = bx(x - wl(n) / 2, x + wl(n) / 2, -H - et + dur, -H + cerceve_d + 1, z - wh / 2, z + wh / 2) | add(bx(x - wl(n) / 2, x + wl(n) / 2, -H - et - 1, -H, z - wh / 2 + dur_kenar, z + wh / 2 - dur_kenar))
+def cer_m(x, z, w) = union([bx(x - w / 2 - et, x + w / 2 + et, -H, -H + cerceve_d, z - wh / 2 - et, z + wh / 2 + et), kama(w + 2 * et) | rot(0, 0, 90) | move(x, -H, z - wh / 2 - et)])
+def pen_m(x, z, w) = bx(x - w / 2, x + w / 2, -H - et + dur, -H + cerceve_d + 1, z - wh / 2, z + wh / 2) | add(bx(x - w / 2, x + w / 2, -H - et - 1, -H, z - wh / 2 + dur_kenar, z + wh / 2 - dur_kenar))
 def yaz_m(x, z, s) = text3d(s, height=etiket_boy, depth=etiket_derin) | rot(90, 0, 0) | move(x, -H - et + etiket_derin, z)
 # +y duvari (ic yuz y=+H, iceri -y)
-def cer_p(x, z, n) = union([bx(x - wl(n) / 2 - et, x + wl(n) / 2 + et, H - cerceve_d, H, z - wh / 2 - et, z + wh / 2 + et), kama(wl(n) + 2 * et) | rot(0, 0, -90) | move(x, H, z - wh / 2 - et)])
-def pen_p(x, z, n) = bx(x - wl(n) / 2, x + wl(n) / 2, H - cerceve_d - 1, H + et - dur, z - wh / 2, z + wh / 2) | add(bx(x - wl(n) / 2, x + wl(n) / 2, H, H + et + 1, z - wh / 2 + dur_kenar, z + wh / 2 - dur_kenar))
+def cer_p(x, z, w) = union([bx(x - w / 2 - et, x + w / 2 + et, H - cerceve_d, H, z - wh / 2 - et, z + wh / 2 + et), kama(w + 2 * et) | rot(0, 0, -90) | move(x, H, z - wh / 2 - et)])
+def pen_p(x, z, w) = bx(x - w / 2, x + w / 2, H - cerceve_d - 1, H + et - dur, z - wh / 2, z + wh / 2) | add(bx(x - w / 2, x + w / 2, H, H + et + 1, z - wh / 2 + dur_kenar, z + wh / 2 - dur_kenar))
 def yaz_p(x, z, s) = text3d(s, height=etiket_boy, depth=etiket_derin) | rot(90, 0, 180) | move(x, H + et - etiket_derin, z)
 # uzak kisa duvar (ic yuz x=ic_boy, iceri -x)
-def cer_u(y, z, n) = union([bx(ic_boy - cerceve_d, ic_boy, y - wl(n) / 2 - et, y + wl(n) / 2 + et, z - wh / 2 - et, z + wh / 2 + et), kama(wl(n) + 2 * et) | rot(0, 0, 180) | move(ic_boy, y, z - wh / 2 - et)])
-def pen_u(y, z, n) = bx(ic_boy - cerceve_d - 1, ic_boy + et - dur, y - wl(n) / 2, y + wl(n) / 2, z - wh / 2, z + wh / 2) | add(bx(ic_boy, ic_boy + et + 1, y - wl(n) / 2, y + wl(n) / 2, z - wh / 2 + dur_kenar, z + wh / 2 - dur_kenar))
+def cer_u(y, z, w) = union([bx(ic_boy - cerceve_d, ic_boy, y - w / 2 - et, y + w / 2 + et, z - wh / 2 - et, z + wh / 2 + et), kama(w + 2 * et) | rot(0, 0, 180) | move(ic_boy, y, z - wh / 2 - et)])
+def pen_u(y, z, w) = bx(ic_boy - cerceve_d - 1, ic_boy + et - dur, y - w / 2, y + w / 2, z - wh / 2, z + wh / 2) | add(bx(ic_boy, ic_boy + et + 1, y - w / 2, y + w / 2, z - wh / 2 + dur_kenar, z + wh / 2 - dur_kenar))
 def yaz_u(y, z, s) = text3d(s, height=etiket_boy, depth=etiket_derin) | rot(90, 0, 90) | move(ic_boy + et - etiket_derin, y, z)
 
 z_yaz = z_sok - wh / 2 - et - etiket_boy / 2 - 0.8
 z_yaz_uzak = z_sok_uzak - wh / 2 - et - etiket_boy / 2 - 0.8
-govde = govde | add(union([cer_m(sx(i), z_sok, 3) for i in range(5)])) | add(union([cer_p(sx(i), z_sok, 3) for i in range(5)]))
-govde = govde | add(union([cer_u(s * uzak_y, z_sok_uzak, 4) for s in [-1, 1]]))
-govde = govde | cut(union([pen_m(sx(i), z_sok, 3) for i in range(5)])) | cut(union([pen_p(sx(i), z_sok, 3) for i in range(5)]))
-govde = govde | cut(union([pen_u(s * uzak_y, z_sok_uzak, 4) for s in [-1, 1]]))
+govde = govde | add(union([cer_m(sx(i), z_sok, wl3) for i in range(5)])) | add(union([cer_p(sx(i), z_sok, wl3) for i in range(5)]))
+govde = govde | add(union([cer_u(s * uzak_y, z_sok_uzak, wl4) for s in [-1, 1]]))
+govde = govde | cut(union([pen_m(sx(i), z_sok, wl3) for i in range(5)])) | cut(union([pen_p(sx(i), z_sok, wl3) for i in range(5)]))
+govde = govde | cut(union([pen_u(s * uzak_y, z_sok_uzak, wl4) for s in [-1, 1]]))
 govde = govde | cut(union([yaz_m(sx(i), z_yaz, s) for (i, s) in [(0, "FL"), (1, "FR"), (2, "RL"), (3, "RR"), (4, "SBUS")]]))
 govde = govde | cut(union([yaz_p(sx(i), z_yaz, s) for (i, s) in [(0, "STR"), (1, "ESC"), (2, "G1"), (3, "G2"), (4, "FAN")]]))
 govde = govde | cut(union([yaz_u(y, z_yaz_uzak, s) for (y, s) in [(-uzak_y, "SD"), (uzak_y, "GPS")]]))
@@ -154,12 +153,18 @@ kapak = kapak | cut(cyl(kapak_vida_d / 2, et + 2, at=(vida_x, vida_y, 0), z0=z_u
 kapak = kapak | cut(cyl(bootsel_d / 2, et + 2, at=(x_pico0 + bootsel_x, bootsel_y, 0), z0=z_ust - 1))
 kapak = kapak | cut(cyl(led_d / 2, et + 2, at=(x_pico0 + led_x, led_y, 0), z0=z_ust - 1))
 
+# --- Uzak duvarda USB'nin tam karsisinda ustten centik (kablo cikisi); kapak dudagi da acilir ---
+centik_en = 12
+centik_derin = 16
+govde = govde | cut(bx(ic_boy - 1, ic_boy + et + 1, -centik_en / 2, centik_en / 2, z_ust - centik_derin, z_ust + 1))
+kapak = kapak | cut(bx(ic_boy - d_ic - et - 1, ic_boy + 1, -centik_en / 2, centik_en / 2, z_ust - dudak_yuk - 1, z_ust))
+
 # --- Kor tapalar (bos yuvaya soket gibi iceriden itilir; cikintisi dis yuzu kapatir) ---
 tapa_bosluk = 0.1
 tapa_boy = 5
-def tapa_n(n) = bx(-wl(n) / 2 + tapa_bosluk, wl(n) / 2 - tapa_bosluk, -wh / 2 + tapa_bosluk, wh / 2 - tapa_bosluk, 0, tapa_boy) | add(bx(-wl(n) / 2 + tapa_bosluk, wl(n) / 2 - tapa_bosluk, -wh / 2 + dur_kenar + tapa_bosluk, wh / 2 - dur_kenar - tapa_bosluk, tapa_boy, tapa_boy + dur))
-tapa = tapa_n(3)
-tapa4 = tapa_n(4)
+def tapa_n(w) = bx(-w / 2 + tapa_bosluk, w / 2 - tapa_bosluk, -wh / 2 + tapa_bosluk, wh / 2 - tapa_bosluk, 0, tapa_boy) | add(bx(-w / 2 + tapa_bosluk, w / 2 - tapa_bosluk, -wh / 2 + dur_kenar + tapa_bosluk, wh / 2 - dur_kenar - tapa_bosluk, tapa_boy, tapa_boy + dur))
+tapa = tapa_n(wl3)
+tapa4 = tapa_n(wl4)
 
 # --- Baski konumlari ---
 kapak_baski = kapak | rot(180, 0, 0) | align_z0(0)
