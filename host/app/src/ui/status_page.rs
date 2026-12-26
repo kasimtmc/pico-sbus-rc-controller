@@ -1,13 +1,15 @@
 //! Durum sayfası: rozetler, giriş çubukları, çıkışlar, araç önizlemesi, 16 kanal grafiği.
 
 use super::car_view::CarView;
+use super::parts::{ArcGauge, SectionCard, StatTile, NARROW_DP};
 use super::theme::{self, Tone};
 use crate::conn::ConnState;
 use crate::model::card::CardParams;
 use crate::model::catalog::channel_label;
-use crate::model::text::link_text;
+use crate::model::text::{link_text, permission_hint};
 use crate::Res;
 use kompoz::prelude::*;
+use kompoz::Icons;
 use picolink::{LinkState, Status};
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -41,177 +43,352 @@ const CHANNEL_COLORS: [u32; 16] = [
     0xFFD81B60, 0xFF3949AB, 0xFF7CB342, 0xFFF4511E, 0xFF5E35B1, 0xFF00897B, 0xFFC0CA33, 0xFF757575,
 ];
 
+/// Durum sayfası: her zaman pano düzeni. Kart bağlı ve durum geldiyse canlı değerler; değilse
+/// aynı düzen iskelet olarak (değerler "—", gösterge boş, grafik boş, araçta LED yok) ve üstte
+/// sebebi yazan bant. İskelete son durum hiç geçmez: yalnız `None`/boş değerler.
 #[kompozable]
 pub fn StatusPage(conn: ConnState, status: Option<Status>) {
-    let Some(st) = status else {
-        Text(string_resource(Res::string::durum_veri_bekleniyor()));
-        return;
+    let (st, card) = match (&conn, status) {
+        (ConnState::Connected(c), Some(st)) => (Some(st), c.card.clone()),
+        _ => (None, CardParams::default()),
     };
-    let card = match &conn {
-        ConnState::Connected(c) => c.card.clone(),
-        _ => CardParams::default(),
+    let banner = if st.is_some() {
+        None
+    } else {
+        Some(banner_of(&conn))
     };
-    let scroll = remember_scroll_state();
-    Column(
-        modifier = Modifier.fill_max_size().vertical_scroll(&scroll),
-        vertical_arrangement = Arrangement::spaced_by(16.dp()),
+    Dashboard(st, card, banner);
+}
+
+/// Bant metni: ana sebep, varsa not, ve ton. Metinler bağlantı şeridiyle aynı kaynaktan.
+fn banner_of(conn: &ConnState) -> (String, Option<String>, Tone) {
+    match conn {
+        ConnState::NotFound => (
+            string_resource(Res::string::baglan_bandi_yok()),
+            None,
+            theme::neutral(),
+        ),
+        ConnState::Connecting(port) => (
+            string_resource(Res::string::serit_baglaniyor()),
+            Some(port.clone()),
+            theme::neutral(),
+        ),
+        ConnState::NoPermission(port) => (
+            string_resource(Res::string::serit_izin_yok()),
+            Some(format!("{port}: {}", permission_hint())),
+            theme::alarm(),
+        ),
+        ConnState::Incompatible { reason, .. } => (
+            string_resource_formatted(Res::string::serit_uyumsuz(), &[reason]),
+            Some(string_resource(Res::string::serit_uyumsuz_ipucu())),
+            theme::alarm(),
+        ),
+        // Bağlı ama ilk durum çerçevesi henüz gelmedi.
+        ConnState::Connected(_) => (
+            string_resource(Res::string::durum_veri_bekleniyor()),
+            None,
+            theme::neutral(),
+        ),
+    }
+}
+
+/// İskelet bandı: etiket `durum-iskelet` (bant), sebep metni `baglan-bandi`.
+#[kompozable]
+fn ConnectBanner(main: String, note: Option<String>, tone: Tone) {
+    Row(
+        modifier = Modifier
+            .fill_max_width()
+            .background_with(tone.bg, RoundedCornerShape(12.dp()))
+            .padding_hv_with(16.dp(), 10.dp())
+            .test_tag("durum-iskelet"),
+        horizontal_arrangement = Arrangement::spaced_by(16.dp()),
+        vertical_alignment = Alignment::CenterVertically,
         content = {
-            Badges(st.clone());
-            Row(
-                modifier = Modifier.fill_max_width(),
-                horizontal_arrangement = Arrangement::spaced_by(16.dp()),
-                content = {
-                    Column(
-                        modifier = Modifier.weight(1.0),
-                        vertical_arrangement = Arrangement::spaced_by(8.dp()),
-                        content = {
-                            Inputs(st.clone(), card.clone());
-                            Outputs(st.clone());
-                        },
-                    );
-                    Column(
-                        vertical_arrangement = Arrangement::spaced_by(8.dp()),
-                        content = {
-                            Text(
-                                string_resource(Res::string::arac()),
-                                style = MaterialTheme::typography().title_medium,
-                            );
-                            CarView(st.clone(), card.clone());
-                        },
-                    );
-                },
-            );
-            ChannelChart(st.clone());
             Text(
-                string_resource_formatted(
-                    Res::string::alt_satir(),
-                    &[&(st.loop_max_us as i64), &(st.rx_crc_errors as i64)],
-                ),
-                style = MaterialTheme::typography().body_small,
+                main.clone(),
+                modifier = Modifier.test_tag("baglan-bandi"),
+                color = tone.fg,
+                style = MaterialTheme::typography().title_medium,
             );
+            if let Some(n) = &note {
+                Text(
+                    n.clone(),
+                    color = tone.fg,
+                    style = MaterialTheme::typography().body_small,
+                );
+            }
         },
     );
 }
 
 #[kompozable]
-fn Badge(tag: &'static str, text: String, tone: Tone) {
-    Text(
-        text,
+fn Dashboard(st: Option<Status>, card: CardParams, banner: Option<(String, Option<String>, Tone)>) {
+    let scroll = remember_scroll_state();
+    Column(
         modifier = Modifier
-            .background_with(tone.bg, RoundedCornerShape(8.dp()))
-            .padding_hv_with(10.dp(), 4.dp())
-            .test_tag(tag),
-        color = tone.fg,
-        style = MaterialTheme::typography().label_large,
+            .fill_max_size()
+            .vertical_scroll(&scroll)
+            .test_tag("durum-panosu"),
+        vertical_arrangement = Arrangement::spaced_by(16.dp()),
+        content = {
+            if let Some((main, note, tone)) = &banner {
+                ConnectBanner(main.clone(), note.clone(), *tone);
+            }
+            Tiles(st.clone());
+            let (s, c) = (st.clone(), card.clone());
+            BoxWithConstraints(
+                modifier = Modifier.fill_max_width(),
+                content = move |scope: &BoxWithConstraintsScope| {
+                    let (s, c) = (s.clone(), c.clone());
+                    if scope.max_width().0 >= NARROW_DP {
+                        Row(
+                            modifier = Modifier.fill_max_width(),
+                            horizontal_arrangement = Arrangement::spaced_by(16.dp()),
+                            content = {
+                                Column(
+                                    modifier = Modifier.weight(1.0),
+                                    vertical_arrangement = Arrangement::spaced_by(16.dp()),
+                                    content = {
+                                        InputsCard(s.clone(), c.clone());
+                                        OutputsCard(s.clone());
+                                    },
+                                );
+                                Column(
+                                    modifier = Modifier.weight(0.7),
+                                    content = {
+                                        CarCard(s.clone(), c.clone());
+                                    },
+                                );
+                            },
+                        );
+                    } else {
+                        Column(
+                            modifier = Modifier.fill_max_width(),
+                            vertical_arrangement = Arrangement::spaced_by(16.dp()),
+                            content = {
+                                InputsCard(s.clone(), c.clone());
+                                OutputsCard(s.clone());
+                                CarCard(s.clone(), c.clone());
+                            },
+                        );
+                    }
+                },
+            );
+            let s = st.clone();
+            SectionCard(
+                string_resource(Res::string::grafik()),
+                Icons::Filled::Info(),
+                "kart-kanallar",
+                None,
+                move || ChannelChart(s.clone()),
+            );
+            let counters = match &st {
+                Some(s) => string_resource_formatted(
+                    Res::string::alt_satir(),
+                    &[&(s.loop_max_us as i64), &(s.rx_crc_errors as i64)],
+                ),
+                None => string_resource(Res::string::parca_bos()),
+            };
+            Text(counters, style = MaterialTheme::typography().body_small);
+        },
     );
 }
 
+/// Üst sıra: bugünkü beş rozetin karoları, aynı etiket ve metinlerle; iskelette değersiz.
 #[kompozable]
-fn Badges(st: Status) {
-    let link_tone = match st.link {
+fn Tiles(st: Option<Status>) {
+    let link_tone = |s: &Status| match s.link {
         LinkState::Ok => theme::ok(),
         LinkState::Failsafe => theme::alarm(),
         _ => theme::neutral(),
     };
+    let on_off = |on: bool, yes: String, no: String, tone: Tone| {
+        if on {
+            (yes, tone)
+        } else {
+            (no, theme::neutral())
+        }
+    };
+    let v: Option<[(String, Tone); 5]> = st.as_ref().map(|s| {
+        [
+            (link_text(s.link).to_string(), link_tone(s)),
+            on_off(
+                s.armed(),
+                string_resource(Res::string::rozet_armed()),
+                string_resource(Res::string::rozet_armed_degil()),
+                theme::alarm(),
+            ),
+            on_off(
+                s.config_mode(),
+                string_resource(Res::string::rozet_ayar()),
+                string_resource(Res::string::rozet_ayar_degil()),
+                theme::warn(),
+            ),
+            on_off(
+                s.unsaved_changes(),
+                string_resource(Res::string::rozet_kaydedilmemis()),
+                string_resource(Res::string::rozet_kayitli()),
+                theme::warn(),
+            ),
+            on_off(
+                s.defaults_loaded(),
+                string_resource(Res::string::rozet_varsayilan()),
+                string_resource(Res::string::rozet_ozel()),
+                theme::warn(),
+            ),
+        ]
+    });
+    let specs = [
+        ("rozet-link", Icons::Filled::Refresh(), Res::string::kutu_link()),
+        ("rozet-armed", Icons::Filled::Star(), Res::string::kutu_armed()),
+        ("rozet-ayar", Icons::Filled::Settings(), Res::string::kutu_ayar()),
+        (
+            "rozet-kaydedilmemis",
+            Icons::Filled::Edit(),
+            Res::string::kutu_kayit(),
+        ),
+        (
+            "rozet-varsayilan",
+            Icons::Filled::Build(),
+            Res::string::kutu_ayarlar(),
+        ),
+    ];
     FlowRow(
-        horizontal_arrangement = Arrangement::spaced_by(8.dp()),
-        vertical_arrangement = Arrangement::spaced_by(8.dp()),
+        horizontal_arrangement = Arrangement::spaced_by(12.dp()),
+        vertical_arrangement = Arrangement::spaced_by(12.dp()),
         content = {
-            Badge("rozet-link", link_text(st.link).to_string(), link_tone);
-            if st.armed() {
-                Badge(
-                    "rozet-armed",
-                    string_resource(Res::string::rozet_armed()),
-                    theme::alarm(),
-                );
-            } else {
-                Badge(
-                    "rozet-armed",
-                    string_resource(Res::string::rozet_armed_degil()),
-                    theme::neutral(),
-                );
-            }
-            if st.config_mode() {
-                Badge(
-                    "rozet-ayar",
-                    string_resource(Res::string::rozet_ayar()),
-                    theme::warn(),
-                );
-            } else {
-                Badge(
-                    "rozet-ayar",
-                    string_resource(Res::string::rozet_ayar_degil()),
-                    theme::neutral(),
-                );
-            }
-            if st.unsaved_changes() {
-                Badge(
-                    "rozet-kaydedilmemis",
-                    string_resource(Res::string::rozet_kaydedilmemis()),
-                    theme::warn(),
-                );
-            } else {
-                Badge(
-                    "rozet-kaydedilmemis",
-                    string_resource(Res::string::rozet_kayitli()),
-                    theme::neutral(),
-                );
-            }
-            if st.defaults_loaded() {
-                Badge(
-                    "rozet-varsayilan",
-                    string_resource(Res::string::rozet_varsayilan()),
-                    theme::warn(),
-                );
-            } else {
-                Badge(
-                    "rozet-varsayilan",
-                    string_resource(Res::string::rozet_ozel()),
-                    theme::neutral(),
-                );
+            for (i, (tag, icon, title)) in specs.iter().enumerate() {
+                let (value, tone) = match &v {
+                    Some(v) => (v[i].0.clone(), Some(v[i].1)),
+                    None => (String::new(), None),
+                };
+                StatTile(tag, icon.clone(), string_resource(title.clone()), value, tone);
             }
         },
     );
 }
 
-/// Bir giriş çubuğu: başlık, kanal, ham değer ve µs; çubuk ham aralıkta.
 #[kompozable]
-fn InputBar(title: String, channel: usize, raw: u16) {
-    let fraction =
-        ((raw as i32 - SBUS_RAW_MIN) as f32 / (SBUS_RAW_MAX - SBUS_RAW_MIN) as f32).clamp(0.0, 1.0);
-    let label = format!("{title} · {}", channel_label(channel as i32));
-    Text(
-        string_resource_formatted(
-            Res::string::giris_satiri(),
-            &[&label, &(raw as i64), &(sbus_to_us(raw) as i64)],
-        ),
-        style = MaterialTheme::typography().body_medium,
+fn InputsCard(st: Option<Status>, card: CardParams) {
+    SectionCard(
+        string_resource(Res::string::girisler()),
+        Icons::Filled::Edit(),
+        "kart-girisler",
+        None,
+        move || Inputs(st.clone(), card.clone()),
     );
+}
+
+#[kompozable]
+fn OutputsCard(st: Option<Status>) {
+    SectionCard(
+        string_resource(Res::string::cikislar()),
+        Icons::Filled::Share(),
+        "kart-cikislar",
+        None,
+        move || Outputs(st.clone()),
+    );
+}
+
+/// Araç önizlemesi. İskelette `CarView`'a sıfırlanmış durum ve boş kart ayarı verilir: ayar
+/// yoksa köşede LED sayısı 0'dır, yani hiç LED çizilmez (yalnız gövde).
+#[kompozable]
+fn CarCard(st: Option<Status>, card: CardParams) {
+    SectionCard(
+        string_resource(Res::string::arac()),
+        Icons::Filled::Home(),
+        "kart-arac",
+        None,
+        move || {
+            let (s, c) = match &st {
+                Some(s) => (s.clone(), card.clone()),
+                None => (blank_status(), CardParams::default()),
+            };
+            Column(
+                modifier = Modifier.fill_max_width(),
+                horizontal_alignment = Alignment::CenterHorizontally,
+                content = {
+                    CarView(s.clone(), c.clone());
+                },
+            );
+        },
+    );
+}
+
+/// İskelet için sıfırlanmış durum (hiçbir bayrak, hiçbir kanal).
+fn blank_status() -> Status {
+    Status {
+        uptime_ms: 0,
+        link: LinkState::Ok,
+        flags: 0,
+        turn: 0,
+        ch: [0; 16],
+        steer_us: 0,
+        throttle_us: 0,
+        gimbal_us: [0, 0],
+        loop_max_us: 0,
+        rx_crc_errors: 0,
+    }
+}
+
+/// Bir giriş çubuğu: başlık, kanal, ham değer ve µs; çubuk ham aralıkta. `raw == None` iskelet.
+#[kompozable]
+fn InputBar(title: String, channel: usize, raw: Option<u16>) {
+    let fraction = raw.map_or(0.0, |r| {
+        ((r as i32 - SBUS_RAW_MIN) as f32 / (SBUS_RAW_MAX - SBUS_RAW_MIN) as f32).clamp(0.0, 1.0)
+    });
+    let label = format!("{title} · {}", channel_label(channel as i32));
+    let line = match raw {
+        Some(r) => string_resource_formatted(
+            Res::string::giris_satiri(),
+            &[&label, &(r as i64), &(sbus_to_us(r) as i64)],
+        ),
+        None => format!("{label}: {}", string_resource(Res::string::parca_bos())),
+    };
+    Text(line, style = MaterialTheme::typography().body_medium);
     LinearProgressIndicator(move || fraction, modifier = Modifier.fill_max_width());
 }
 
+/// Girişler: direksiyon ve gaz göstergeleri, altında kartta tanımlı öteki kanalların çubukları.
 #[kompozable]
-fn Inputs(st: Status, card: CardParams) {
+fn Inputs(st: Option<Status>, card: CardParams) {
     let steer = channel_of(&card, "ch.steer", 0);
     let thr = channel_of(&card, "ch.throttle", 1);
-    Text(
-        string_resource(Res::string::girisler()),
-        style = MaterialTheme::typography().title_medium,
+    let us = |ch: usize| st.as_ref().map(|s| sbus_to_us(s.ch[ch]));
+    let gauge_label = |title: String, ch: usize| format!("{title} · {}", channel_label(ch as i32));
+    Row(
+        modifier = Modifier.fill_max_width(),
+        horizontal_arrangement = Arrangement::SpaceEvenly,
+        content = {
+            ArcGauge(
+                "gosterge-direksiyon",
+                gauge_label(string_resource(Res::string::direksiyon()), steer),
+                us(steer),
+            );
+            ArcGauge(
+                "gosterge-gaz",
+                gauge_label(string_resource(Res::string::gaz()), thr),
+                us(thr),
+            );
+        },
     );
-    InputBar(
-        string_resource(Res::string::direksiyon()),
-        steer,
-        st.ch[steer],
-    );
-    InputBar(string_resource(Res::string::gaz()), thr, st.ch[thr]);
+    for (name, title) in [
+        ("ch.gimbal1", string_resource(Res::string::gimbal1())),
+        ("ch.gimbal2", string_resource(Res::string::gimbal2())),
+    ] {
+        if card.by_name(name).is_some() {
+            let ch = channel_of(&card, name, 0);
+            InputBar(title, ch, st.as_ref().map(|s| s.ch[ch]));
+        }
+    }
 }
 
 #[kompozable]
-fn OutputLine(title: String, us: u16) {
-    let value = if us == 0 {
-        string_resource(Res::string::kapali())
-    } else {
-        string_resource_formatted(Res::string::mikrosaniye(), &[&(us as i64)])
+fn OutputLine(title: String, us: Option<u16>) {
+    let value = match us {
+        None => string_resource(Res::string::parca_bos()),
+        Some(0) => string_resource(Res::string::kapali()),
+        Some(us) => string_resource_formatted(Res::string::mikrosaniye(), &[&(us as i64)]),
     };
     Row(
         horizontal_arrangement = Arrangement::spaced_by(8.dp()),
@@ -223,15 +400,12 @@ fn OutputLine(title: String, us: u16) {
 }
 
 #[kompozable]
-fn Outputs(st: Status) {
-    Text(
-        string_resource(Res::string::cikislar()),
-        style = MaterialTheme::typography().title_medium,
-    );
-    OutputLine(string_resource(Res::string::direksiyon()), st.steer_us);
-    OutputLine(string_resource(Res::string::gaz()), st.throttle_us);
-    OutputLine(string_resource(Res::string::gimbal1()), st.gimbal_us[0]);
-    OutputLine(string_resource(Res::string::gimbal2()), st.gimbal_us[1]);
+fn Outputs(st: Option<Status>) {
+    let us = |f: fn(&Status) -> u16| st.as_ref().map(f);
+    OutputLine(string_resource(Res::string::direksiyon()), us(|s| s.steer_us));
+    OutputLine(string_resource(Res::string::gaz()), us(|s| s.throttle_us));
+    OutputLine(string_resource(Res::string::gimbal1()), us(|s| s.gimbal_us[0]));
+    OutputLine(string_resource(Res::string::gimbal2()), us(|s| s.gimbal_us[1]));
 }
 
 /// Son 10 sn'nin kanal örnekleri (100 ms'de bir); eksikler `None`.
@@ -239,7 +413,7 @@ type History = Rc<RefCell<VecDeque<Option<[u16; 16]>>>>;
 
 /// 16 kanal grafiği: son 10 sn, kanal aç/kapat, animasyonsuz.
 #[kompozable]
-fn ChannelChart(st: Status) {
+fn ChannelChart(st: Option<Status>) {
     let latest = remember_updated_state!(st.clone());
     let history: History = remember(Rc::new(RefCell::new(VecDeque::from(vec![None; HISTORY]))));
     let producer = remember(CartesianChartModelProducer::new);
@@ -256,18 +430,20 @@ fn ChannelChart(st: Status) {
         loop {
             {
                 let mut h = hist.borrow_mut();
-                h.pop_front();
-                h.push_back(Some(latest.get().ch));
+                // Kart yokken geçmiş silinir: yeniden bağlanınca eski örnekler görünmez.
+                match latest.get() {
+                    Some(s) => {
+                        h.pop_front();
+                        h.push_back(Some(s.ch));
+                    }
+                    None => h.iter_mut().for_each(|x| *x = None),
+                }
             }
             fill_chart(&p, &hist.borrow(), &shown);
             delay(REFRESH_MS).await;
         }
     });
 
-    Text(
-        string_resource(Res::string::grafik()),
-        style = MaterialTheme::typography().title_medium,
-    );
     FlowRow(
         horizontal_arrangement = Arrangement::spaced_by(4.dp()),
         content = {

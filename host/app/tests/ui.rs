@@ -1178,10 +1178,39 @@ fn parca_iskelet_ve_deger() {
     assert!(tag_has_text(&rule, "g2", "—"));
 }
 
+fn durum_iskelet_kart_yokken() {
+    let (rule, _h) = rule_for(None, "iskelet");
+    wait(&rule, "durum-iskelet", || has_tag(&rule, "durum-iskelet"));
+    assert!(tag_has_text(&rule, "baglan-bandi", "Kartı USB ile bağla"));
+    rule.on_node_with_tag("kart-kanallar").assert_exists();
+    rule.on_node_with_tag("gosterge-direksiyon").assert_exists();
+}
+
+fn durum_panosu_bagliyken() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "pano");
+    wait_connected(&rule);
+    wait(&rule, "pano", || {
+        dev.send_status(&card_status(&dev));
+        has_tag(&rule, "durum-panosu") && !has_tag(&rule, "durum-iskelet")
+    });
+    for t in [
+        "kart-girisler",
+        "kart-cikislar",
+        "kart-arac",
+        "kart-kanallar",
+        "gosterge-gaz",
+    ] {
+        rule.on_node_with_tag(t).assert_exists();
+    }
+}
+
 fn main() {
     set_ui_thread();
     let tests: &[(&str, fn())] = &[
         ("parca_iskelet_ve_deger", parca_iskelet_ve_deger),
+        ("durum_iskelet_kart_yokken", durum_iskelet_kart_yokken),
+        ("durum_panosu_bagliyken", durum_panosu_bagliyken),
         ("serit_kart_yokken", serit_kart_yokken),
         ("serit_bagliyken_surum", serit_bagliyken_surum),
         ("rozet_armed_degisir", rozet_armed_degisir),

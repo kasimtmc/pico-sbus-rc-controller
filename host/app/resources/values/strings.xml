@@ -30,6 +30,12 @@
     <string name="gosterge_us">%1$d µs</string>
 
     <!-- Durum sayfası -->
+    <string name="baglan_bandi_yok">Kartı USB ile bağla</string>
+    <string name="kutu_link">Bağlantı</string>
+    <string name="kutu_armed">Güvenlik</string>
+    <string name="kutu_ayar">Mod</string>
+    <string name="kutu_kayit">Kayıt</string>
+    <string name="kutu_ayarlar">Ayarlar</string>
     <string name="durum_veri_bekleniyor">Kart verisi bekleniyor…</string>
     <string name="rozet_armed">ARMED</string>
     <string name="rozet_armed_degil">Armed değil</string>
