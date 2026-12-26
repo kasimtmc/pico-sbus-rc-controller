@@ -244,14 +244,17 @@ never waits, so the control loop never stalls even if the port is left open and 
 written with [KompozR](https://github.com/kasimtmc/KompozR), and the connection is USB only).
 It has five pages (the UI text is Turkish):
 
-- **Durum** (Status): live status.
+- **Durum** (Status): live status, shown as cards. With no board attached the dashboard is a
+  dimmed skeleton, with a "Kartı USB ile bağla" (connect the board by USB) banner on top.
 - **Ayarlar** (Settings): parameters are changed on grouped screens; **Kaydet** (Save) writes
   to flash.
 - **Profiller** (Profiles): creates a profile from the board's settings ("Karttan oluştur");
   import/export, edit, rename, delete and "Karta uygula" (apply to board, shows the diff
   first).
 - **Firmware:** button-free update: pick a `.uf2` file and press "Güncelle".
-- **Cihaz** (Device): the board's version, port and details; reboot, BOOTSEL and dark theme.
+- **Cihaz** (Device): the board's version, port and details; reboot, BOOTSEL, dark theme and colour source.
+
+![Status page with no board](docs/ekran/durum-iskelet.png)
 
 ```bash
 ./build.sh app                   # build
@@ -265,6 +268,11 @@ Ubuntu) group; see Setup above. On Windows build it with `cargo build --release 
 - **Profiles** are kept in `~/.config/pico-rc/profiller/<name>.json` (on Windows, under the
   platform's config folder in `pico-rc\profiller`). The theme choice is in
   `~/.config/pico-rc/ayarlar.json`.
+- **Colour source:** on the Cihaz page, under Görünüm, there are three choices: Duvar kağıdı
+  (wallpaper), Sistem vurgusu (system accent), Uygulama (app colour). The choice is saved as
+  `renk` in `ayarlar.json` (`duvar`, `sistem`, `uygulama`); if missing it counts as `duvar`.
+  If the desktop gives no palette, the saved choice is not changed; only the app's own colour
+  is used.
 - **The board is the source of truth:** the app never sends settings on its own when it
   connects. A profile is applied only when you press "Karta uygula"; parameters the
   board does not have, with a different type or out of range are skipped and listed.

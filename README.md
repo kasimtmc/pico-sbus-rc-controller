@@ -235,12 +235,15 @@ beklemez; port açık bırakılıp okunmasa bile kontrol döngüsü takılmaz.
 [KompozR](https://github.com/kasimtmc/KompozR) ile yazıldı, bağlantı yalnız USB üzerindendir).
 Beş sayfası var:
 
-- **Durum:** canlı durum.
+- **Durum:** canlı durum, kartlar halinde. Kart takılı değilken pano soluk bir iskelet olarak
+  görünür ve üstte "Kartı USB ile bağla" bandı çıkar.
 - **Ayarlar:** parametreler gruplu ekranlarda değiştirilir; **Kaydet** flash'a yazar.
 - **Profiller:** kartın ayarlarından profil oluşturur ("Karttan oluştur"); içe/dışa aktarma,
   düzenleme, yeniden adlandırma, silme ve "Karta uygula" (önce farkı gösterir) vardır.
 - **Firmware:** düğmesiz güncelleme: `.uf2` dosyasını seç, "Güncelle".
-- **Cihaz:** kartın sürümü, portu ve bilgileri; yeniden başlatma, BOOTSEL'e alma ve koyu tema.
+- **Cihaz:** kartın sürümü, portu ve bilgileri; yeniden başlatma, BOOTSEL'e alma, koyu tema ve renk kaynağı.
+
+![Kart yokken Durum sayfası](docs/ekran/durum-iskelet.png)
 
 ```bash
 ./build.sh app                   # derle
@@ -254,6 +257,10 @@ grubunda olması gerekir; ayrıntı yukarıdaki Kurulum bölümünde. Windows'ta
 - **Profiller** `~/.config/pico-rc/profiller/<ad>.json` dosyalarında tutulur (Windows'ta
   platformun yapılandırma klasörü altında `pico-rc\profiller`). Tema seçimi
   `~/.config/pico-rc/ayarlar.json` dosyasındadır.
+- **Renk kaynağı:** Cihaz sayfasında Görünüm altında üç seçenek var: Duvar kağıdı, Sistem
+  vurgusu, Uygulama. Seçim `ayarlar.json` içinde `renk` olarak (`duvar`, `sistem`, `uygulama`)
+  saklanır; yoksa `duvar` sayılır. Masaüstü palet vermiyorsa kayıtlı seçim değişmez, yalnız
+  uygulamanın kendi rengi kullanılır.
 - **Kart esastır:** bağlanınca uygulama karta kendiliğinden ayar göndermez. Profil yalnız sen
   "Karta uygula" dediğinde uygulanır; kartta olmayan, tipi farklı ya da aralık dışı
   parametreler atlanır ve listelenir.
