@@ -13,7 +13,7 @@ void settings_defaults(settings_t *s) {
     static const uint8_t counts[CORNER_COUNT] = CORNER_LED_COUNT;
     static const led_role_t roles[CORNER_COUNT][CORNER_MAX_LEDS] = CORNER_ROLES;
     *s = (settings_t){
-        .ch = {CH_STEER, CH_THROTTLE, CH_LIGHTS, CH_TURN, CH_GIMBAL1, CH_GIMBAL2},
+        .ch = {CH_STEER, CH_THROTTLE, CH_LIGHTS, CH_TURN, CH_GIMBAL1, CH_GIMBAL2, CH_ARM},
         .steer = {STEER_TRIM_US, STEER_MIN_US, STEER_MAX_US, STEER_REVERSE},
         .thr = {THROTTLE_TRIM_US, THROTTLE_MIN_US, THROTTLE_MAX_US, THROTTLE_REVERSE},
         .gimbal = {
@@ -61,6 +61,7 @@ bool settings_validate(const settings_t *s) {
     for (int i = 0; i < 6; i++) {
         if (ch[i] > 15) return false;
     }
+    if (s->ch.arm > CH_NONE) return false;
     if (!chan_ok(&s->steer) || !chan_ok(&s->thr) || !chan_ok(&s->gimbal[0]) || !chan_ok(&s->gimbal[1])) {
         return false;
     }

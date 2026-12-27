@@ -9,7 +9,7 @@ use super::parts::SectionCard;
 use super::settings_page::{grouped, GroupCard};
 use super::theme;
 use super::widgets::FieldCtx;
-use crate::conn::{Command, ConnState, Event, ManagerHandle, PROFILE_LOST};
+use crate::conn::{profile_lost, Command, ConnState, Event, ManagerHandle};
 use crate::model::card::{format_value, CardParams};
 use crate::model::catalog::{entry, group_title};
 use crate::model::profile::{apply_order, diff, now_rfc3339, DiffItem, Profile, ProfileStore};
@@ -132,7 +132,7 @@ impl ProfilesUi {
     /// bekleyen iş olmadığı için yok sayılır).
     pub fn on_lost(&self) {
         if self.applying.get() || self.save_after.get() {
-            self.note.set(Some(Note::Err(PROFILE_LOST.into())));
+            self.note.set(Some(Note::Err(profile_lost())));
         }
         self.applying.set(false);
         self.ask_save.set(None);
@@ -208,7 +208,7 @@ pub fn diff_counts(items: &[DiffItem]) -> (usize, usize) {
 fn label_of(name: &str) -> String {
     entry(name).map_or_else(
         || name.to_string(),
-        |e| format!("{} · {}", group_title(e.group), e.label),
+        |e| format!("{} · {}", group_title(e.group), e.label()),
     )
 }
 
@@ -1088,13 +1088,13 @@ mod tests {
     #[test]
     fn kopunca_profil_yarim_kaldi_bildirimi() {
         let h = crate::conn::Manager::start(NoDevice);
-        let lost = Some(Note::Err(crate::conn::PROFILE_LOST.into()));
+        let lost = Some(Note::Err(crate::conn::profile_lost()));
         let ui = ProfilesUi::new();
         ui.applying.set(true);
         ui.on_lost();
         assert!(!ui.applying.get());
         assert_eq!(ui.note.get(), lost);
-        ui.on_event(&Event::Info(crate::conn::PROFILE_LOST.into()), &h);
+        ui.on_event(&Event::Info(crate::conn::profile_lost()), &h);
         assert_eq!(ui.note.get(), lost);
         // Sorudan sonra kaydedilirken kopma.
         let ui = ProfilesUi::new();

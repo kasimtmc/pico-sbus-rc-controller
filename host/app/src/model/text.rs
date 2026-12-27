@@ -1,31 +1,29 @@
 //! Kullanıcıya gösterilen hata ve durum metinleri.
 
 use super::profile::DiffItem;
+use crate::i18n::{tr, tr_fmt};
+use crate::Res;
 use picolink::{Error, FlashStep, LinkState, NackCode};
 
 /// Kartın reddetme kodunun metni.
 pub fn nack_text(c: NackCode) -> String {
-    match c {
-        NackCode::Armed => "Araç hareket halinde: gazı ortala".to_string(),
-        NackCode::InvalidCombo => {
-            "Bu değer diğer ayarlarla çelişiyor (ör. min, max'tan büyük)".to_string()
-        }
-        NackCode::OutOfRange => "Değer aralık dışında".to_string(),
-        NackCode::FlashFail => "Flash'a yazılamadı".to_string(),
-        NackCode::NotInConfig => "Ayar moduna girilemedi".to_string(),
-        NackCode::UnknownMsg => "Kart bu isteği tanımıyor".to_string(),
-        NackCode::BadLen => "Kart isteği okuyamadı (uzunluk hatalı)".to_string(),
-        NackCode::BadId => "Kart bu parametreyi tanımıyor".to_string(),
-        NackCode::Other(code) => format!("Kart isteği reddetti (kod {code})"),
-    }
+    let r = match c {
+        NackCode::Armed => Res::string::nack_armed(),
+        NackCode::InvalidCombo => Res::string::nack_invalid_combo(),
+        NackCode::OutOfRange => Res::string::nack_out_of_range(),
+        NackCode::FlashFail => Res::string::nack_flash_fail(),
+        NackCode::NotInConfig => Res::string::nack_not_in_config(),
+        NackCode::UnknownMsg => Res::string::nack_unknown_msg(),
+        NackCode::BadLen => Res::string::nack_bad_len(),
+        NackCode::BadId => Res::string::nack_bad_id(),
+        NackCode::Other(code) => return tr_fmt(Res::string::nack_other(), &[&i32::from(code)]),
+    };
+    tr(r)
 }
 
-const PERMISSION_HINT: &str = "Linux'ta kullanıcınızı seri port grubuna ekleyin \
-(Debian/Ubuntu: dialout, Arch: uucp): sudo usermod -aG dialout $USER, sonra oturumu kapatıp açın.";
-
 /// Seri port izni için Linux grup ipucu (bağlantı şeridinde de gösterilir).
-pub fn permission_hint() -> &'static str {
-    PERMISSION_HINT
+pub fn permission_hint() -> String {
+    tr(Res::string::izin_ipucu())
 }
 
 fn is_permission(msg: &str) -> bool {
@@ -35,35 +33,35 @@ fn is_permission(msg: &str) -> bool {
 
 fn with_hint(base: String, permission: bool) -> String {
     if permission {
-        format!("{base}. {PERMISSION_HINT}")
+        format!("{base}. {}", permission_hint())
     } else {
         base
     }
 }
 
-/// picolink hatasının Türkçe metni. Seri port ya da G/Ç hatası izinle ilgiliyse
-/// Linux grup ipucu eklenir.
+/// picolink hatasının metni. Seri port ya da G/Ç hatası izinle ilgiliyse Linux grup ipucu
+/// eklenir.
 pub fn error_text(e: &Error) -> String {
     match e {
         Error::Io(err) => {
             let msg = err.to_string();
             let perm = err.kind() == std::io::ErrorKind::PermissionDenied || is_permission(&msg);
-            with_hint(format!("G/Ç hatası: {msg}"), perm)
+            with_hint(tr_fmt(Res::string::hata_gc(), &[&msg]), perm)
         }
         Error::Serial(err) => {
             let msg = err.to_string();
             let perm = is_permission(&msg);
-            with_hint(format!("Seri port hatası: {msg}"), perm)
+            with_hint(tr_fmt(Res::string::hata_seri(), &[&msg]), perm)
         }
-        Error::Timeout => "Kart yanıt vermedi (zaman aşımı)".to_string(),
-        Error::Disconnected => "Kartla bağlantı koptu".to_string(),
+        Error::Timeout => tr(Res::string::hata_zaman_asimi()),
+        Error::Disconnected => tr(Res::string::hata_koptu()),
         Error::Nack(c) => nack_text(*c),
-        Error::Unexpected(_) => "Karttan beklenmeyen bir yanıt geldi".to_string(),
-        Error::ProtoMismatch { device, host } => format!(
-            "Kartın protokol sürümü ({device}.x) bu uygulamanınkiyle ({host}.x) uyumsuz: \
-             firmware'i ya da uygulamayı güncelleyin"
+        Error::Unexpected(_) => tr(Res::string::hata_beklenmeyen()),
+        Error::ProtoMismatch { device, host } => tr_fmt(
+            Res::string::hata_protokol(),
+            &[&i32::from(*device), &i32::from(*host)],
         ),
-        Error::Uf2(msg) => format!("Geçersiz UF2 dosyası: {msg}"),
+        Error::Uf2(msg) => tr_fmt(Res::string::hata_uf2(), &[msg]),
         Error::Other(msg) => msg.clone(),
     }
 }
@@ -72,43 +70,44 @@ pub fn error_text(e: &Error) -> String {
 /// ana sürümü konuşuyorsa yükleme olmuştur: bu söylenir (picoctl'deki gibi).
 pub fn flash_error_text(e: &Error) -> String {
     match e {
-        Error::ProtoMismatch { device, host } => format!(
-            "Yükleme tamam, kart geri geldi ama protokol uyumsuz: kartın protokolü {device}.x, \
-             bu uygulamanınki {host}.x; uygulamayı ya da firmware'i güncelleyin"
+        Error::ProtoMismatch { device, host } => tr_fmt(
+            Res::string::hata_yukleme_protokol(),
+            &[&i32::from(*device), &i32::from(*host)],
         ),
         e => error_text(e),
     }
 }
 
 /// Alıcı bağlantı durumunun metni.
-pub fn link_text(l: LinkState) -> &'static str {
-    match l {
-        LinkState::None => "Alıcı sinyali yok",
-        LinkState::Ok => "Bağlı",
-        LinkState::Failsafe => "Failsafe: sinyal kayboldu",
-        LinkState::Other(_) => "Bilinmeyen durum",
-    }
+pub fn link_text(l: LinkState) -> String {
+    tr(match l {
+        LinkState::None => Res::string::alici_yok(),
+        LinkState::Ok => Res::string::alici_bagli(),
+        LinkState::Failsafe => Res::string::alici_failsafe(),
+        LinkState::Other(_) => Res::string::alici_bilinmeyen(),
+    })
 }
 
 /// Firmware güncelleme adımının metni.
 pub fn flash_step_text(s: &FlashStep) -> String {
-    match s {
-        FlashStep::Checking => "UF2 denetleniyor".to_string(),
-        FlashStep::EnteringBootselProtocol => "BOOTSEL'e alınıyor".to_string(),
-        FlashStep::EnteringBootsel1200 => "BOOTSEL'e alınıyor (1200 baud)".to_string(),
-        FlashStep::WaitingForButton => "BOOTSEL'e basılı tutarak kartı tak (30 sn)".to_string(),
-        FlashStep::WaitingForDrive => "RP2350 sürücüsü bekleniyor".to_string(),
-        FlashStep::Copying(_) => "Kopyalanıyor".to_string(),
-        FlashStep::WaitingForBoard => "Kart bekleniyor".to_string(),
-        FlashStep::Done(d) => format!("Güncellendi: fw {}", d.fw_version),
-    }
+    let r = match s {
+        FlashStep::Checking => Res::string::adim_denetleniyor(),
+        FlashStep::EnteringBootselProtocol => Res::string::adim_bootsel(),
+        FlashStep::EnteringBootsel1200 => Res::string::adim_bootsel_1200(),
+        FlashStep::WaitingForButton => Res::string::adim_dugme(),
+        FlashStep::WaitingForDrive => Res::string::adim_surucu(),
+        FlashStep::Copying(_) => Res::string::adim_kopyalaniyor(),
+        FlashStep::WaitingForBoard => Res::string::adim_kart_bekleniyor(),
+        FlashStep::Done(d) => return tr_fmt(Res::string::adim_guncellendi(), &[&d.fw_version]),
+    };
+    tr(r)
 }
 
 /// Profil uygulandı ama kaydedilemedi: bildirimdeki neden. Neden gelmediyse boş kalmaz.
 pub fn save_failed_reason(why: Option<String>) -> String {
     match why {
         Some(t) if !t.trim().is_empty() => t,
-        _ => "kart kaydetmeyi onaylamadı".to_string(),
+        _ => tr(Res::string::kayit_onaylanmadi()),
     }
 }
 
@@ -116,9 +115,9 @@ pub fn save_failed_reason(why: Option<String>) -> String {
 pub fn skipped_text(item: &DiffItem) -> Option<(String, String)> {
     let (name, why) = match item {
         DiffItem::Change { .. } => return None,
-        DiffItem::UnknownOnCard(n) => (n, "kartta yok".to_string()),
-        DiffItem::TypeMismatch(n) => (n, "tipi karttakinden farklı ya da değeri bozuk".to_string()),
-        DiffItem::UnreadOnCard(n) => (n, "kartın değeri okunamadı".to_string()),
+        DiffItem::UnknownOnCard(n) => (n, tr(Res::string::atla_kartta_yok())),
+        DiffItem::TypeMismatch(n) => (n, tr(Res::string::atla_tip())),
+        DiffItem::UnreadOnCard(n) => (n, tr(Res::string::atla_okunamadi())),
         DiffItem::OutOfRange {
             name,
             value,
@@ -126,7 +125,7 @@ pub fn skipped_text(item: &DiffItem) -> Option<(String, String)> {
             max,
         } => (
             name,
-            format!("{value}, kartın aralığı dışında ({min} … {max})"),
+            tr_fmt(Res::string::atla_aralik(), &[value, min, max]),
         ),
     };
     Some((name.clone(), why))

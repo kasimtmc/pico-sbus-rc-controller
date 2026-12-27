@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English UI texts; every key of values/strings.xml must be here too, with the same placeholders (test: ceviri_eksiksiz). -->
+<resources>
+    <string name="app_name">Pico RC</string>
+
+    <!-- Navigation -->
+    <string name="nav_durum">Status</string>
+    <string name="nav_ayarlar">Settings</string>
+    <string name="nav_profiller">Profiles</string>
+    <string name="nav_firmware">Firmware</string>
+    <string name="nav_cihaz">Device</string>
+
+    <!-- Connection strip -->
+    <string name="serit_yok">Board not found</string>
+    <string name="serit_yok_ipucu">Connect the board with a USB cable; it connects automatically once found.</string>
+    <string name="serit_baglaniyor">Connecting…</string>
+    <string name="serit_bagli">Connected: fw %1$s</string>
+    <string name="serit_port">Port: %1$s</string>
+    <string name="serit_diger">%1$d more boards found, only the first is used</string>
+    <string name="serit_izin_yok">No permission for the serial port</string>
+    <string name="serit_uyumsuz">Board found but not responding: %1$s</string>
+    <string name="serit_uyumsuz_ipucu">Only the Firmware page is available: update the board's firmware.</string>
+
+    <!-- Config mode band -->
+    <string name="ayar_bandi">Config mode: throttle locked</string>
+
+    <!-- Shared parts -->
+    <string name="parca_bos">—</string>
+    <string name="gosterge_us">%1$d µs</string>
+
+    <!-- Status page -->
+    <string name="baglan_bandi_yok">Connect the board via USB</string>
+    <string name="kutu_link">Link</string>
+    <string name="kutu_armed">Safety</string>
+    <string name="kutu_ayar">Mode</string>
+    <string name="kutu_kayit">Saved</string>
+    <string name="kutu_ayarlar">Loaded values</string>
+    <string name="durum_veri_bekleniyor">Waiting for board data…</string>
+    <string name="rozet_armed">ARMED</string>
+    <string name="rozet_armed_degil">Not armed</string>
+    <string name="rozet_ayar">In config mode</string>
+    <string name="rozet_ayar_degil">Config mode off</string>
+    <string name="rozet_kaydedilmemis">Unsaved changes</string>
+    <string name="rozet_kayitli">Changes saved</string>
+    <string name="rozet_varsayilan">Default settings loaded</string>
+    <string name="rozet_ozel">Saved settings loaded</string>
+    <string name="girisler">Inputs</string>
+    <string name="cikislar">Outputs</string>
+    <string name="direksiyon">Steering</string>
+    <string name="gaz">Throttle</string>
+    <string name="gimbal1">Gimbal 1</string>
+    <string name="gimbal2">Gimbal 2</string>
+    <string name="giris_satiri">%1$s · raw %2$d · %3$d µs</string>
+    <string name="mikrosaniye">%1$d µs</string>
+    <string name="kapali">off</string>
+    <string name="arac">Car lights</string>
+    <string name="grafik">Channels (last 10 s)</string>
+    <string name="grafik_kanal">C%1$d</string>
+    <string name="kanal_karti">%1$d</string>
+    <string name="saniye_birim">s</string>
+    <string name="grafik_bos">No channel selected to show.</string>
+    <string name="alt_satir">Loop (longest): %1$d µs · USB frame errors: %2$d</string>
+
+    <!-- Device page -->
+    <string name="kart_profiller">Profiles</string>
+    <string name="kart_surum">Version</string>
+    <string name="kart_guncelleme">Update</string>
+    <string name="kart_bilgi">Board info</string>
+    <string name="kart_eylemler">Actions</string>
+    <string name="kart_gorunum">Appearance</string>
+    <string name="cihaz_bagli_degil">Board not connected.</string>
+    <string name="cihaz_kart">Board</string>
+    <string name="cihaz_port">Port</string>
+    <string name="cihaz_firmware">Firmware</string>
+    <string name="cihaz_protokol">Protocol</string>
+    <string name="cihaz_parametre">Parameter count</string>
+    <string name="cihaz_acilis">Boot reason</string>
+    <string name="acilis_normal">Normal</string>
+    <string name="acilis_watchdog">Watchdog (unexpected restart)</string>
+    <string name="acilis_bilinmeyen">Unknown (%1$d)</string>
+    <string name="cihaz_cerceve">USB frame errors</string>
+    <string name="cihaz_dongu">Loop time (longest)</string>
+    <string name="cihaz_sbus">SBUS: good / bad bytes / frames</string>
+    <string name="deger_yok">—</string>
+    <string name="yeniden_baslat">Restart</string>
+    <string name="bootsel">Enter BOOTSEL</string>
+    <string name="yeniden_baslat_soru">Restart the board?</string>
+    <string name="yeniden_baslat_aciklama">The connection drops briefly; it reconnects when the board is back.</string>
+    <string name="bootsel_soru">Put the board into BOOTSEL mode?</string>
+    <string name="bootsel_aciklama">The board opens as a USB drive. The car will not work until firmware is uploaded or the board is plugged in again.</string>
+    <string name="vazgec">Cancel</string>
+    <string name="koyu_tema">Dark theme</string>
+    <string name="renk_kaynagi">Colour source</string>
+    <string name="renk_duvar">Wallpaper</string>
+    <string name="renk_sistem">System accent</string>
+    <string name="renk_uygulama">App</string>
+    <string name="renk_yok">not available on this desktop; using the app colour</string>
+
+    <!-- Settings page -->
+    <string name="ayar_kaydet">Save</string>
+    <string name="ayar_geri_al">Revert</string>
+    <string name="ayar_varsayilanlar">Defaults</string>
+    <string name="ayar_kaydedilmemis">The board has unsaved changes</string>
+    <string name="ayar_kaydedildi">Settings saved to the board.</string>
+    <string name="geri_al_soru">Return to the saved settings?</string>
+    <string name="geri_al_aciklama">Unsaved changes are undone and the values in the board's flash are sent again.</string>
+    <string name="geri_al_yeniden_baslat">The board will restart and load the settings from flash</string>
+    <string name="varsayilan_soru">Load the default settings?</string>
+    <string name="varsayilan_aciklama">All settings return to factory values. The settings in flash are not erased until you press "Save".</string>
+    <string name="tekrar_dene">Try again</string>
+    <string name="telemetri_notu">While the app is connected, it uses its own rate.</string>
+    <string name="varsayilana_don">Reset to default</string>
+    <string name="varsayilandan_farkli">Differs from default</string>
+    <string name="gecersiz_sayi">Enter a valid number</string>
+    <string name="gecersiz_renk">Enter a colour as #RRGGBB</string>
+    <string name="renk_sec">Pick colour</string>
+    <string name="tamam">OK</string>
+    <string name="kose_fl">Front left</string>
+    <string name="kose_fr">Front right</string>
+    <string name="kose_rl">Rear left</string>
+    <string name="kose_rr">Rear right</string>
+    <string name="kose_bos">No LEDs in this corner.</string>
+    <string name="cikis_soru">Unsaved changes</string>
+    <string name="cikis_aciklama">The board has unsaved changes. Save them, or return to the saved settings?</string>
+    <string name="cikis_aciklama_yeniden_baslat">The board has unsaved changes. Save them? If you choose "Discard changes", the board restarts and loads the settings from flash, because the saved values are not known.</string>
+    <string name="cikis_kaydet">Save</string>
+    <string name="cikis_at">Discard changes</string>
+
+    <!-- Strip during update and closing the window -->
+    <string name="serit_guncelleniyor">Updating firmware: %1$s</string>
+    <string name="serit_guncelleniyor_ipucu">Do not unplug the cable; it reconnects when the board restarts.</string>
+    <string name="kapat_guncelleme_soru">Firmware update in progress</string>
+    <string name="kapat_guncelleme_aciklama">If copying is interrupted, the board stays in BOOTSEL with half-written flash and can only be recovered with the BOOTSEL button. If you close the window anyway, the app waits in the background until the update finishes (at most two minutes).</string>
+    <string name="kapat_bekle">Wait</string>
+    <string name="kapat_yine_de">Close anyway</string>
+
+    <!-- Profiles page -->
+    <string name="profil_karttan_olustur">Create from board</string>
+    <string name="profil_ice_aktar">Import</string>
+    <string name="profil_bos">No profiles yet. Save one from the board's settings with "Create from board".</string>
+    <string name="profil_uygula">Apply to board</string>
+    <string name="profil_duzenle">Edit</string>
+    <string name="profil_adlandir">Rename</string>
+    <string name="profil_disa_aktar">Export</string>
+    <string name="profil_sil">Delete</string>
+    <string name="profil_ayni">same as the board</string>
+    <string name="profil_fark">%1$d differences</string>
+    <string name="profil_atlanir">%1$d parameters skipped</string>
+    <string name="profil_satir">Created: %1$s · fw %2$s</string>
+    <string name="profil_ad_soru">Profile name</string>
+    <string name="profil_ad_yeni">Type the new name</string>
+    <string name="profil_ad_var">A profile named "%1$s" already exists</string>
+    <string name="profil_sil_soru">Delete "%1$s"?</string>
+    <string name="profil_sil_aciklama">The profile file is deleted permanently; the board's settings do not change.</string>
+    <string name="profil_fark_baslik">Apply "%1$s" to the board?</string>
+    <string name="profil_fark_alan">Field</string>
+    <string name="profil_fark_degerler">Board → profile</string>
+    <string name="profil_fark_yok">Nothing to apply: the profile's values are already on the board.</string>
+    <string name="profil_atlananlar">Parameters to skip</string>
+    <string name="profil_fark_aciklama">The values are sent to the board and saved to flash.</string>
+    <string name="profil_uygulaniyor">Applying profile…</string>
+    <string name="profil_uygulandi">Profile applied and saved to the board (%1$d values).</string>
+    <string name="profil_kaydedilemedi">Profile applied but could not be saved: %1$s</string>
+    <string name="profil_ret_baslik">Some values could not be applied</string>
+    <string name="profil_ret_soru">The board rejected these values. Save the ones that were applied?</string>
+    <string name="profil_ret_kaydet">Save</string>
+    <string name="profil_ret_kaydetme">Don't save</string>
+    <string name="profil_ret_kaydedilmedi">The applied values were not saved; the saved settings load when the board restarts.</string>
+    <string name="profil_kaydedildi">The applied values were saved to the board.</string>
+    <string name="profil_iceri_alindi">"%1$s" imported.</string>
+    <string name="profil_disari_verildi">Profile saved: %1$s</string>
+    <string name="profil_duzenleniyor">Editing profile: %1$s</string>
+    <string name="profil_duzenle_aciklama">Values are written only to the profile file; they are not sent to the board.</string>
+    <string name="profil_kaydet">Save</string>
+    <string name="profil_degeri_yok">This profile has no editable parameters.</string>
+
+    <!-- Firmware page -->
+    <string name="fw_karttaki">Version on the board: fw %1$s</string>
+    <string name="fw_kart_yok">Board not connected: you can also update with the BOOTSEL button.</string>
+    <string name="fw_konusmuyor">Board not responding: %1$s</string>
+    <string name="fw_uf2_sec">Choose UF2</string>
+    <string name="fw_secilmedi">No file chosen yet.</string>
+    <string name="fw_gecerli">Valid UF2 file (%1$d KB)</string>
+    <string name="fw_guncelle">Update</string>
+    <string name="fw_onay_baslik">Update the firmware?</string>
+    <string name="fw_onay_metni">The board will restart. Keep the wheels off the ground.</string>
+    <string name="fw_armed">Car is armed!</string>
+    <string name="fw_ilerleme">Progress</string>
+    <string name="fw_basarisiz">Update failed</string>
+    <string name="fw_yuklendi_uyumsuz">Firmware uploaded, but the board cannot talk to this app</string>
+    <!-- Parameter labels (src/model/catalog.rs) -->
+    <string name="p_switch_low">Low threshold</string>
+    <string name="p_arm_channel">Arm switch channel</string>
+    <string name="p_link_frames">Frames needed for link</string>
+    <string name="p_telemetry_rate">Status send rate</string>
+    <string name="p_min">Shortest pulse</string>
+    <string name="p_max">Longest pulse</string>
+    <string name="p_enabled">Enabled</string>
+    <string name="p_failsafe_ms">Failsafe delay</string>
+    <string name="p_fan_duty">Fan power</string>
+    <string name="p_lights_channel">Headlight channel</string>
+    <string name="p_color_white">Headlight colour</string>
+    <string name="p_color_brake">Brake light colour</string>
+    <string name="p_rev_pct">Reverse throttle limit</string>
+    <string name="p_fwd_pct">Forward throttle limit</string>
+    <string name="p_channel">Channel</string>
+    <string name="p_arm_deadband">Arming deadband</string>
+    <string name="p_trim">Centre (trim)</string>
+    <string name="p_color_park">Parking light colour</string>
+    <string name="p_brightness">Brightness</string>
+    <string name="p_count_rr">Rear right LED count</string>
+    <string name="p_count_fr">Front right LED count</string>
+    <string name="p_turn_channel">Turn signal channel</string>
+    <string name="p_color_amber">Turn signal colour</string>
+    <string name="p_blink_ms">Turn signal blink time</string>
+    <string name="p_count_rl">Rear left LED count</string>
+    <string name="p_count_fl">Front left LED count</string>
+    <string name="p_reverse">Reverse direction</string>
+    <string name="p_switch_high">High threshold</string>
+    <string name="g_direksiyon">Steering</string>
+    <string name="g_gaz">Throttle</string>
+    <string name="g_gimbal1">Gimbal 1</string>
+    <string name="g_gimbal2">Gimbal 2</string>
+    <string name="g_guvenlik">Safety</string>
+    <string name="g_anahtarlar">Switches</string>
+    <string name="g_isiklar">Lights</string>
+    <string name="g_koseled">Corner LEDs</string>
+    <string name="g_fan">Fan</string>
+    <string name="g_telemetri">Telemetry</string>
+    <string name="g_diger">Other</string>
+    <string name="kanal_n">Channel %1$d</string>
+    <string name="kanal_yok">None</string>
+    <string name="rol_lamba">Lamp</string>
+    <string name="rol_sinyal">Signal</string>
+    <string name="rol_ikisi">Both</string>
+    <string name="led_rol_etiket">%1$s LED %2$d</string>
+    <!-- Error and status texts (src/model/text.rs) -->
+    <string name="nack_armed">Car is moving: centre the throttle</string>
+    <string name="nack_invalid_combo">This value conflicts with other settings (e.g. min greater than max)</string>
+    <string name="nack_out_of_range">Value out of range</string>
+    <string name="nack_flash_fail">Could not write to flash</string>
+    <string name="nack_not_in_config">Could not enter config mode</string>
+    <string name="nack_unknown_msg">The board does not recognise this request</string>
+    <string name="nack_bad_len">The board could not read the request (bad length)</string>
+    <string name="nack_bad_id">The board does not recognise this parameter</string>
+    <string name="nack_other">The board rejected the request (code %1$d)</string>
+    <string name="izin_ipucu">On Linux, add your user to the serial port group (Debian/Ubuntu: dialout, Arch: uucp): sudo usermod -aG dialout $USER, then log out and back in.</string>
+    <string name="hata_gc">I/O error: %1$s</string>
+    <string name="hata_seri">Serial port error: %1$s</string>
+    <string name="hata_zaman_asimi">The board did not respond (timeout)</string>
+    <string name="hata_koptu">Lost connection to the board</string>
+    <string name="hata_beklenmeyen">Unexpected reply from the board</string>
+    <string name="hata_protokol">The board's protocol version (%1$d.x) is incompatible with this app's (%2$d.x): update the firmware or the app</string>
+    <string name="hata_uf2">Invalid UF2 file: %1$s</string>
+    <string name="hata_yukleme_protokol">Upload done and the board is back, but the protocol is incompatible: board %1$d.x, this app %2$d.x; update the app or the firmware</string>
+    <string name="alici_yok">No receiver signal</string>
+    <string name="alici_bagli">Connected</string>
+    <string name="alici_failsafe">Failsafe: signal lost</string>
+    <string name="alici_bilinmeyen">Unknown state</string>
+    <string name="adim_denetleniyor">Checking UF2</string>
+    <string name="adim_bootsel">Entering BOOTSEL</string>
+    <string name="adim_bootsel_1200">Entering BOOTSEL (1200 baud)</string>
+    <string name="adim_dugme">Hold BOOTSEL and plug in the board (30 s)</string>
+    <string name="adim_surucu">Waiting for the RP2350 drive</string>
+    <string name="adim_kopyalaniyor">Copying</string>
+    <string name="adim_kart_bekleniyor">Waiting for the board</string>
+    <string name="adim_guncellendi">Updated: fw %1$s</string>
+    <string name="kayit_onaylanmadi">the board did not confirm the save</string>
+    <string name="atla_kartta_yok">not on the board</string>
+    <string name="atla_tip">type differs from the board's or the value is corrupt</string>
+    <string name="atla_okunamadi">the board's value could not be read</string>
+    <string name="atla_aralik">%1$d, outside the board's range (%2$d … %3$d)</string>
+    <!-- Value, profile and connection texts -->
+    <string name="deger_acik">on</string>
+    <string name="deger_kapali">off</string>
+    <string name="profil_gecersiz">Invalid profile: %1$s</string>
+    <string name="profil_surum_desteklenmiyor">Unsupported profile version: %1$s</string>
+    <string name="profil_surum_okunamadi">Could not read the profile version</string>
+    <string name="profil_ad_bos">Profile name cannot be empty</string>
+    <string name="dosya_okunamadi">Could not read %1$s: %2$s</string>
+    <string name="profil_koptu">Connection lost: the profile was only partly applied and not saved</string>
+    <!-- Language menu; language names in their own spelling -->
+    <string name="dil">Language</string>
+    <string name="dil_tr">Türkçe</string>
+    <string name="dil_en">English</string>
+</resources>

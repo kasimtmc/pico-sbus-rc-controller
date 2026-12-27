@@ -23,6 +23,7 @@ pub use status_page::StatusPage;
 pub use status_page::sbus_to_us;
 
 use crate::conn::{Command, Manager, ManagerHandle, SerialDevices};
+use crate::i18n::{self, Lang, LangCtl, LocalLang};
 use crate::model::profile::ProfileStore;
 use crate::model::settings;
 use crate::model::settings::ColorSource;
@@ -111,6 +112,51 @@ pub fn AppWindowContent(
         let path = config.settings_path.clone();
         remember(mutable_state_of(settings::load_color(&path)))
     };
+    // Dil de ayar dosyasından; yoksa sistemin dili. Kaynak ortamı bu dille sağlanır.
+    let lang = {
+        let path = config.settings_path.clone();
+        remember(mutable_state_of(
+            settings::load_lang(&path).unwrap_or_else(i18n::system_lang),
+        ))
+    };
+    let current = lang.get();
+    i18n::set_current(current);
+    let env = remember_keyed(current, move || {
+        KompozEnvironment::new(move || {
+            let mut e = kompoz::resources::default_remember_environment();
+            e.language = LanguageQualifier::new(current.code());
+            e.region = RegionQualifier::new("");
+            e
+        })
+    });
+    let set_lang: Rc<dyn Fn(Lang)> = {
+        let (l, path) = (lang.clone(), config.settings_path.clone());
+        remember(move || {
+            Rc::new(move |v: Lang| {
+                i18n::set_current(v);
+                l.set(v);
+                if let Err(e) = settings::save_lang(&path, v) {
+                    eprintln!("pico-rc: dil kaydedilemedi ({}): {e}", path.display());
+                }
+            }) as Rc<dyn Fn(Lang)>
+        })
+    };
+    let ctl = LangCtl { lang: current, set: set_lang };
+    KompozitionLocalProvider(
+        &[LocalKompozEnvironment.provides(env), LocalLang.provides(ctl)],
+        move || AppThemed(handle.clone(), config.clone(), close.clone(), dark.clone(), source.clone()),
+    );
+}
+
+/// Temalı pencere içeriği: kabuk, tema ve renk seçimleriyle.
+#[kompozable]
+fn AppThemed(
+    handle: Arc<ManagerHandle>,
+    config: AppConfig,
+    close: Option<CloseRequest>,
+    dark: MutableState<bool>,
+    source: MutableState<ColorSource>,
+) {
     AppTheme(dark.get(), source.get(), move || {
         Surface(
             modifier = Modifier.fill_max_size(),

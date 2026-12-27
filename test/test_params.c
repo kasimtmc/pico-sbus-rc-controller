@@ -4,11 +4,11 @@
 #include "check.h"
 #include "params.h"
 
-static void test_count_is_75(void) {
-    CHECK_EQ(param_count(), 75);
+static void test_count_is_76(void) {
+    CHECK_EQ(param_count(), 76);
     param_desc_t d;
     CHECK(param_desc(74, &d));
-    CHECK(!param_desc(75, &d));
+    CHECK(!param_desc(76, &d));
 }
 
 static void test_ids_unique_and_names_unique(void) {
@@ -66,9 +66,9 @@ static void test_set_out_of_range(void) {
 static void test_set_unknown_id(void) {
     settings_t s; settings_defaults(&s);
     int32_t v;
-    CHECK_EQ(param_set(&s, 7, 0), PARAM_BAD_ID);
-    CHECK_EQ(param_set_raw(&s, 7, 0), PARAM_BAD_ID);
-    CHECK(!param_get(&s, 7, &v));
+    CHECK_EQ(param_set(&s, 8, 0), PARAM_BAD_ID);
+    CHECK_EQ(param_set_raw(&s, 8, 0), PARAM_BAD_ID);
+    CHECK(!param_get(&s, 8, &v));
     CHECK(!param_get(&s, 132, &v));
 }
 
@@ -150,6 +150,7 @@ static const golden_t golden[] = {
     {  4, PT_U8,   "ch.turn",                   0, 15},
     {  5, PT_U8,   "ch.gimbal1",                0, 15},
     {  6, PT_U8,   "ch.gimbal2",                0, 15},
+    {  7, PT_U8,   "ch.arm",                    0, 16},
     { 10, PT_I16,  "steer.trim",             -500, 500},
     { 11, PT_U16,  "steer.min",              1000, 2000},
     { 12, PT_U16,  "steer.max",              1000, 2000},
@@ -222,7 +223,7 @@ static const golden_t golden[] = {
 };
 
 static void test_golden_param_table(void) {
-    CHECK_EQ(sizeof golden / sizeof golden[0], 75);
+    CHECK_EQ(sizeof golden / sizeof golden[0], 76);
     CHECK_EQ(param_count(), sizeof golden / sizeof golden[0]);
     for (uint16_t i = 0; i < sizeof golden / sizeof golden[0]; i++) {
         param_desc_t d;
@@ -238,7 +239,7 @@ static void test_golden_param_table(void) {
 }
 
 int main(void) {
-    RUN(test_count_is_75);
+    RUN(test_count_is_76);
     RUN(test_ids_unique_and_names_unique);
     RUN(test_desc_defaults_match_settings);
     RUN(test_get_set_roundtrip);

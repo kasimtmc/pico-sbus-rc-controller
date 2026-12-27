@@ -7,11 +7,13 @@
 use super::channels::ChannelStrip;
 use super::led_editor::LedEditor;
 use super::parts::{SectionCard, NARROW_DP};
+use super::status_page::{banner_of, ConnectBanner};
 use super::theme;
 use super::widgets::{field_spec, FieldCtx, ParamField};
 use crate::conn::{Command, ConnState, Event, ManagerHandle, Page};
+use crate::i18n::{Lang, LocalLang};
 use crate::model::card::CardParams;
-use crate::model::catalog::{entry, group_title, Group, Widget};
+use crate::model::catalog::{entry, group_title, Group, Widget, FIRMWARE_NAMES};
 use crate::Res;
 use kompoz::prelude::*;
 use kompoz::Icons;
@@ -59,6 +61,23 @@ pub fn grouped(card: &CardParams) -> Vec<(Group, Vec<ParamDesc>)> {
             // Kanal seçicisi kartın başında; gerisi kartın sırasıyla (kararlı sıralama).
             ds.sort_by_key(|d| entry(&d.name).map(|e| e.widget) != Some(Widget::ChannelPicker));
             (!ds.is_empty()).then_some((g, ds))
+        })
+        .collect()
+}
+
+/// Kart bağlı değilken çizilen iskeletin grupları: firmware adları katalog grup sırasıyla, kanal
+/// seçicisi başta; köşe LED rolleri (LED düzenleyicisinin işi) ve boş gruplar yok.
+pub fn skeleton_groups() -> Vec<(Group, Vec<&'static str>)> {
+    GROUP_ORDER
+        .iter()
+        .filter_map(|&g| {
+            let mut ns: Vec<&'static str> = FIRMWARE_NAMES
+                .iter()
+                .copied()
+                .filter(|n| !n.starts_with("led.role.") && group_of(n) == g)
+                .collect();
+            ns.sort_by_key(|n| entry(n).map(|e| e.widget) != Some(Widget::ChannelPicker));
+            (!ns.is_empty()).then_some((g, ns))
         })
         .collect()
 }
@@ -236,7 +255,7 @@ pub fn SettingsPage(
     ui: SettingsUi,
 ) {
     let ConnState::Connected(c) = conn.clone() else {
-        Text(string_resource(Res::string::cihaz_bagli_degil()));
+        SettingsSkeleton(conn.clone());
         return;
     };
     let mut ask = remember(mutable_state_of(Ask::None));
@@ -304,6 +323,8 @@ pub fn SettingsPage(
                                 .test_tag("kaydedilmemis-uyari"),
                         );
                     }
+                    Spacer(modifier = Modifier.weight(1.0));
+                    LanguageMenu();
                 },
             );
             if let Some(m) = message.clone() {
@@ -428,6 +449,176 @@ pub fn SettingsPage(
             text = Some(Rc::new(move || Text(text.clone()))),
         );
     }
+}
+
+/// Kart bağlı değilken Durum gibi iskelet: sebep bandı, kanal şeridi, kapalı düğmeler ve grup
+/// kartlarında yalnız alan adları (değer "—"; alan etiketi `iskelet-<ad>`). Değer gösterilmez.
+#[kompozable]
+fn SettingsSkeleton(conn: ConnState) {
+    let groups = skeleton_groups();
+    let wide: Vec<bool> = groups
+        .iter()
+        .map(|(g, ns)| {
+            *g == Group::KoseLed
+                || ns.iter().any(|n| entry(n).is_some_and(|e| e.widget == Widget::Color))
+        })
+        .collect();
+    let (main, note, tone) = banner_of(&conn);
+    let scroll = remember_scroll_state();
+    Column(
+        modifier = Modifier.fill_max_size(),
+        vertical_arrangement = Arrangement::spaced_by(8.dp()),
+        content = {
+            ChannelStrip(None);
+            ConnectBanner(main.clone(), note.clone(), tone);
+            Row(
+                modifier = Modifier.fill_max_width(),
+                horizontal_arrangement = Arrangement::spaced_by(12.dp()),
+                vertical_alignment = Alignment::CenterVertically,
+                content = {
+                    Button(
+                        on_click = {},
+                        enabled = false,
+                        modifier = Modifier.test_tag("kaydet"),
+                        content = { Text(string_resource(Res::string::ayar_kaydet())) },
+                    );
+                    OutlinedButton(
+                        on_click = {},
+                        enabled = false,
+                        modifier = Modifier.test_tag("geri-al"),
+                        content = { Text(string_resource(Res::string::ayar_geri_al())) },
+                    );
+                    OutlinedButton(
+                        on_click = {},
+                        enabled = false,
+                        modifier = Modifier.test_tag("varsayilanlar"),
+                        content = { Text(string_resource(Res::string::ayar_varsayilanlar())) },
+                    );
+                    Spacer(modifier = Modifier.weight(1.0));
+                    LanguageMenu();
+                },
+            );
+            let (groups, wide) = (groups.clone(), wide.clone());
+            BoxWithConstraints(
+                modifier = Modifier.fill_max_width().weight(1.0),
+                content = move |scope: &BoxWithConstraintsScope| {
+                    let runs = column_runs(&wide, scope.max_width().0 >= NARROW_DP);
+                    let groups = groups.clone();
+                    Column(
+                        modifier = Modifier.fill_max_size().vertical_scroll(&scroll),
+                        vertical_arrangement = Arrangement::spaced_by(16.dp()),
+                        content = {
+                            for run in runs.clone() {
+                                Row(
+                                    modifier = Modifier.fill_max_width(),
+                                    horizontal_arrangement = Arrangement::spaced_by(16.dp()),
+                                    content = {
+                                        for col in run.clone() {
+                                            Column(
+                                                modifier = Modifier.weight(1.0),
+                                                vertical_arrangement =
+                                                    Arrangement::spaced_by(16.dp()),
+                                                content = {
+                                                    for i in col.clone() {
+                                                        let (g, ns) = groups[i].clone();
+                                                        SkeletonCard(g, ns);
+                                                    }
+                                                },
+                                            );
+                                        }
+                                    },
+                                );
+                            }
+                        },
+                    );
+                },
+            );
+        },
+    );
+}
+
+/// Sağ üstteki dil menüsü: dil simgesi ve şu anki dilin adı; açılınca Türkçe / English
+/// (etiketler `dil-menusu`, `dil-tr`, `dil-en`). Seçim hemen uygulanır ve kaydedilir.
+#[kompozable]
+fn LanguageMenu() {
+    let ctl = LocalLang.current();
+    let mut open = remember(mutable_state_of(false));
+    Box(content = {
+        TextButton(
+            on_click = open = true,
+            modifier = Modifier.test_tag("dil-menusu"),
+            content = {
+                VectorIcon(
+                    Icons::Filled::Language(),
+                    Some(string_resource(Res::string::dil())),
+                );
+                Spacer(modifier = Modifier.width(6.dp()));
+                Text(ctl.lang.native_name());
+                VectorIcon(Icons::Filled::ArrowDropDown(), None);
+            },
+        );
+        DropdownMenu(
+            expanded = open,
+            on_dismiss_request = open = false,
+            content = {
+                for l in [Lang::Tr, Lang::En] {
+                    let set = ctl.set.clone();
+                    let current = ctl.lang;
+                    DropdownMenuItem(
+                        text = { Text(l.native_name()) },
+                        on_click = {
+                            open = false;
+                            if l != current {
+                                set(l);
+                            }
+                        },
+                        modifier = Modifier.test_tag(format!("dil-{}", l.code())),
+                    );
+                }
+            },
+        );
+    });
+}
+
+/// İskelet grup kartı: başlık ve alan adları, değer yerine "—".
+#[kompozable]
+fn SkeletonCard(group: Group, names: Vec<&'static str>) {
+    Box(
+        modifier = Modifier.fill_max_width().test_tag(group_tag(group)),
+        content = {
+            SectionCard(
+                group_title(group).to_string(),
+                group_icon(group),
+                "grup-baslik",
+                None,
+                {
+                    let names = names.clone();
+                    move || {
+                        for n in names.clone() {
+                            let label = entry(n).map_or_else(|| n.to_string(), |e| e.label());
+                            Row(
+                                modifier = Modifier.fill_max_width().height(40.dp()),
+                                horizontal_arrangement = Arrangement::spaced_by(12.dp()),
+                                vertical_alignment = Alignment::CenterVertically,
+                                content = {
+                                    Text(
+                                        label,
+                                        modifier = Modifier.width(220.dp()),
+                                        style = MaterialTheme::typography().body_medium,
+                                    );
+                                    Text(
+                                        "—",
+                                        color = MaterialTheme::color_scheme().on_surface_variant,
+                                        modifier = Modifier.test_tag(format!("iskelet-{n}")),
+                                    );
+                                },
+                            );
+                        }
+                    }
+                },
+            );
+        },
+    );
 }
 
 /// Ayar moduna girilemedi: sayfanın üstünde kırmızı bant ve "Tekrar dene".
@@ -704,6 +895,17 @@ mod tests {
     #[test]
     fn onaysiz_deger_varken_soru() {
         assert!(!needs_leave_question(&ConnState::NotFound, None, true));
+    }
+
+    #[test]
+    fn iskelet_gruplari() {
+        let g = skeleton_groups();
+        let order: Vec<Group> = g.iter().map(|(g, _)| *g).collect();
+        assert_eq!(order, GROUP_ORDER[..GROUP_ORDER.len() - 1]); // Diğer boş
+        let of = |grp: Group| g.iter().find(|(x, _)| *x == grp).unwrap().1.clone();
+        assert_eq!(of(Group::Guvenlik)[0], "ch.arm");
+        assert_eq!(of(Group::Isiklar)[..2], ["ch.lights", "ch.turn"]);
+        assert_eq!(of(Group::KoseLed).len(), 4); // yalnız LED sayıları
     }
 
     #[test]

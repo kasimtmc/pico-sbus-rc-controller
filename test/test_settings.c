@@ -8,6 +8,8 @@ static void test_defaults_match_config(void) {
     settings_t s; settings_defaults(&s);
     CHECK_EQ(s.ch.steer, CH_STEER);
     CHECK_EQ(s.ch.gimbal2, CH_GIMBAL2);
+    CHECK_EQ(s.ch.arm, CH_ARM);
+    CHECK_EQ(CH_ARM, CH_NONE);
     CHECK_EQ(s.steer.max_us, STEER_MAX_US);
     CHECK_EQ(s.led_brightness, LED_BRIGHTNESS_PCT);
     CHECK_EQ(s.led_count[0], 1);
@@ -34,6 +36,7 @@ static void test_validate_rejects(void) {
     REJECT(c.thr_fwd_pct = 101);
     REJECT(c.switch_low_us = 1800);
     REJECT(c.ch.throttle = 16);
+    REJECT(c.ch.arm = 17);
     REJECT(c.led_count[2] = 9);
     REJECT(c.failsafe_ms = 10);
     REJECT(c.link_frames = 0);

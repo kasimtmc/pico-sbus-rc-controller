@@ -387,6 +387,88 @@ static void test_reversed_and_limited_throttle_still_arms(void) {
 }
 
 /* Flash yazımından sonra bağlantı yeniden onaylanmalı: link_frames geçerli paket gelene kadar FAILSAFE. */
+/* Arm anahtarı: ch.arm atanınca kilit yalnız anahtar üst konumdayken ve gaz nötrdeyken açılır. */
+#define ARM_CH 9
+static sbus_frame_t frame_sw(uint16_t thr, uint16_t sw) {
+    sbus_frame_t f = frame(RAW_MID, thr);
+    f.ch[ARM_CH] = sw;
+    return f;
+}
+
+static void test_arm_switch_default_none_keeps_auto_arm(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    CHECK_EQ(cfg.ch.arm, CH_NONE);
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame_sw(RAW_MID, RAW_MIN); /* başka kanaldaki alt konum etkisiz */
+    feed(&s, &f, 0, &cfg);
+    control_update(&s, 0, &cfg, false);
+    CHECK(s.armed);
+}
+
+static void test_arm_switch_off_blocks_arming(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    cfg.ch.arm = ARM_CH;
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame_sw(RAW_MID, RAW_MIN);
+    feed(&s, &f, 0, &cfg);
+    control_out_t o = control_update(&s, 0, &cfg, false);
+    CHECK(!s.armed);
+    CHECK_EQ(o.throttle_us, 1500);
+    f = frame_sw(RAW_MID, RAW_MID); /* orta konum da kapalı sayılır */
+    control_on_frame(&s, &f, 10, &cfg);
+    control_update(&s, 10, &cfg, false);
+    CHECK(!s.armed);
+}
+
+static void test_arm_switch_on_arms_at_neutral(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    cfg.ch.arm = ARM_CH;
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame_sw(RAW_MID, RAW_MAX);
+    feed(&s, &f, 0, &cfg);
+    control_update(&s, 0, &cfg, false);
+    CHECK(s.armed);
+    f = frame_sw(RAW_MAX, RAW_MAX);
+    control_on_frame(&s, &f, 10, &cfg);
+    CHECK_EQ(control_update(&s, 10, &cfg, false).throttle_us, 2000);
+}
+
+static void test_arm_switch_on_with_throttle_held_does_not_arm(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    cfg.ch.arm = ARM_CH;
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame_sw(RAW_MAX, RAW_MIN);
+    feed(&s, &f, 0, &cfg);
+    control_update(&s, 0, &cfg, false);
+    f = frame_sw(RAW_MAX, RAW_MAX); /* gaz açıkken anahtar çevrilir: araç fırlamamalı */
+    control_on_frame(&s, &f, 10, &cfg);
+    control_out_t o = control_update(&s, 10, &cfg, false);
+    CHECK(!s.armed);
+    CHECK_EQ(o.throttle_us, 1500);
+    f = frame_sw(RAW_MID, RAW_MAX); /* gaz nötre gelince açılır */
+    control_on_frame(&s, &f, 20, &cfg);
+    control_update(&s, 20, &cfg, false);
+    CHECK(s.armed);
+}
+
+static void test_arm_switch_off_disarms_immediately(void) {
+    settings_t cfg; settings_defaults(&cfg);
+    cfg.ch.arm = ARM_CH;
+    control_state_t s; control_init(&s);
+    sbus_frame_t f = frame_sw(RAW_MID, RAW_MAX);
+    feed(&s, &f, 0, &cfg);
+    control_update(&s, 0, &cfg, false);
+    CHECK(s.armed);
+    f = frame_sw(RAW_MAX, RAW_MID); /* gaz açıkken anahtar indirilir */
+    control_on_frame(&s, &f, 10, &cfg);
+    control_out_t o = control_update(&s, 10, &cfg, false);
+    CHECK(!s.armed);
+    CHECK_EQ(o.throttle_us, 1500);
+    f = frame_sw(RAW_MAX, RAW_MAX); /* yeniden açılınca da önce nötr gerekir */
+    control_on_frame(&s, &f, 20, &cfg);
+    CHECK_EQ(control_update(&s, 20, &cfg, false).throttle_us, 1500);
+}
+
 static void test_relink_requires_fresh_confirm_frames(void) {
     settings_t cfg; settings_defaults(&cfg);
     control_state_t s; control_init(&s);
@@ -439,5 +521,10 @@ int main(void) {
     RUN(test_offset_min_centred_stick_does_not_arm);
     RUN(test_reversed_and_limited_throttle_still_arms);
     RUN(test_relink_requires_fresh_confirm_frames);
+    RUN(test_arm_switch_default_none_keeps_auto_arm);
+    RUN(test_arm_switch_off_blocks_arming);
+    RUN(test_arm_switch_on_arms_at_neutral);
+    RUN(test_arm_switch_on_with_throttle_held_does_not_arm);
+    RUN(test_arm_switch_off_disarms_immediately);
     return TEST_RESULT();
 }

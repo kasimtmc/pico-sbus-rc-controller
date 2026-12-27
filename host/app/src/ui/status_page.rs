@@ -57,7 +57,7 @@ pub fn StatusPage(conn: ConnState, status: Option<Status>) {
 }
 
 /// Bant metni: ana sebep, varsa not, ve ton. Metinler bağlantı şeridiyle aynı kaynaktan.
-fn banner_of(conn: &ConnState) -> (String, Option<String>, Tone) {
+pub(super) fn banner_of(conn: &ConnState) -> (String, Option<String>, Tone) {
     match conn {
         ConnState::NotFound => (
             string_resource(Res::string::baglan_bandi_yok()),
@@ -90,7 +90,7 @@ fn banner_of(conn: &ConnState) -> (String, Option<String>, Tone) {
 
 /// İskelet bandı: etiket `durum-iskelet` (bant), sebep metni `baglan-bandi`.
 #[kompozable]
-fn ConnectBanner(main: String, note: Option<String>, tone: Tone) {
+pub(super) fn ConnectBanner(main: String, note: Option<String>, tone: Tone) {
     Row(
         modifier = Modifier
             .fill_max_width()

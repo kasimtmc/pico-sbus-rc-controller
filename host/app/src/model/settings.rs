@@ -1,7 +1,8 @@
-//! Uygulamanın kendi ayarları (kart ayarları değil): tema ve renk kaynağı.
+//! Uygulamanın kendi ayarları (kart ayarları değil): tema, renk kaynağı ve dil.
 //! Dosya: `dirs::config_dir()/pico-rc/ayarlar.json`, biçim
-//! `{"tema": "koyu"|"acik", "renk": "duvar"|"sistem"|"uygulama"}`.
+//! `{"tema": "koyu"|"acik", "renk": "duvar"|"sistem"|"uygulama", "dil": "tr"|"en"}`.
 
+use crate::i18n::Lang;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -11,6 +12,8 @@ struct AppSettings {
     tema: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     renk: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dil: Option<String>,
 }
 
 /// Renklerin nereden geldiği.
@@ -61,6 +64,7 @@ fn read(path: &Path) -> AppSettings {
     AppSettings {
         tema: field("tema"),
         renk: field("renk"),
+        dil: field("dil"),
     }
 }
 
@@ -91,6 +95,18 @@ pub fn save_color(path: &Path, c: ColorSource) -> std::io::Result<()> {
 pub fn save_dark(path: &Path, dark: bool) -> std::io::Result<()> {
     let mut s = read(path);
     s.tema = Some(if dark { DARK } else { LIGHT }.to_string());
+    write(path, &s)
+}
+
+/// Kayıtlı dil; yoksa ya da bilinmiyorsa `None` (sistem dili kullanılır).
+pub fn load_lang(path: &Path) -> Option<Lang> {
+    read(path).dil.as_deref().and_then(Lang::from_code)
+}
+
+/// Dil seçimini yazar; öteki alanları korur.
+pub fn save_lang(path: &Path, lang: Lang) -> std::io::Result<()> {
+    let mut s = read(path);
+    s.dil = Some(lang.code().to_string());
     write(path, &s)
 }
 
@@ -182,6 +198,24 @@ mod tests {
         std::fs::write(&p, r#"{"tema":true,"renk":"sistem"}"#).unwrap();
         assert_eq!(load_color(&p), ColorSource::System);
         assert_eq!(load_dark(&p), None);
+    }
+
+    #[test]
+    fn dil_gidip_gelir_oteki_alanlar_korunur() {
+        use crate::i18n::Lang;
+        let p = temp("dil");
+        assert_eq!(load_lang(&p), None);
+        save_dark(&p, true).unwrap();
+        save_lang(&p, Lang::En).unwrap();
+        assert_eq!(load_lang(&p), Some(Lang::En));
+        assert_eq!(load_dark(&p), Some(true));
+        save_color(&p, ColorSource::App).unwrap();
+        assert_eq!(load_lang(&p), Some(Lang::En));
+        save_lang(&p, Lang::Tr).unwrap();
+        assert_eq!(load_lang(&p), Some(Lang::Tr));
+        assert_eq!(load_color(&p), ColorSource::App);
+        std::fs::write(&p, r#"{"dil":"de"}"#).unwrap();
+        assert_eq!(load_lang(&p), None);
     }
 
     #[test]

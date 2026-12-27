@@ -205,14 +205,14 @@ pub fn PartsProbe() {
         "t1",
         icon.clone(),
         "Link".to_string(),
-        "Bağlı".to_string(),
+        "OK".to_string(),
         Some(super::theme::ok()),
     );
     StatTile(
         "t2",
         icon.clone(),
         "Link".to_string(),
-        "Bağlı".to_string(),
+        "OK".to_string(),
         None,
     );
     ArcGauge("g1", "Direksiyon".to_string(), Some(1500));

@@ -35,7 +35,7 @@ information in English.*
 |---|---|
 | Power-up | Servo and ESC get 1500 µs (neutral) first thing |
 | Link | Established after 3 consecutive valid frames |
-| Arming lock | The ESC gets 1500 µs until the throttle stick is seen at neutral (±50 µs); the same rule applies when the signal drops and comes back |
+| Arming lock | The ESC gets 1500 µs until the throttle stick is seen at neutral (±50 µs); the same rule applies when the signal drops and comes back. Optional arm switch (`ch.arm`): when assigned, the lock opens only while the switch is in its upper position and closes at once when it drops |
 | Failsafe | No valid frame for 100 ms, or the failsafe bit set: throttle 1500 µs, steering and gimbal centred, hazard lights on |
 | Hang | If the main loop stalls for 100 ms the watchdog resets the board; PWM stops and the ESC falls back to its own failsafe |
 
@@ -202,6 +202,7 @@ Parameter names:
 | Name | What |
 |---|---|
 | `ch.steer`, `ch.throttle`, `ch.lights`, `ch.turn`, `ch.gimbal1`, `ch.gimbal2` | Channel assignments (0–15, CH1 = 0) |
+| `ch.arm` | Arm switch channel (0–15; 16 = none, the default). When assigned, arming needs the value above `switch.high` |
 | `steer.*`, `thr.*` | `trim`, `min`, `max`, `reverse`; throttle also `fwd_pct`, `rev_pct` (0–100) |
 | `gimbal1.*`, `gimbal2.*` | `enabled`, `trim`, `min`, `max`, `reverse` |
 | `safety.arm_deadband`, `safety.failsafe_ms`, `safety.link_frames` | Arming deadband, failsafe time, frames needed for link |
@@ -242,17 +243,17 @@ never waits, so the control loop never stalls even if the port is left open and 
 
 `pico-rc` offers what `picoctl` does through a windowed interface (Linux and Windows; the UI is
 written with [KompozR](https://github.com/kasimtmc/KompozR), and the connection is USB only).
-It has five pages (the UI text is Turkish):
+It has five pages, in Turkish or English (chosen from the menu at the top right of the Settings
+page; on first start the system language is used):
 
-- **Durum** (Status): live status, shown as cards. With no board attached the dashboard is a
-  dimmed skeleton, with a "Kartı USB ile bağla" (connect the board by USB) banner on top.
-- **Ayarlar** (Settings): parameters are changed on grouped screens; **Kaydet** (Save) writes
-  to flash.
-- **Profiller** (Profiles): creates a profile from the board's settings ("Karttan oluştur");
-  import/export, edit, rename, delete and "Karta uygula" (apply to board, shows the diff
-  first).
-- **Firmware:** button-free update: pick a `.uf2` file and press "Güncelle".
-- **Cihaz** (Device): the board's version, port and details; reboot, BOOTSEL, dark theme and colour source.
+- **Status:** live status, shown as cards. With no board attached the dashboard is a
+  dimmed skeleton, with a "Connect the board via USB" banner on top.
+- **Settings:** parameters are changed on grouped screens; **Save** writes to flash. With no
+  board attached the page shows the same cards as a skeleton.
+- **Profiles:** creates a profile from the board's settings ("Create from board");
+  import/export, edit, rename, delete and "Apply to board" (shows the diff first).
+- **Firmware:** button-free update: pick a `.uf2` file and press "Update".
+- **Device:** the board's version, port and details; reboot, BOOTSEL, dark theme and colour source.
 
 ![Status page with no board](docs/ekran/durum-iskelet.png)
 

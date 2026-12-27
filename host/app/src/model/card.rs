@@ -1,5 +1,8 @@
 //! Karttan okunan parametreler ve değerlerin metin biçimi.
 
+use crate::i18n::{tr, tr_in, Lang};
+use crate::Res;
+use kompoz::resources::StringResource;
 use picolink::{ParamDesc, ParamType};
 use std::collections::HashMap;
 
@@ -19,10 +22,15 @@ impl CardParams {
     }
 }
 
-/// Değerin arayüzdeki metni: bool → "açık"/"kapalı", rgb → `#RRGGBB`, diğerleri ondalık.
+/// Değerin arayüzdeki metni: bool → açık/kapalı (şu anki dilde), rgb → `#RRGGBB`, diğerleri
+/// ondalık.
 pub fn format_value(ty: ParamType, v: i32) -> String {
     match ty {
-        ParamType::Bool => if v != 0 { "açık" } else { "kapalı" }.to_string(),
+        ParamType::Bool => tr(if v != 0 {
+            Res::string::deger_acik()
+        } else {
+            Res::string::deger_kapali()
+        }),
         ParamType::Rgb => format!("#{:06X}", v & 0xFF_FFFF),
         _ => v.to_string(),
     }
@@ -33,11 +41,19 @@ pub fn format_value(ty: ParamType, v: i32) -> String {
 pub fn parse_value(ty: ParamType, s: &str) -> Option<i32> {
     let s = s.trim();
     match ty {
-        ParamType::Bool => match s {
-            "açık" | "1" => Some(1),
-            "kapalı" | "0" => Some(0),
-            _ => None,
-        },
+        // İki dilin yazısı da kabul edilir.
+        ParamType::Bool => {
+            let is = |r: fn() -> StringResource| {
+                [Lang::Tr, Lang::En].iter().any(|&l| tr_in(l, r()) == s)
+            };
+            if s == "1" || is(Res::string::deger_acik) {
+                Some(1)
+            } else if s == "0" || is(Res::string::deger_kapali) {
+                Some(0)
+            } else {
+                None
+            }
+        }
         ParamType::Rgb => {
             let hex = s.strip_prefix('#')?;
             if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {

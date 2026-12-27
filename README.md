@@ -32,7 +32,7 @@ süren Raspberry Pi Pico 2 (RP2350) firmware'i.
 |---|---|
 | Açılış | Servo ve ESC ilk iş olarak 1500 µs (nötr) alır |
 | Bağlantı | Art arda 3 geçerli paket gelince kurulur |
-| Gaz kilidi | Gaz çubuğu nötr (±50 µs) görülene kadar ESC'ye 1500 µs gider; sinyal kopup geri gelince de aynı kural geçerlidir |
+| Gaz kilidi | Gaz çubuğu nötr (±50 µs) görülene kadar ESC'ye 1500 µs gider; sinyal kopup geri gelince de aynı kural geçerlidir. İsteğe bağlı arm anahtarı (`ch.arm`): atanırsa kilit yalnız anahtar üst konumdayken açılır, inince hemen kapanır |
 | Failsafe | 100 ms geçerli paket gelmezse ya da failsafe biti gelirse gaz 1500 µs, direksiyon ve gimbal ortaya alınır, dörtlü flaşör yanar |
 | Takılma | Ana döngü 100 ms takılırsa watchdog kartı sıfırlar; PWM durur, ESC kendi failsafe'ine geçer |
 
@@ -193,6 +193,7 @@ Parametre adları:
 | Ad | Ne |
 |---|---|
 | `ch.steer`, `ch.throttle`, `ch.lights`, `ch.turn`, `ch.gimbal1`, `ch.gimbal2` | Kanal atamaları (0–15, CH1 = 0) |
+| `ch.arm` | Arm anahtarı kanalı (0–15; 16 = yok, varsayılan). Atanırsa değer `switch.high` üstündeyken arm olunur |
 | `steer.*`, `thr.*` | `trim`, `min`, `max`, `reverse`; gazda ayrıca `fwd_pct`, `rev_pct` (0–100) |
 | `gimbal1.*`, `gimbal2.*` | `enabled`, `trim`, `min`, `max`, `reverse` |
 | `safety.arm_deadband`, `safety.failsafe_ms`, `safety.link_frames` | Gaz kilidi aralığı, failsafe süresi, bağlantı için paket sayısı |

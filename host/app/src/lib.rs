@@ -3,6 +3,7 @@
 #![allow(non_snake_case)]
 
 pub mod conn;
+pub mod i18n;
 pub mod model;
 pub mod ui;
 

@@ -2,6 +2,8 @@
 
 use super::card::{format_value, parse_value, type_from_name, type_name, CardParams};
 use super::catalog::{bound_of, Bound};
+use crate::i18n::{tr, tr_fmt};
+use crate::Res;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -124,15 +126,15 @@ impl Profile {
     }
 
     fn parse(text: &str) -> Result<Profile, String> {
-        let raw: Value = serde_json::from_str(text).map_err(|e| format!("Geçersiz profil: {e}"))?;
+        let raw: Value = serde_json::from_str(text).map_err(|e| tr_fmt(Res::string::profil_gecersiz(), &[&e.to_string()]))?;
         let surum = raw.get("surum").and_then(Value::as_u64);
         if surum != Some(u64::from(SURUM)) {
             return Err(match surum {
-                Some(s) => format!("Desteklenmeyen profil sürümü: {s}"),
-                None => "Profil sürümü okunamadı".to_string(),
+                Some(s) => tr_fmt(Res::string::profil_surum_desteklenmiyor(), &[&s.to_string()]),
+                None => tr(Res::string::profil_surum_okunamadi()),
             });
         }
-        serde_json::from_value(raw).map_err(|e| format!("Geçersiz profil: {e}"))
+        serde_json::from_value(raw).map_err(|e| tr_fmt(Res::string::profil_gecersiz(), &[&e.to_string()]))
     }
 }
 
@@ -163,7 +165,7 @@ impl ProfileStore {
         if clean.trim().is_empty() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "Profil adı boş olamaz",
+                tr(Res::string::profil_ad_bos()),
             ));
         }
         Ok(self.dir.join(format!("{clean}.json")))
@@ -201,7 +203,7 @@ impl ProfileStore {
         if old != new && new.exists() {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
-                format!("\"{yeni}\" adlı profil zaten var"),
+                tr_fmt(Res::string::profil_ad_var(), &[&yeni]),
             ));
         }
         let mut p = read_file(&old).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
@@ -225,7 +227,7 @@ impl ProfileStore {
 
 fn read_file(path: &Path) -> Result<Profile, String> {
     let text =
-        std::fs::read_to_string(path).map_err(|e| format!("{} okunamadı: {e}", path.display()))?;
+        std::fs::read_to_string(path).map_err(|e| tr_fmt(Res::string::dosya_okunamadi(), &[&path.display().to_string(), &e.to_string()]))?;
     let name = path
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());

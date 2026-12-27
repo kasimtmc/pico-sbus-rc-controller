@@ -8,6 +8,7 @@ use super::status_page::StatusPage;
 use super::theme::{self, Tone};
 use super::{AppConfig, CloseRequest};
 use crate::conn::{Command, ConnState, Event, ManagerHandle, Page};
+use crate::i18n::LocalLang;
 use crate::model::settings::ColorSource;
 use crate::model::text::permission_hint;
 use crate::Res;
@@ -182,7 +183,10 @@ pub fn Shell(
         });
     }
 
-    Column(
+    // Dil değişince görünen kısım yeniden kurulur (koddan okunan metinler de yeni dilde gelsin);
+    // sayfa seçimi, sayfaların durumu ve olay döngüsü yukarıda kalır, korunur.
+    let lang = LocalLang.current().lang;
+    key(&lang.code(), || Column(
         modifier = Modifier.fill_max_size(),
         content = {
             ConnStrip(conn.clone(), flash.current());
@@ -268,7 +272,7 @@ pub fn Shell(
                 },
             );
         },
-    );
+    ));
 
     if let Some(target) = ui.leave.get() {
         // Kayıtlı değerler bilinmiyorsa "Değişiklikleri at" kartı yeniden başlatır.

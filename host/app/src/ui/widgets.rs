@@ -60,7 +60,7 @@ pub fn auto_widget(ty: ParamType) -> Widget {
 pub fn field_spec(d: &ParamDesc) -> FieldSpec {
     match entry(&d.name) {
         Some(e) => FieldSpec {
-            label: e.label.to_string(),
+            label: e.label(),
             unit: e.unit.to_string(),
             widget: e.widget,
         },
@@ -93,7 +93,7 @@ pub fn check_input(d: &ParamDesc, text: &str) -> Result<i32, InputError> {
 /// Seçicinin seçenekleri (değer, metin), kartın aralığıyla sınırlı.
 pub fn choices(widget: Widget, d: &ParamDesc) -> Vec<(i32, String)> {
     let label = |v: i32| match widget {
-        Widget::RolePicker => role_label(v).map(str::to_string),
+        Widget::RolePicker => role_label(v),
         _ => Some(channel_label(v)),
     };
     (d.min..=d.max.min(d.min + 63))
@@ -522,6 +522,10 @@ mod tests {
         assert_eq!(ch.len(), 16);
         assert_eq!(ch[0], (0, "Kanal 1".to_string()));
         assert_eq!(ch[15], (15, "Kanal 16".to_string()));
+        // arm kanalı: 16 = atanmamış
+        let arm = choices(Widget::ChannelPicker, &d(ParamType::U8, 0, 16, "ch.arm"));
+        assert_eq!(arm.len(), 17);
+        assert_eq!(arm[16], (16, "Yok".to_string()));
         let roles = choices(Widget::RolePicker, &d(ParamType::U8, 0, 2, "led.role.fl.0"));
         let names: Vec<&str> = roles.iter().map(|(_, l)| l.as_str()).collect();
         assert_eq!(names, ["Lamba", "Sinyal", "İkisi"]);

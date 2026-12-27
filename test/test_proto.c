@@ -102,7 +102,7 @@ static void test_hello_returns_device_info(void) {
     const uint8_t *b = got[0].payload;
     CHECK_EQ(b[0], 1);
     CHECK_EQ(b[1], 0);
-    CHECK_EQ(b[2] | b[3] << 8, 75);
+    CHECK_EQ(b[2] | b[3] << 8, 76);
     CHECK_EQ(rd32(b + 4), 0);
     CHECK_EQ(b[8], 1);
     CHECK_EQ(b[9], 10);
@@ -144,7 +144,7 @@ static void test_param_desc_and_get(void) {
     CHECK(memcmp(b + 16, "ch.steer", 8) == 0);
     CHECK_EQ(got[0].len, 24);
 
-    idx[0] = 75;
+    idx[0] = 76;
     sendq(T_DESC_GET, 6, idx, 2, 0);
     expect_nack(6, 3);
 

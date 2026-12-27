@@ -8,6 +8,7 @@
 
 typedef struct {
     uint8_t steer, throttle, lights, turn, gimbal1, gimbal2;
+    uint8_t arm; /* 0–15 ya da CH_NONE */
 } chan_map_t;
 
 typedef struct settings {

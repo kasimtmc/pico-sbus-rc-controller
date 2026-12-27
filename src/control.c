@@ -92,8 +92,13 @@ control_out_t control_update(control_state_t *s, uint32_t now_ms, const settings
      * kaymış bir gaz ayarında çubuk ortadayken araç kendiliğinden gitmesin. */
     uint16_t thr_out = apply_throttle_limit(apply_channel(thr_in, &cfg->thr), cfg->thr_fwd_pct, cfg->thr_rev_pct);
     int32_t thr_dev = (int32_t)thr_out - US_NEUTRAL;
+    /* Arm anahtarı atandıysa yalnız üst konumu izin verir; inince kilit hemen kapanır. */
+    bool arm_allowed = cfg->ch.arm == CH_NONE
+        || sbus_to_us(s->last.ch[cfg->ch.arm]) > cfg->switch_high_us;
     if (config_mode) {
         s->armed = false; /* ayar modu: arm yok, ESC nötr; çıkışta gaz nötre gelmeden arm olmaz */
+    } else if (!arm_allowed) {
+        s->armed = false; /* anahtar kapalı: yeniden açılınca da gaz nötrü beklenir */
     } else if (!s->armed && thr_dev >= -cfg->arm_deadband_us && thr_dev <= cfg->arm_deadband_us) {
         s->armed = true; /* gaz çıkışı nötr görüldü: kilit açılır */
     }

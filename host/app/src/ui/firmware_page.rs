@@ -8,6 +8,7 @@ use super::parts::SectionCard;
 use super::theme;
 use crate::conn::{Command, ConnState, Event, FlashFail, ManagerHandle};
 use crate::model::text::{error_text, flash_step_text};
+use crate::i18n::tr_fmt;
 use crate::Res;
 use kompoz::filekit::{remember_file_picker_launcher, FileKitType, PlatformFile};
 use kompoz::prelude::*;
@@ -31,7 +32,10 @@ impl SelectedUf2 {
             Ok(bytes) => picolink::uf2_check(&bytes)
                 .map(|()| (bytes.len() as u64).div_ceil(1024))
                 .map_err(|e| error_text(&e)),
-            Err(e) => Err(format!("{} okunamadı: {e}", path.display())),
+            Err(e) => Err(tr_fmt(
+                Res::string::dosya_okunamadi(),
+                &[&path.display().to_string(), &e.to_string()],
+            )),
         };
         SelectedUf2 { path, check }
     }

@@ -27,6 +27,8 @@
 #define CH_TURN 5     /* CH6 sinyal, 3 konum */
 #define CH_GIMBAL1 6  /* CH7 gimbal eksen 1 */
 #define CH_GIMBAL2 7  /* CH8 gimbal eksen 2 */
+#define CH_NONE 16    /* kanal atanmamış (yalnız ch.arm için) */
+#define CH_ARM CH_NONE /* arm anahtarı: yoksa gaz nötr görülünce kendiliğinden arm olur */
 
 /* ---------- Servo / ESC ayarları ----------
  * TRIM: µs kaydırma, MIN/MAX: uç noktalar (1000–2000 içinde), REVERSE: yön ters çevirme.

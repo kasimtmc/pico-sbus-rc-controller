@@ -129,6 +129,8 @@ fn rule_for(dev: Option<FakeDevice>, name: &str) -> (KompozTestRule, Arc<Manager
         profile_dir: dir.join("profiller"),
         settings_path: dir.join("ayarlar.json"),
     };
+    // Testler sistem dilinden bağımsız: Türkçe başlar.
+    std::fs::write(&config.settings_path, r#"{"dil":"tr"}"#).unwrap();
     let h = handle.clone();
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || AppContent(h.clone(), config.clone())),
@@ -1040,7 +1042,7 @@ fn profil_uygularken_kopma_bildirimi() {
         exists(
             &rule,
             has_test_tag("profil-mesaji").and(test::has_text(
-                pico_rc_app::conn::PROFILE_LOST,
+                &pico_rc_app::conn::profile_lost(),
                 false,
                 false,
             )),
@@ -1251,7 +1253,7 @@ fn profil_disa_ice_aktar() {
 /// Ortak parçalar: renkli karo değeri, iskelet karo "—", gösterge µs metni ya da "—".
 fn parca_iskelet_ve_deger() {
     let rule = KompozTestRule::new(PartsProbe);
-    assert!(tag_has_text(&rule, "t1", "Bağlı"));
+    assert!(tag_has_text(&rule, "t1", "OK"));
     assert!(tag_has_text(&rule, "t2", "—"));
     assert!(tag_has_text(&rule, "g1", "1500 µs"));
     assert!(tag_has_text(&rule, "g2", "—"));
@@ -1290,6 +1292,61 @@ fn lit(rule: &KompozTestRule, ch: usize) -> bool {
         .on_all_nodes_with(has_test_tag(&format!("kanal-{ch}-aktif")), true)
         .fetch_semantics_nodes()
         .is_empty()
+}
+
+/// Ayarlar'ın sağ üstündeki dil menüsü: İngilizce seçilince arayüz hemen İngilizce olur, seçim
+/// ayar dosyasına yazılır, sayfa Ayarlar'da kalır; Türkçe'ye dönülebilir.
+fn dil_menusu_ingilizce() {
+    let (rule, _h) = rule_for(None, "dil");
+    let path = temp_dir_path("dil").join("ayarlar.json");
+    rule.on_node_with_tag("nav-ayarlar").perform_click();
+    wait(&rule, "dil menüsü", || has_tag(&rule, "dil-menusu"));
+    rule.on_node_with_tag("dil-menusu").perform_click();
+    wait(&rule, "English seçeneği", || has_tag(&rule, "dil-en"));
+    rule.on_node_with_tag("dil-en").perform_click();
+    wait(&rule, "İngilizce gezinme", || has_text(&rule, "Settings", false));
+    assert!(has_text(&rule, "Steering", false), "grup başlığı İngilizce değil");
+    assert!(has_text(&rule, "Connect the board via USB", false), "bant İngilizce değil");
+    assert!(has_tag(&rule, "grup-direksiyon"), "Ayarlar sayfasında kalmalı");
+    assert_eq!(
+        pico_rc_app::model::settings::load_lang(&path),
+        Some(pico_rc_app::i18n::Lang::En)
+    );
+    rule.on_node_with_tag("dil-menusu").perform_click();
+    wait(&rule, "Türkçe seçeneği", || has_tag(&rule, "dil-tr"));
+    rule.on_node_with_tag("dil-tr").perform_click();
+    wait(&rule, "Türkçe gezinme", || has_text(&rule, "Ayarlar", false));
+    assert_eq!(
+        pico_rc_app::model::settings::load_lang(&path),
+        Some(pico_rc_app::i18n::Lang::Tr)
+    );
+}
+
+/// Kart bağlı değilken Ayarlar, Durum gibi iskelet gösterir: bant, kanal şeridi, gruplar ve
+/// alan adları; değer yok, düğmeler kapalı. Kart bağlanınca gerçek alanlar gelir.
+fn ayarlar_cihaz_yokken_iskelet() {
+    let (rule, _h) = rule_for(None, "ayar-iskelet");
+    rule.on_node_with_tag("nav-ayarlar").perform_click();
+    wait(&rule, "iskelet bandı", || has_tag(&rule, "baglan-bandi"));
+    for t in ["kanal-karti-16", "grup-direksiyon", "grup-guvenlik", "grup-isiklar", "grup-koseled"] {
+        assert!(has_tag(&rule, t), "{t} yok");
+    }
+    assert!(exists(
+        &rule,
+        has_test_tag("iskelet-ch.arm").and(has_any_ancestor(has_test_tag("grup-guvenlik")))
+    ));
+    assert!(!has_tag(&rule, "param-steer.trim"), "iskelette düzenlenebilir alan olmamalı");
+    rule.on_node_with_tag("kaydet").assert_is_not_enabled();
+}
+
+/// Bağlanınca iskelet yerini kartın ayarlarına bırakır.
+fn ayarlar_iskelet_baglaninca_gercek() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "ayar-iskelet-bag");
+    open_settings(&rule, &dev);
+    wait(&rule, "gerçek alan", || has_tag(&rule, "param-steer.trim"));
+    assert!(!has_tag(&rule, "iskelet-steer.trim"));
+    assert!(!has_tag(&rule, "baglan-bandi"));
 }
 
 /// Kanallar kartında değeri oynayan kanalın çipi yanar; sabit kanal yanmaz.
@@ -1473,6 +1530,9 @@ fn main() {
         ("kaydirici_set_gonderir", kaydirici_set_gonderir),
         ("armed_iken_alan_eski_degerde", armed_iken_alan_eski_degerde),
         ("ayarlarda_kanal_karti_yonle_yanar", ayarlarda_kanal_karti_yonle_yanar),
+        ("ayarlar_cihaz_yokken_iskelet", ayarlar_cihaz_yokken_iskelet),
+        ("dil_menusu_ingilizce", dil_menusu_ingilizce),
+        ("ayarlar_iskelet_baglaninca_gercek", ayarlar_iskelet_baglaninca_gercek),
         ("cikista_kaydedilmemis_soru", cikista_kaydedilmemis_soru),
         (
             "cikista_kayitli_bilinmiyorsa_yeniden_baslatma_soylenir",

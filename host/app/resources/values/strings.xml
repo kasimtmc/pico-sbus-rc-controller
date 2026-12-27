@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Arayüzün Türkçe metinleri (kabuk, sayfa başlıkları, düğmeler, etiketler).
-     Kartla ilgili hata ve durum metinleri src/model/text.rs ve src/model/catalog.rs'tedir. -->
+     İngilizceleri values-en/strings.xml'de; her anahtar orada da olmalı (test: ceviri_eksiksiz). -->
 <resources>
     <string name="app_name">Pico RC</string>
 
@@ -189,4 +189,99 @@
     <string name="fw_ilerleme">İlerleme</string>
     <string name="fw_basarisiz">Güncelleme yapılamadı</string>
     <string name="fw_yuklendi_uyumsuz">Firmware yüklendi, ama kart bu uygulamayla konuşamıyor</string>
+    <!-- Parametre etiketleri (src/model/catalog.rs) -->
+    <string name="p_switch_low">Alt eşik</string>
+    <string name="p_arm_channel">Arm anahtarı kanalı</string>
+    <string name="p_link_frames">Bağlantı için gereken çerçeve</string>
+    <string name="p_telemetry_rate">Durum gönderme hızı</string>
+    <string name="p_min">En kısa darbe</string>
+    <string name="p_max">En uzun darbe</string>
+    <string name="p_enabled">Etkin</string>
+    <string name="p_failsafe_ms">Failsafe gecikmesi</string>
+    <string name="p_fan_duty">Fan gücü</string>
+    <string name="p_lights_channel">Far kanalı</string>
+    <string name="p_color_white">Far rengi</string>
+    <string name="p_color_brake">Fren lambası rengi</string>
+    <string name="p_rev_pct">Geri gaz sınırı</string>
+    <string name="p_fwd_pct">İleri gaz sınırı</string>
+    <string name="p_channel">Kanal</string>
+    <string name="p_arm_deadband">Kurma ölü bölgesi</string>
+    <string name="p_trim">Orta ayarı (trim)</string>
+    <string name="p_color_park">Park lambası rengi</string>
+    <string name="p_brightness">Parlaklık</string>
+    <string name="p_count_rr">Sağ arka LED sayısı</string>
+    <string name="p_count_fr">Sağ ön LED sayısı</string>
+    <string name="p_turn_channel">Sinyal kanalı</string>
+    <string name="p_color_amber">Sinyal rengi</string>
+    <string name="p_blink_ms">Sinyal yanıp sönme süresi</string>
+    <string name="p_count_rl">Sol arka LED sayısı</string>
+    <string name="p_count_fl">Sol ön LED sayısı</string>
+    <string name="p_reverse">Ters yön</string>
+    <string name="p_switch_high">Üst eşik</string>
+    <string name="g_direksiyon">Direksiyon</string>
+    <string name="g_gaz">Gaz</string>
+    <string name="g_gimbal1">Gimbal 1</string>
+    <string name="g_gimbal2">Gimbal 2</string>
+    <string name="g_guvenlik">Güvenlik</string>
+    <string name="g_anahtarlar">Anahtarlar</string>
+    <string name="g_isiklar">Işıklar</string>
+    <string name="g_koseled">Köşe LED'leri</string>
+    <string name="g_fan">Fan</string>
+    <string name="g_telemetri">Telemetri</string>
+    <string name="g_diger">Diğer</string>
+    <string name="kanal_n">Kanal %1$d</string>
+    <string name="kanal_yok">Yok</string>
+    <string name="rol_lamba">Lamba</string>
+    <string name="rol_sinyal">Sinyal</string>
+    <string name="rol_ikisi">İkisi</string>
+    <string name="led_rol_etiket">%1$s LED %2$d</string>
+    <!-- Hata ve durum metinleri (src/model/text.rs) -->
+    <string name="nack_armed">Araç hareket halinde: gazı ortala</string>
+    <string name="nack_invalid_combo">Bu değer diğer ayarlarla çelişiyor (ör. min, max'tan büyük)</string>
+    <string name="nack_out_of_range">Değer aralık dışında</string>
+    <string name="nack_flash_fail">Flash'a yazılamadı</string>
+    <string name="nack_not_in_config">Ayar moduna girilemedi</string>
+    <string name="nack_unknown_msg">Kart bu isteği tanımıyor</string>
+    <string name="nack_bad_len">Kart isteği okuyamadı (uzunluk hatalı)</string>
+    <string name="nack_bad_id">Kart bu parametreyi tanımıyor</string>
+    <string name="nack_other">Kart isteği reddetti (kod %1$d)</string>
+    <string name="izin_ipucu">Linux'ta kullanıcınızı seri port grubuna ekleyin (Debian/Ubuntu: dialout, Arch: uucp): sudo usermod -aG dialout $USER, sonra oturumu kapatıp açın.</string>
+    <string name="hata_gc">G/Ç hatası: %1$s</string>
+    <string name="hata_seri">Seri port hatası: %1$s</string>
+    <string name="hata_zaman_asimi">Kart yanıt vermedi (zaman aşımı)</string>
+    <string name="hata_koptu">Kartla bağlantı koptu</string>
+    <string name="hata_beklenmeyen">Karttan beklenmeyen bir yanıt geldi</string>
+    <string name="hata_protokol">Kartın protokol sürümü (%1$d.x) bu uygulamanınkiyle (%2$d.x) uyumsuz: firmware'i ya da uygulamayı güncelleyin</string>
+    <string name="hata_uf2">Geçersiz UF2 dosyası: %1$s</string>
+    <string name="hata_yukleme_protokol">Yükleme tamam, kart geri geldi ama protokol uyumsuz: kartın protokolü %1$d.x, bu uygulamanınki %2$d.x; uygulamayı ya da firmware'i güncelleyin</string>
+    <string name="alici_yok">Alıcı sinyali yok</string>
+    <string name="alici_bagli">Bağlı</string>
+    <string name="alici_failsafe">Failsafe: sinyal kayboldu</string>
+    <string name="alici_bilinmeyen">Bilinmeyen durum</string>
+    <string name="adim_denetleniyor">UF2 denetleniyor</string>
+    <string name="adim_bootsel">BOOTSEL'e alınıyor</string>
+    <string name="adim_bootsel_1200">BOOTSEL'e alınıyor (1200 baud)</string>
+    <string name="adim_dugme">BOOTSEL'e basılı tutarak kartı tak (30 sn)</string>
+    <string name="adim_surucu">RP2350 sürücüsü bekleniyor</string>
+    <string name="adim_kopyalaniyor">Kopyalanıyor</string>
+    <string name="adim_kart_bekleniyor">Kart bekleniyor</string>
+    <string name="adim_guncellendi">Güncellendi: fw %1$s</string>
+    <string name="kayit_onaylanmadi">kart kaydetmeyi onaylamadı</string>
+    <string name="atla_kartta_yok">kartta yok</string>
+    <string name="atla_tip">tipi karttakinden farklı ya da değeri bozuk</string>
+    <string name="atla_okunamadi">kartın değeri okunamadı</string>
+    <string name="atla_aralik">%1$d, kartın aralığı dışında (%2$d … %3$d)</string>
+    <!-- Değer, profil ve bağlantı metinleri -->
+    <string name="deger_acik">açık</string>
+    <string name="deger_kapali">kapalı</string>
+    <string name="profil_gecersiz">Geçersiz profil: %1$s</string>
+    <string name="profil_surum_desteklenmiyor">Desteklenmeyen profil sürümü: %1$s</string>
+    <string name="profil_surum_okunamadi">Profil sürümü okunamadı</string>
+    <string name="profil_ad_bos">Profil adı boş olamaz</string>
+    <string name="dosya_okunamadi">%1$s okunamadı: %2$s</string>
+    <string name="profil_koptu">Bağlantı koptu: profil yarım kaldı, kaydedilmedi</string>
+    <!-- Dil menüsü; dil adları her dilde kendi yazılışıyla -->
+    <string name="dil">Dil</string>
+    <string name="dil_tr">Türkçe</string>
+    <string name="dil_en">English</string>
 </resources>

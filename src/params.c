@@ -24,6 +24,7 @@ static const entry_t table[] = {
     CHAN(4, "ch.turn", ch.turn),
     CHAN(5, "ch.gimbal1", ch.gimbal1),
     CHAN(6, "ch.gimbal2", ch.gimbal2),
+    E(7, "ch.arm", PT_U8, 0, CH_NONE, ch.arm),
     CH_CFG(10, "steer", steer),
     CH_CFG(20, "thr", thr),
     E(24, "thr.fwd_pct", PT_U8, 0, 100, thr_fwd_pct),

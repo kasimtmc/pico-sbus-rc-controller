@@ -1,6 +1,8 @@
 //! Yöneticinin kendisi: komut kanalı, bağlanma/kopma, ayar oturumu, seyreltilmiş
 //! gönderim, profil uygulama ve firmware güncelleme.
 
+use crate::i18n::tr;
+use crate::Res;
 use super::device::DeviceSource;
 use crate::model::card::CardParams;
 use crate::model::profile::{apply_order, DiffItem};
@@ -32,8 +34,14 @@ const SAVE_T: Duration = Duration::from_millis(3000);
 const EVENT_BUFFER: usize = 256;
 
 /// Profil uygulanırken bağlantı koparsa gelen bilgi.
-pub const PROFILE_LOST: &str = "Bağlantı koptu: profil yarım kaldı, kaydedilmedi";
-const NOT_CONNECTED: &str = "Kart bağlı değil";
+/// Profil uygulanırken bağlantı koptu: bildirimin metni.
+pub fn profile_lost() -> String {
+    tr(Res::string::profil_koptu())
+}
+
+fn not_connected() -> String {
+    tr(Res::string::cihaz_bagli_degil())
+}
 
 /// Bağlantının arayüze görünen durumu.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -690,7 +698,7 @@ impl<S: DeviceSource> Worker<S> {
     fn save(&mut self) {
         self.flush_sets(true);
         if self.conn.is_none() {
-            self.emit(Event::SaveFailed(NOT_CONNECTED.into()));
+            self.emit(Event::SaveFailed(not_connected()));
             return;
         }
         match self.config_request(Request::Save, SAVE_T) {
@@ -819,13 +827,13 @@ impl<S: DeviceSource> Worker<S> {
     fn apply_profile(&mut self, order: Vec<(u16, i32)>) {
         self.flush_sets(true);
         if self.conn.is_none() {
-            self.emit(Event::Info(NOT_CONNECTED.into()));
+            self.emit(Event::Info(not_connected()));
             return;
         }
         match self.ensure_session() {
             Ok(()) => {}
             Err(Fail::Lost) => {
-                self.emit(Event::Info(PROFILE_LOST.into()));
+                self.emit(Event::Info(profile_lost()));
                 return;
             }
             // ConfigDenied yayınlandı; hiçbir şey gönderilmedi.
@@ -837,7 +845,7 @@ impl<S: DeviceSource> Worker<S> {
             match self.set_one(id, v) {
                 Ok(_) => applied += 1,
                 Err(Fail::Lost) => {
-                    self.emit(Event::Info(PROFILE_LOST.into()));
+                    self.emit(Event::Info(profile_lost()));
                     return;
                 }
                 Err(f) => rejected.push((id, f.text())),
@@ -861,7 +869,7 @@ impl<S: DeviceSource> Worker<S> {
                     saved: true,
                 });
             }
-            Err(Fail::Lost) => self.emit(Event::Info(PROFILE_LOST.into())),
+            Err(Fail::Lost) => self.emit(Event::Info(profile_lost())),
             Err(f) => {
                 self.emit(Event::SaveFailed(f.text()));
                 self.emit(Event::ProfileResult {
