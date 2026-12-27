@@ -11,7 +11,7 @@ use super::theme;
 use super::widgets::FieldCtx;
 use crate::conn::{Command, ConnState, Event, ManagerHandle, PROFILE_LOST};
 use crate::model::card::{format_value, CardParams};
-use crate::model::catalog::entry;
+use crate::model::catalog::{entry, group_title};
 use crate::model::profile::{apply_order, diff, now_rfc3339, DiffItem, Profile, ProfileStore};
 use crate::model::text::{error_text, save_failed_reason, skipped_text};
 use crate::Res;
@@ -203,9 +203,13 @@ pub fn diff_counts(items: &[DiffItem]) -> (usize, usize) {
     (changes, items.len() - changes)
 }
 
-/// Parametrenin arayüz etiketi: katalogdan, yoksa adı.
+/// Parametrenin arayüz etiketi: katalogdan grup adıyla ("Gaz · Orta ayarı (trim)"); listede
+/// grup kartı yok, aynı etiket birkaç grupta geçiyor. Katalogda yoksa adı.
 fn label_of(name: &str) -> String {
-    entry(name).map_or_else(|| name.to_string(), |e| e.label.to_string())
+    entry(name).map_or_else(
+        || name.to_string(),
+        |e| format!("{} · {}", group_title(e.group), e.label),
+    )
 }
 
 /// `2026-12-25T10:00:00Z` → `2026-12-25 10:00`.
@@ -998,6 +1002,13 @@ fn ProfileEditor(profile: Profile, done: Rc<dyn Fn(Option<Profile>)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fark_etiketi_grubu_soyler() {
+        assert_eq!(label_of("ch.steer"), "Direksiyon · Kanal");
+        assert_eq!(label_of("thr.trim"), "Gaz · Orta ayarı (trim)");
+        assert_eq!(label_of("bilinmeyen.x"), "bilinmeyen.x");
+    }
 
     #[test]
     fn kisa_zaman() {

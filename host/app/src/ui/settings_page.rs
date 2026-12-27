@@ -20,8 +20,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 /// Katalogdaki grup sırası.
-pub const GROUP_ORDER: [Group; 12] = [
-    Group::Kanallar,
+pub const GROUP_ORDER: [Group; 11] = [
     Group::Direksiyon,
     Group::Gaz,
     Group::Gimbal1,
@@ -45,17 +44,20 @@ pub fn group_tag(g: Group) -> String {
     format!("grup-{}", format!("{g:?}").to_ascii_lowercase())
 }
 
-/// Değeri okunmuş parametreler, grup sırasıyla; boş gruplar yok. Grup içinde kartın sırası.
+/// Değeri okunmuş parametreler, grup sırasıyla; boş gruplar yok. Grup içinde kanal seçicisi
+/// başta, gerisi kartın sırası.
 pub fn grouped(card: &CardParams) -> Vec<(Group, Vec<ParamDesc>)> {
     GROUP_ORDER
         .iter()
         .filter_map(|&g| {
-            let ds: Vec<ParamDesc> = card
+            let mut ds: Vec<ParamDesc> = card
                 .descs
                 .iter()
                 .filter(|d| card.values.contains_key(&d.id) && group_of(&d.name) == g)
                 .cloned()
                 .collect();
+            // Kanal seçicisi kartın başında; gerisi kartın sırasıyla (kararlı sıralama).
+            ds.sort_by_key(|d| entry(&d.name).map(|e| e.widget) != Some(Widget::ChannelPicker));
             (!ds.is_empty()).then_some((g, ds))
         })
         .collect()
@@ -495,7 +497,6 @@ fn column_runs(wide: &[bool], two_columns: bool) -> Vec<Vec<Vec<usize>>> {
 /// Grup simgesi.
 fn group_icon(g: Group) -> ImageVector {
     match g {
-        Group::Kanallar => Icons::Filled::SettingsInputComponent(),
         Group::Direksiyon => Icons::Filled::DirectionsCar(),
         Group::Gaz => Icons::Filled::Speed(),
         Group::Gimbal1 | Group::Gimbal2 => Icons::Filled::Videocam(),
@@ -719,14 +720,12 @@ mod tests {
         let order: Vec<Group> = g.iter().map(|(g, _)| *g).collect();
         assert_eq!(
             order,
-            [
-                Group::Kanallar,
-                Group::Direksiyon,
-                Group::Telemetri,
-                Group::Diger
-            ]
+            [Group::Direksiyon, Group::Telemetri, Group::Diger]
         );
-        assert_eq!(g[3].1[0].name, "gps.rate");
+        // kanal seçicisi kartın başında
+        let names: Vec<&str> = g[0].1.iter().map(|d| d.name.as_str()).collect();
+        assert_eq!(names, ["ch.steer", "steer.trim"]);
+        assert_eq!(g[2].1[0].name, "gps.rate");
         assert_eq!(group_tag(Group::Diger), "grup-diger");
         assert_eq!(group_tag(Group::KoseLed), "grup-koseled");
     }

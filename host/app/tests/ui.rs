@@ -519,9 +519,15 @@ fn ayar_gruplari_kartta() {
     assert!(has_tag(&rule, "grup-direksiyon"), "Direksiyon kartı yok");
     assert!(has_tag(&rule, "grup-diger"), "Diğer kartı yok");
     // 1100 px pencere: içerik 900 dp üstünde, kartlar sırayla iki sütunda.
-    let (kx, _, _) = title_bounds(&rule, "grup-kanallar");
     let (dx, _, _) = title_bounds(&rule, "grup-direksiyon");
-    assert!(dx > kx + 300.0, "geniş: Direksiyon sağ sütunda");
+    let (gx, _, _) = title_bounds(&rule, "grup-gaz");
+    assert!(gx > dx + 300.0, "geniş: Gaz sağ sütunda");
+    assert!(!has_tag(&rule, "grup-kanallar"), "ayrı Kanallar kartı kalmamalı");
+    // kanal seçicisi işlevin kartında
+    assert!(exists(
+        &rule,
+        has_test_tag("param-ch.steer").and(has_any_ancestor(has_test_tag("grup-direksiyon")))
+    ));
     assert!(!has_tag(&rule, "grup-direksiyon-degisti"));
     type_value(&rule, "param-steer.trim", "20");
     wait(&rule, "Direksiyon değişti işareti", || {

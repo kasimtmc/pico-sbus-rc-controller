@@ -4,7 +4,6 @@
 /// Ayarlar sayfasındaki gruplar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Group {
-    Kanallar,
     Direksiyon,
     Gaz,
     Gimbal1,
@@ -145,12 +144,13 @@ pub fn entry(name: &str) -> Option<Entry> {
     use Group::*;
     use Widget::*;
     let en = match name {
-        "ch.steer" => e(Kanallar, "Direksiyon kanalı", "", ChannelPicker),
-        "ch.throttle" => e(Kanallar, "Gaz kanalı", "", ChannelPicker),
-        "ch.lights" => e(Kanallar, "Far kanalı", "", ChannelPicker),
-        "ch.turn" => e(Kanallar, "Sinyal kanalı", "", ChannelPicker),
-        "ch.gimbal1" => e(Kanallar, "Gimbal 1 kanalı", "", ChannelPicker),
-        "ch.gimbal2" => e(Kanallar, "Gimbal 2 kanalı", "", ChannelPicker),
+        // Kanal seçicileri kendi işlevinin kartında (kartta ilk sırada: firmware sırası).
+        "ch.steer" => e(Direksiyon, "Kanal", "", ChannelPicker),
+        "ch.throttle" => e(Gaz, "Kanal", "", ChannelPicker),
+        "ch.lights" => e(Isiklar, "Far kanalı", "", ChannelPicker),
+        "ch.turn" => e(Isiklar, "Sinyal kanalı", "", ChannelPicker),
+        "ch.gimbal1" => e(Gimbal1, "Kanal", "", ChannelPicker),
+        "ch.gimbal2" => e(Gimbal2, "Kanal", "", ChannelPicker),
 
         "steer.trim" => e(Direksiyon, "Orta ayarı (trim)", "µs", Slider),
         "steer.min" => e(Direksiyon, "En kısa darbe", "µs", Slider),
@@ -206,7 +206,6 @@ pub fn entry(name: &str) -> Option<Entry> {
 /// Grubun başlığı.
 pub fn group_title(g: Group) -> &'static str {
     match g {
-        Group::Kanallar => "Kanallar",
         Group::Direksiyon => "Direksiyon",
         Group::Gaz => "Gaz",
         Group::Gimbal1 => "Gimbal 1",
@@ -342,6 +341,17 @@ mod tests {
         );
         assert_eq!(entry("led.role.rr.8"), None);
         assert_eq!(entry("ch.steer").unwrap().widget, Widget::ChannelPicker);
+        // Kanal seçicileri kendi işlevinin kartında.
+        for (n, g) in [
+            ("ch.steer", Group::Direksiyon),
+            ("ch.throttle", Group::Gaz),
+            ("ch.gimbal1", Group::Gimbal1),
+            ("ch.gimbal2", Group::Gimbal2),
+            ("ch.lights", Group::Isiklar),
+            ("ch.turn", Group::Isiklar),
+        ] {
+            assert_eq!(entry(n).unwrap().group, g, "{n}");
+        }
         assert_eq!(group_title(Group::Guvenlik), "Güvenlik");
     }
 }
