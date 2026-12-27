@@ -36,6 +36,9 @@ void settings_defaults(settings_t *s) {
         .color_amber = COLOR_AMBER,
         .fan_duty = FAN_DUTY_PCT,
         .telemetry_hz = 10,
+        .rx_protocol = RX_PROTOCOL,
+        .batt_enabled = false,
+        .batt_ratio_x100 = BATT_RATIO_X100,
     };
     for (int c = 0; c < CORNER_COUNT; c++) {
         s->led_count[c] = counts[c];
@@ -78,6 +81,8 @@ bool settings_validate(const settings_t *s) {
     if (s->led_brightness > 100) return false;
     if (!in_range(s->blink_ms, 100, 2000)) return false;
     if (s->fan_duty > 100 || s->telemetry_hz > 50) return false;
+    if (s->rx_protocol > 2) return false;
+    if (s->batt_ratio_x100 < 100 || s->batt_ratio_x100 > 2000) return false;
     for (int c = 0; c < CORNER_COUNT; c++) {
         if (s->led_count[c] > CORNER_MAX_LEDS) return false;
         for (int i = 0; i < CORNER_MAX_LEDS; i++) {

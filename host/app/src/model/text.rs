@@ -3,7 +3,7 @@
 use super::profile::DiffItem;
 use crate::i18n::{tr, tr_fmt};
 use crate::Res;
-use picolink::{Error, FlashStep, LinkState, NackCode};
+use picolink::{Error, FlashStep, LinkState, NackCode, RxInfo, RxProto};
 
 /// Kartın reddetme kodunun metni.
 pub fn nack_text(c: NackCode) -> String {
@@ -88,6 +88,43 @@ pub fn link_text(l: LinkState) -> String {
     })
 }
 
+/// Kartın çözdüğü alıcı protokolü; eski firmware'de "—".
+pub fn rx_text(x: Option<RxInfo>) -> String {
+    let Some(x) = x else { return tr(Res::string::deger_yok()) };
+    tr(match x.proto {
+        RxProto::Sbus => Res::string::rx_sbus(),
+        RxProto::Ibus => Res::string::rx_ibus(),
+        RxProto::None | RxProto::Other(_) => Res::string::rx_araniyor(),
+    })
+}
+
+/// Ondalık sayı, dilin ayırıcısıyla (`scale`: bölen, ör. 1000 → üç basamak).
+fn decimal(v: i32, scale: i32, digits: usize) -> String {
+    let sign = if v < 0 { "-" } else { "" };
+    let a = v.abs();
+    let frac = a % scale * 10i32.pow(digits as u32);
+    let frac = (frac + scale / 2) / scale;
+    let (int, frac) = if frac >= 10i32.pow(digits as u32) { (a / scale + 1, 0) } else { (a / scale, frac) };
+    format!("{sign}{int}{}{frac:0digits$}", tr(Res::string::ondalik_ayirici()))
+}
+
+/// Pil voltajı ("7,42 V"); ölçüm kapalıysa "kapalı", eski firmware'de "—".
+pub fn batt_text(x: Option<RxInfo>) -> String {
+    match x {
+        None => tr(Res::string::deger_yok()),
+        Some(RxInfo { batt_mv: None, .. }) => tr(Res::string::deger_kapali()),
+        Some(RxInfo { batt_mv: Some(mv), .. }) => format!("{} V", decimal(mv as i32, 1000, 2)),
+    }
+}
+
+/// Kart sıcaklığı ("35,1 °C"); eski firmware'de "—".
+pub fn temp_text(x: Option<RxInfo>) -> String {
+    match x {
+        None => tr(Res::string::deger_yok()),
+        Some(x) => format!("{} °C", decimal(x.temp_dc as i32, 10, 1)),
+    }
+}
+
 /// Firmware güncelleme adımının metni.
 pub fn flash_step_text(s: &FlashStep) -> String {
     let r = match s {
@@ -134,7 +171,25 @@ pub fn skipped_text(item: &DiffItem) -> Option<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::{tr_in, Lang};
     use picolink::NackCode;
+
+    #[test]
+    fn alici_ve_pil_metni() {
+        use picolink::{RxInfo, RxProto};
+        let x = |proto, batt_mv, temp_dc| Some(RxInfo { proto, batt_mv, temp_dc });
+        assert_eq!(rx_text(x(RxProto::Ibus, None, 0)), "iBUS");
+        assert_eq!(rx_text(x(RxProto::Sbus, None, 0)), "SBUS");
+        assert_eq!(rx_text(x(RxProto::None, None, 0)), "Aranıyor");
+        assert_eq!(rx_text(None), "—"); // eski firmware
+        assert_eq!(batt_text(x(RxProto::Sbus, Some(7420), 0)), "7,42 V");
+        assert_eq!(batt_text(x(RxProto::Sbus, Some(12005), 0)), "12,01 V");
+        assert_eq!(batt_text(x(RxProto::Sbus, None, 0)), "kapalı");
+        assert_eq!(batt_text(None), "—");
+        assert_eq!(temp_text(x(RxProto::Sbus, None, 351)), "35,1 °C");
+        assert_eq!(temp_text(x(RxProto::Sbus, None, -5)), "-0,5 °C");
+        assert_eq!(tr_in(Lang::En, Res::string::ondalik_ayirici()), ".");
+    }
 
     #[test]
     fn guncelleme_adimlari() {

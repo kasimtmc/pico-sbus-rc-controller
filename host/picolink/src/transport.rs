@@ -392,6 +392,16 @@ pub mod fake {
             for v in [d.bytes, d.errors, d.frames] {
                 b.extend_from_slice(&v.to_le_bytes());
             }
+            if let Some(x) = s.rx {
+                b.push(match x.proto {
+                    RxProto::None => 0,
+                    RxProto::Sbus => 1,
+                    RxProto::Ibus => 2,
+                    RxProto::Other(o) => o,
+                });
+                b.extend_from_slice(&x.batt_mv.unwrap_or(0).to_le_bytes());
+                b.extend_from_slice(&x.temp_dc.to_le_bytes());
+            }
         }
         b
     }
@@ -419,6 +429,7 @@ pub mod fake {
                 loop_max_us: 0,
                 rx_crc_errors: 0,
                 sbus: None,
+                rx: None,
             });
             assert_eq!(lock(&d.inner.conns).len(), 1);
             drop(t2);

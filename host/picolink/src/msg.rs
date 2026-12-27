@@ -222,6 +222,28 @@ pub struct Status {
     pub rx_crc_errors: u16,
     /// SBUS receive counters; firmware 0.2.2 and later append them.
     pub sbus: Option<SbusDiag>,
+    /// Receiver protocol, battery and board temperature; firmware 0.3.0 and later append them.
+    pub rx: Option<RxInfo>,
+}
+
+/// Receiver protocol currently being decoded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RxProto {
+    /// No valid frames recently (searching in automatic mode).
+    None,
+    Sbus,
+    Ibus,
+    Other(u8),
+}
+
+/// Receiver and sensor readings from STATUS.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RxInfo {
+    pub proto: RxProto,
+    /// Battery voltage in millivolts; `None` when measurement is off.
+    pub batt_mv: Option<u16>,
+    /// Board temperature in tenths of a degree Celsius.
+    pub temp_dc: i16,
 }
 
 /// SBUS receive counters since boot.
@@ -345,6 +367,16 @@ impl Response {
                     loop_max_us: r.u16()?,
                     rx_crc_errors: r.u16()?,
                     sbus: (|| Some(SbusDiag { bytes: r.u32()?, errors: r.u32()?, frames: r.u32()? }))(),
+                    rx: (|| {
+                        let proto = match r.u8()? {
+                            0 => RxProto::None,
+                            1 => RxProto::Sbus,
+                            2 => RxProto::Ibus,
+                            o => RxProto::Other(o),
+                        };
+                        let mv = r.u16()?;
+                        Some(RxInfo { proto, batt_mv: (mv != 0).then_some(mv), temp_dc: r.u16()? as i16 })
+                    })(),
                 })
             }
             T_PARAM_DESC => Response::ParamDesc(ParamDesc {
@@ -443,6 +475,30 @@ mod tests {
             panic!("not status")
         };
         assert_eq!(s.sbus, None);
+    }
+
+    #[test]
+    fn status_rx_info_is_optional() {
+        let mut p = vec![0u8; STATUS_LEN + 12];
+        let Some(Response::Status(s)) = Response::decode(&fr(T_STATUS, p.clone())) else {
+            panic!("not status")
+        };
+        assert_eq!(s.rx, None);
+        p.push(2);
+        p.extend_from_slice(&7420u16.to_le_bytes());
+        p.extend_from_slice(&(-15i16).to_le_bytes());
+        let Some(Response::Status(s)) = Response::decode(&fr(T_STATUS, p.clone())) else {
+            panic!("not status")
+        };
+        assert_eq!(s.rx, Some(RxInfo { proto: RxProto::Ibus, batt_mv: Some(7420), temp_dc: -15 }));
+        let n = p.len();
+        p[n - 5] = 0;
+        p[n - 4] = 0;
+        p[n - 3] = 0;
+        let Some(Response::Status(s)) = Response::decode(&fr(T_STATUS, p)) else {
+            panic!("not status")
+        };
+        assert_eq!(s.rx, Some(RxInfo { proto: RxProto::None, batt_mv: None, temp_dc: -15 }));
     }
 
     #[test]

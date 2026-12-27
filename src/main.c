@@ -9,12 +9,17 @@
 #include "frame.h"
 #include "hw_flash.h"
 #include "hw_pwm.h"
-#include "hw_sbus.h"
+#include "hw_adc.h"
+#include "hw_ibus_sens.h"
+#include "hw_rx.h"
 #include "hw_usb.h"
 #include "hw_ws2812.h"
 #include "lights.h"
 #include "proto.h"
+#include "ibus.h"
+#include "rxsel.h"
 #include "sbus.h"
+#include "sensors.h"
 #include "settings.h"
 #include "store.h"
 
@@ -110,6 +115,23 @@ static void __attribute__((noreturn)) reboot(proto_action_t act) {
     }
 }
 
+/* Pil (açıksa) ve kart sıcaklığı; iBUS sensör hattına da verilir. Pil kapalıyken sensör
+ * listesinde yalnız sıcaklık olur (alıcı listeyi açılışta öğrenir). */
+static void update_sensors(batt_filter_t *f, uint16_t *batt, int16_t *temp) {
+    *temp = temp_dc(hw_adc_temp_raw());
+    ibus_sensor_t s[IBUS_SENS_MAX];
+    uint8_t n = 0;
+    if (cfg.batt_enabled) {
+        *batt = batt_filter_add(f, batt_mv(hw_adc_batt_raw(), cfg.batt_ratio_x100));
+        s[n++] = (ibus_sensor_t){IBUS_SENS_EXTV, ibus_extv_value(*batt)};
+    } else {
+        *batt = 0;
+        batt_filter_init(f);
+    }
+    s[n++] = (ibus_sensor_t){IBUS_SENS_TEMP, ibus_temp_value(*temp)};
+    hw_ibus_sens_set(s, n);
+}
+
 int main(void) {
     hw_pwm_init(); /* önce: servo/ESC hemen nötr görür */
     hw_fan_init();
@@ -122,7 +144,11 @@ int main(void) {
     uint8_t fan_duty = cfg.fan_duty;
     hw_fan_set(fan_duty);
 
-    hw_sbus_init();
+    rx_select_t rxs;
+    rx_select_init(&rxs, cfg.rx_protocol, now_ms());
+    hw_rx_init(rxs.proto);
+    hw_adc_init();
+    hw_ibus_sens_init();
     hw_ws2812_init();
 #ifdef PICO_DEFAULT_LED_PIN
     gpio_init(PICO_DEFAULT_LED_PIN);
@@ -136,6 +162,13 @@ int main(void) {
 
     sbus_parser_t parser;
     sbus_parser_init(&parser);
+    ibus_parser_t iparser;
+    ibus_parser_init(&iparser);
+    batt_filter_t batt_f;
+    batt_filter_init(&batt_f);
+    uint16_t batt = 0;
+    int16_t temp = 0;
+    uint32_t next_sensor_ms = 0;
     control_state_t ctl;
     control_init(&ctl);
     control_out_t out = control_update(&ctl, now_ms(), &cfg, false); /* bağlantı yok: nötr çıkış */
@@ -154,11 +187,20 @@ int main(void) {
 
         uint8_t byte;
         sbus_frame_t frame;
-        while (hw_sbus_read(&byte)) {
-            if (sbus_parser_feed(&parser, byte, time_us_32(), &frame)) {
+        bool got_frame = false;
+        while (hw_rx_read(&byte)) {
+            bool ok = rxs.proto == RX_PROTO_IBUS ? ibus_parser_feed(&iparser, byte, &frame)
+                                                 : sbus_parser_feed(&parser, byte, time_us_32(), &frame);
+            if (ok) {
+                got_frame = true;
                 sbus_frames++;
                 control_on_frame(&ctl, &frame, now_ms(), &cfg);
             }
+        }
+        if (rx_select_update(&rxs, cfg.rx_protocol, now_ms(), got_frame)) {
+            hw_rx_set_proto(rxs.proto);
+            sbus_parser_init(&parser);
+            ibus_parser_init(&iparser);
         }
 
         bool connected = hw_usb_connected();
@@ -206,8 +248,13 @@ int main(void) {
             update_lights(&out, now);
         }
 
+        if ((int32_t)(now - next_sensor_ms) >= 0) {
+            next_sensor_ms = now + SENSOR_UPDATE_MS;
+            update_sensors(&batt_f, &batt, &temp);
+        }
+
         uint32_t sbus_ok, sbus_err;
-        hw_sbus_counts(&sbus_ok, &sbus_err);
+        hw_rx_counts(&sbus_ok, &sbus_err);
         proto_status_in_t st = {
             .frame = &ctl.last,
             .out = &out,
@@ -217,6 +264,9 @@ int main(void) {
             .sbus_bytes = sbus_ok,
             .sbus_errors = sbus_err,
             .sbus_frames = sbus_frames,
+            .rx_status = rx_select_status(&rxs, now),
+            .batt_mv = batt,
+            .temp_dc = temp,
         };
         proto_tick(&proto, now, connected, &st);
         usb_tx_pump();

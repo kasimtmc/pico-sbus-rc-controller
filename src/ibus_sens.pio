@@ -1,0 +1,56 @@
+;
+; Copyright (c) 2020 Raspberry Pi (Trading) Ltd.
+;
+; SPDX-License-Identifier: BSD-3-Clause
+;
+; iBUS sensör hattı: tek kablo, 115200 8N1, açık akaçlı (alıcı hattı yukarı çeker).
+; Gönderim ve alım Raspberry Pi pico-examples deposundaki uart_tx/uart_rx örneklerine dayanır
+; (BSD-3-Clause). Gönderimde pin değeri hep 0'dır; bit, pin yönüyle verilir: yazılım baytı
+; ters çevirip yollar, 1 = hattı aşağı çek, 0 = bırak. Böylece hat hiç yukarı sürülmez.
+; Bit başına 8 döngü.
+
+.program ibus_od_tx
+.side_set 1 opt pindirs
+    pull       side 0 [7]   ; durma biti / boşta: bırakılmış
+    set x, 7   side 1 [7]   ; başlangıç biti: aşağı
+bitloop:
+    out pindirs, 1          ; veri biti (ters çevrilmiş)
+    jmp x-- bitloop   [6]
+
+.program ibus_rx
+    wait 0 pin 0            ; başlangıç biti
+    set x, 7    [10]        ; ilk veri bitinin ortası
+bitloop:
+    in pins, 1
+    jmp x-- bitloop   [6]
+
+% c-sdk {
+#include "hardware/clocks.h"
+
+static inline float ibus_sens_clkdiv(void) {
+    return (float)clock_get_hz(clk_sys) / (8.0f * 115200.0f);
+}
+
+static inline void ibus_od_tx_program_init(PIO pio, uint sm, uint offset, uint pin) {
+    pio_sm_set_pins_with_mask(pio, sm, 0, 1u << pin);
+    pio_sm_set_pindirs_with_mask(pio, sm, 0, 1u << pin);
+    pio_sm_config c = ibus_od_tx_program_get_default_config(offset);
+    sm_config_set_out_pins(&c, pin, 1);
+    sm_config_set_sideset_pins(&c, pin);
+    sm_config_set_out_shift(&c, true, false, 32);
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
+    sm_config_set_clkdiv(&c, ibus_sens_clkdiv());
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+
+static inline void ibus_rx_program_init(PIO pio, uint sm, uint offset, uint pin) {
+    pio_sm_config c = ibus_rx_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, pin);
+    sm_config_set_in_shift(&c, true, true, 8);
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);
+    sm_config_set_clkdiv(&c, ibus_sens_clkdiv());
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}

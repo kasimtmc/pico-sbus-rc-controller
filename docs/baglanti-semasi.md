@@ -6,7 +6,8 @@
 
 | Pico 2 pini | Fiziksel pin | Bağlantı |
 |---|---|---|
-| GP5 (UART1 RX) | 7 | DJI O4 SBUS çıkışı |
+| GP0 | 1 | FlySky alıcı SENS portu (iBUS sensör hattı, tek kablo; SBUS'ta boş) |
+| GP5 (UART1 RX) | 7 | DJI O4 SBUS çıkışı ya da FlySky iBUS servo çıkışı |
 | GP10 | 14 | Fan MOSFET gate (100 Ω seri, 10 kΩ gate→GND) |
 | GP12 | 16 | Gimbal servo 1 sinyal (CH7) |
 | GP13 | 17 | Gimbal servo 2 sinyal (CH8, şimdilik kapalı: darbe üretmez) |
@@ -16,6 +17,7 @@
 | GP17 | 22 | 74AHCT125 2A (5) → 2Y (6) → 330 Ω → Ön sağ DIN |
 | GP18 | 24 | 74AHCT125 3A (9) → 3Y (8) → 330 Ω → Arka sol DIN |
 | GP19 | 25 | 74AHCT125 4A (12) → 4Y (11) → 330 Ω → Arka sağ DIN |
+| GP26 (ADC0) | 31 | Voltaj sensörü modülü S çıkışı (isteğe bağlı; modülün − ucu GND'ye) |
 | VSYS | 39 | +5V rayı (ESC BEC +) |
 | GND | 38 (veya herhangi bir GND) | Ortak GND rayı |
 
@@ -72,4 +74,6 @@ Fan dönmüyorsa sırayla kontrol et:
 - **Akım bütçesi:** Servolar (direksiyon + gimbal) ani akım çekiminde BEC'i zorlayabilir. LED'ler yazılımda %40 parlaklıkla sınırlı (`LED_BRIGHTNESS_PCT`). Köşe başına LED sayısını artırırsan BEC kapasitesini hesapla. WS2812B tam beyazda LED başına yaklaşık 60 mA çeker.
 - **USB ile yükleme:** Pico 2'de VBUS ile VSYS arasında bir diyot var. Bu yüzden BEC bağlıyken USB takmak güvenli, ama ilk denemede tekerlekleri havaya kaldır.
 - **Kısa kablo:** Seviye dönüştürücüyü ve 330 Ω dirençleri LED zincirinin girişine olabildiğince yakın koy.
+- **iBUS:** FlySky alıcıda iBUS servo çıkışı GP5'e, SENS portu GP0'a gider; ek devre gerekmez (GP0 açık akaçlı sürülür, hattı alıcı yukarı çeker). Alıcının + ve − uçları 5V rayına ve GND'ye.
+- **Pil ölçümü:** GP26'ya en fazla 3,3 V gelmeli. 30k/7,5k bölücülü 0–25 V modülü 2S–4S için uygundur (16,8 V → 3,36 V; 4S tam dolu sınırda). Pil voltajını doğrudan GP26'ya bağlama. Ölçümü uygulamadaki Pil kartından aç.
 - **SBUS:** Ek devre gerekmez, ters çevirmeyi yazılım yapıyor. RP2350'nin GPIO'ları Pico beslenirken 5V'a toleranslıdır, ama Pico'ya güç gelmeden SBUS hattına sinyal vermemeye dikkat et.

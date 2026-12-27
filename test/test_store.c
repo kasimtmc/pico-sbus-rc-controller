@@ -190,7 +190,7 @@ static void test_invalid_newer_falls_back_to_older(void) {
 static void test_serialize_fits_sector(void) {
     settings_t s; settings_defaults(&s);
     uint8_t buf[STORE_SECTOR_SIZE];
-    CHECK(76 * 6 + 16 <= STORE_SECTOR_SIZE);
+    CHECK(79 * 6 + 16 <= STORE_SECTOR_SIZE);
     size_t n = store_serialize(&s, 1, buf, sizeof buf);
     CHECK(n > 0 && n <= STORE_SECTOR_SIZE);
     CHECK_EQ(n % 256, 0);

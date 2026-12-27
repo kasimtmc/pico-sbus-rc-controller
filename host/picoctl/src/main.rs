@@ -106,8 +106,23 @@ fn format_status_line(s: &Status) -> String {
         Some(d) => format!(" sbus={}/{}/{}", d.bytes, d.errors, d.frames),
         None => String::new(),
     };
+    let rx = match s.rx {
+        // alıcı protokolü, pil (V), kart sıcaklığı (°C) (firmware 0.3.0+)
+        Some(x) => {
+            let proto = match x.proto {
+                picolink::RxProto::Sbus => "SBUS",
+                picolink::RxProto::Ibus => "IBUS",
+                _ => "NONE",
+            };
+            let batt = x.batt_mv.map_or("-".to_string(), |mv| format!("{}.{:02}", mv / 1000, mv % 1000 / 10));
+            let t = x.temp_dc as i32;
+            let sign = if t < 0 { "-" } else { "" };
+            format!(" rx={proto} batt={batt} temp={sign}{}.{}", t.abs() / 10, t.abs() % 10)
+        }
+        None => String::new(),
+    };
     format!(
-        "link={} arm={} ch={} steer={} thr={} g1={} g2={} lights={} turn={} brake={} cfg={}{}",
+        "link={} arm={} ch={} steer={} thr={} g1={} g2={} lights={} turn={} brake={} cfg={}{}{}",
         link,
         s.armed() as u8,
         ch.join(","),
@@ -120,6 +135,7 @@ fn format_status_line(s: &Status) -> String {
         s.braking() as u8,
         s.config_mode() as u8,
         sbus,
+        rx,
     )
 }
 
@@ -410,6 +426,7 @@ mod tests {
             loop_max_us: 0,
             rx_crc_errors: 0,
             sbus: None,
+            rx: None,
         }
     }
 
@@ -435,5 +452,16 @@ mod tests {
         let mut s = status(0, 0, LinkState::None);
         s.sbus = Some(picolink::SbusDiag { bytes: 250, errors: 12, frames: 10 });
         assert!(format_status_line(&s).ends_with(" cfg=0 sbus=250/12/10"));
+    }
+
+    #[test]
+    fn status_line_appends_receiver_and_sensors() {
+        use picolink::{RxInfo, RxProto};
+        let mut s = status(0, 0, LinkState::None);
+        s.sbus = Some(picolink::SbusDiag { bytes: 1, errors: 0, frames: 1 });
+        s.rx = Some(RxInfo { proto: RxProto::Ibus, batt_mv: Some(7420), temp_dc: 351 });
+        assert!(format_status_line(&s).ends_with(" sbus=1/0/1 rx=IBUS batt=7.42 temp=35.1"));
+        s.rx = Some(RxInfo { proto: RxProto::None, batt_mv: None, temp_dc: -5 });
+        assert!(format_status_line(&s).ends_with(" rx=NONE batt=- temp=-0.5"));
     }
 }

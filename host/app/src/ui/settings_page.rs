@@ -22,16 +22,18 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 /// Katalogdaki grup sırası.
-pub const GROUP_ORDER: [Group; 11] = [
+pub const GROUP_ORDER: [Group; 13] = [
     Group::Direksiyon,
     Group::Gaz,
     Group::Gimbal1,
     Group::Gimbal2,
     Group::Guvenlik,
+    Group::Alici,
     Group::Anahtarlar,
     Group::Isiklar,
     Group::KoseLed,
     Group::Fan,
+    Group::Pil,
     Group::Telemetri,
     Group::Diger,
 ];
@@ -692,10 +694,12 @@ fn group_icon(g: Group) -> ImageVector {
         Group::Gaz => Icons::Filled::Speed(),
         Group::Gimbal1 | Group::Gimbal2 => Icons::Filled::Videocam(),
         Group::Guvenlik => Icons::Filled::Security(),
+        Group::Alici => Icons::Filled::SettingsInputAntenna(),
         Group::Anahtarlar => Icons::Filled::ToggleOn(),
         Group::Isiklar => Icons::Filled::Lightbulb(),
         Group::KoseLed => Icons::Filled::Palette(),
         Group::Fan => Icons::Filled::Air(),
+        Group::Pil => Icons::Filled::BatteryChargingFull(),
         Group::Telemetri => Icons::Filled::Sensors(),
         Group::Diger => Icons::Filled::MoreHoriz(),
     }

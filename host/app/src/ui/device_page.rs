@@ -6,6 +6,7 @@
 use super::parts::SectionCard;
 use crate::conn::{Command, ConnState, Event, ManagerHandle};
 use crate::model::settings::ColorSource;
+use crate::model::text::{batt_text, rx_text, temp_text};
 use crate::Res;
 use kompoz::prelude::*;
 use kompoz::Icons;
@@ -125,6 +126,7 @@ fn InfoRows(conn: ConnState, status: Option<Status>, none: String) {
                 Some(d) => format!("{} / {} / {}", d.bytes, d.errors, d.frames),
                 None => none.clone(),
             };
+            let rx = status.as_ref().and_then(|s| s.rx);
             let (crc, lp) = match status {
                 Some(s) => (
                     s.rx_crc_errors.to_string(),
@@ -138,6 +140,13 @@ fn InfoRows(conn: ConnState, status: Option<Status>, none: String) {
             InfoRow(string_resource(Res::string::cihaz_cerceve()), crc);
             InfoRow(string_resource(Res::string::cihaz_dongu()), lp);
             InfoRowTagged(string_resource(Res::string::cihaz_sbus()), sbus, "sbus-sayac");
+            InfoRowTagged(string_resource(Res::string::cihaz_alici()), rx_text(rx), "cihaz-alici");
+            InfoRowTagged(string_resource(Res::string::cihaz_pil()), batt_text(rx), "cihaz-pil");
+            InfoRowTagged(
+                string_resource(Res::string::cihaz_sicaklik()),
+                temp_text(rx),
+                "cihaz-sicaklik",
+            );
         }
         _ => {
             Text(string_resource(Res::string::cihaz_bagli_degil()));

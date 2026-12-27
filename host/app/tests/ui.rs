@@ -152,6 +152,7 @@ fn status(flags: u8) -> Status {
         loop_max_us: 120,
         rx_crc_errors: 3,
         sbus: None,
+        rx: None,
     }
 }
 
@@ -295,6 +296,33 @@ fn cihaz_sayfasi_sbus_sayaclari() {
     s.sbus = Some(picolink::SbusDiag { bytes: 2500, errors: 12, frames: 100 });
     dev.send_status(&s);
     wait(&rule, "sayaçlar görünür", || field_shows(&rule, "sbus-sayac", "2500 / 12 / 100"));
+}
+
+/// Alıcı protokolü, pil ve kart sıcaklığı Durum karolarında ve Cihaz sayfasında görünür; eski
+/// firmware (alansız) "—" gösterir.
+fn alici_ve_pil_gorunur() {
+    use picolink::{RxInfo, RxProto};
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "alici-pil");
+    wait_connected(&rule);
+    wait(&rule, "eski firmware: alıcı —", || {
+        dev.send_status(&card_status(&dev));
+        field_shows(&rule, "rozet-alici", "—")
+    });
+    let mut s = card_status(&dev);
+    s.sbus = Some(picolink::SbusDiag { bytes: 0, errors: 0, frames: 0 });
+    s.rx = Some(RxInfo { proto: RxProto::Ibus, batt_mv: Some(7420), temp_dc: 351 });
+    wait(&rule, "iBUS ve pil karoda", || {
+        dev.send_status(&s);
+        field_shows(&rule, "rozet-alici", "iBUS") && field_shows(&rule, "rozet-pil", "7,42 V")
+    });
+    rule.on_node_with_tag("nav-cihaz").perform_click();
+    wait(&rule, "Cihaz sayfasında satırlar", || {
+        dev.send_status(&s);
+        field_shows(&rule, "cihaz-alici", "iBUS")
+            && field_shows(&rule, "cihaz-pil", "7,42 V")
+            && field_shows(&rule, "cihaz-sicaklik", "35,1 °C")
+    });
 }
 
 /// Araç armed iken yeniden başlatma reddedilir: ret Cihaz sayfasında görünür.
@@ -1521,6 +1549,7 @@ fn main() {
             cihaz_sayfasi_onayla_yeniden_baslatir,
         ),
         ("cihaz_sayfasi_sbus_sayaclari", cihaz_sayfasi_sbus_sayaclari),
+        ("alici_ve_pil_gorunur", alici_ve_pil_gorunur),
         (
             "cihaz_sayfasi_armed_reddi_gorunur",
             cihaz_sayfasi_armed_reddi_gorunur,

@@ -162,6 +162,7 @@ mod tests {
             loop_max_us: 0,
             rx_crc_errors: 0,
             sbus: None,
+            rx: None,
         }
     }
 

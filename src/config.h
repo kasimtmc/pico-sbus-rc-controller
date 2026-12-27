@@ -2,7 +2,9 @@
 #define CONFIG_H
 
 /* ---------- Pinler (Pico 2) ---------- */
-#define PIN_SBUS 5   /* UART1 RX, giriş ters çevrilir */
+#define PIN_SBUS 5   /* UART1 RX: SBUS (ters) ya da iBUS servo çıkışı */
+#define PIN_IBUS_SENS 0 /* iBUS SENS portu, tek kablo (PIO1) */
+#define PIN_BATT_ADC 26 /* ADC0: pil voltaj bölücüsü (en çok 3,3 V!) */
 #define PIN_SERVO 14 /* PWM7 A */
 #define PIN_ESC 15   /* PWM7 B */
 #define PIN_GIMBAL1 12 /* PWM6 A */
@@ -28,6 +30,9 @@
 #define CH_GIMBAL1 6  /* CH7 gimbal eksen 1 */
 #define CH_GIMBAL2 7  /* CH8 gimbal eksen 2 */
 #define CH_NONE 16    /* kanal atanmamış (yalnız ch.arm için) */
+#define SENSOR_UPDATE_MS 50 /* pil ve sıcaklık ölçüm aralığı */
+#define RX_PROTOCOL 0      /* alıcı: 0 otomatik algıla, 1 SBUS, 2 iBUS */
+#define BATT_RATIO_X100 500 /* 30k/7,5k modülü: 5,00 */
 #define CH_ARM CH_NONE /* arm anahtarı: yoksa gaz nötr görülünce kendiliğinden arm olur */
 
 /* ---------- Servo / ESC ayarları ----------

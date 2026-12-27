@@ -10,6 +10,10 @@ pico_sdk_init()
 add_executable(rc_controller
     src/main.c
     src/sbus.c
+    src/ibus.c
+    src/ibus_sensor.c
+    src/rxsel.c
+    src/sensors.c
     src/control.c
     src/lights.c
     src/fan.c
@@ -20,13 +24,16 @@ add_executable(rc_controller
     src/params.c
     src/store.c
     src/proto.c
-    src/hw_sbus.c
+    src/hw_rx.c
+    src/hw_ibus_sens.c
+    src/hw_adc.c
     src/hw_pwm.c
     src/hw_ws2812.c
     src/hw_usb.c
     src/hw_flash.c
 )
 pico_generate_pio_header(rc_controller ${CMAKE_CURRENT_LIST_DIR}/src/ws2812.pio)
+pico_generate_pio_header(rc_controller ${CMAKE_CURRENT_LIST_DIR}/src/ibus_sens.pio)
 target_include_directories(rc_controller PRIVATE src)
 target_compile_options(rc_controller PRIVATE -Wall -Wextra)
 # USB portu sadece ikili protokole ait: CRLF çevirisi yok.
@@ -34,7 +41,7 @@ target_compile_options(rc_controller PRIVATE -Wall -Wextra)
 target_compile_definitions(rc_controller PRIVATE
     PICO_STDIO_ENABLE_CRLF_SUPPORT=0
     PICO_STDIO_USB_STDOUT_TIMEOUT_US=2000
-    FW_VERSION="0.2.3"
+    FW_VERSION="0.3.0"
     RC_BOARD_NAME="${PICO_BOARD}"
 )
 target_link_libraries(rc_controller
@@ -42,6 +49,7 @@ target_link_libraries(rc_controller
     hardware_uart
     hardware_pwm
     hardware_pio
+    hardware_adc
     hardware_clocks
     hardware_watchdog
     hardware_flash

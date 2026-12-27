@@ -283,4 +283,17 @@
     <string name="dil">Language</string>
     <string name="dil_tr">Türkçe</string>
     <string name="dil_en">English</string>
+    <string name="g_alici">Receiver</string>
+    <string name="g_pil">Battery</string>
+    <string name="p_rx_protocol">Protocol</string>
+    <string name="rx_otomatik">Automatic</string>
+    <string name="rx_sbus">SBUS</string>
+    <string name="rx_ibus">iBUS</string>
+    <string name="p_batt_enabled">Voltage measurement (GP26)</string>
+    <string name="p_batt_ratio">Divider ratio (×100)</string>
+    <string name="rx_araniyor">Searching</string>
+    <string name="ondalik_ayirici">.</string>
+    <string name="cihaz_alici">Receiver</string>
+    <string name="cihaz_pil">Battery</string>
+    <string name="cihaz_sicaklik">Board temperature</string>
 </resources>

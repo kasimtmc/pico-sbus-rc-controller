@@ -71,6 +71,7 @@ fn status_aboneye_ulasir() {
         loop_max_us: 321,
         rx_crc_errors: 7,
         sbus: None,
+        rx: None,
     };
     dev.send_status(&s);
     assert_eq!(rx.recv_timeout(T).unwrap(), s);

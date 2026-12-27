@@ -50,6 +50,9 @@ static const entry_t table[] = {
     E(83, "led.count.rr", PT_U8, 0, CORNER_MAX_LEDS, led_count[CORNER_RR]),
     E(90, "fan.duty", PT_U8, 0, 100, fan_duty),
     E(95, "telemetry.rate_hz", PT_U8, 0, 50, telemetry_hz),
+    E(96, "rx.protocol", PT_U8, 0, 2, rx_protocol),
+    E(97, "batt.enabled", PT_BOOL, 0, 1, batt_enabled),
+    E(98, "batt.ratio", PT_U16, 100, 2000, batt_ratio_x100),
 };
 #define TABLE_N (sizeof table / sizeof table[0])
 

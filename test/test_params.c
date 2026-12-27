@@ -4,11 +4,11 @@
 #include "check.h"
 #include "params.h"
 
-static void test_count_is_76(void) {
-    CHECK_EQ(param_count(), 76);
+static void test_count_is_79(void) {
+    CHECK_EQ(param_count(), 79);
     param_desc_t d;
     CHECK(param_desc(74, &d));
-    CHECK(!param_desc(76, &d));
+    CHECK(!param_desc(79, &d));
 }
 
 static void test_ids_unique_and_names_unique(void) {
@@ -188,6 +188,9 @@ static const golden_t golden[] = {
     { 83, PT_U8,   "led.count.rr",              0, 8},
     { 90, PT_U8,   "fan.duty",                  0, 100},
     { 95, PT_U8,   "telemetry.rate_hz",         0, 50},
+    { 96, PT_U8,   "rx.protocol",               0, 2},
+    { 97, PT_BOOL, "batt.enabled",              0, 1},
+    { 98, PT_U16,  "batt.ratio",              100, 2000},
     {100, PT_U8,   "led.role.fl.0",             0, 2},
     {101, PT_U8,   "led.role.fl.1",             0, 2},
     {102, PT_U8,   "led.role.fl.2",             0, 2},
@@ -223,7 +226,7 @@ static const golden_t golden[] = {
 };
 
 static void test_golden_param_table(void) {
-    CHECK_EQ(sizeof golden / sizeof golden[0], 76);
+    CHECK_EQ(sizeof golden / sizeof golden[0], 79);
     CHECK_EQ(param_count(), sizeof golden / sizeof golden[0]);
     for (uint16_t i = 0; i < sizeof golden / sizeof golden[0]; i++) {
         param_desc_t d;
@@ -239,7 +242,7 @@ static void test_golden_param_table(void) {
 }
 
 int main(void) {
-    RUN(test_count_is_76);
+    RUN(test_count_is_79);
     RUN(test_ids_unique_and_names_unique);
     RUN(test_desc_defaults_match_settings);
     RUN(test_get_set_roundtrip);

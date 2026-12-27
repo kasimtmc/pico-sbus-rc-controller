@@ -14,10 +14,12 @@ pub enum Group {
     Gimbal1,
     Gimbal2,
     Guvenlik,
+    Alici,
     Anahtarlar,
     Isiklar,
     KoseLed,
     Fan,
+    Pil,
     Telemetri,
     Diger,
 }
@@ -30,6 +32,7 @@ pub enum Widget {
     Color,
     ChannelPicker,
     RolePicker,
+    RxPicker,
     Number,
 }
 
@@ -192,10 +195,23 @@ pub fn entry(name: &str) -> Option<Entry> {
 
         "fan.duty" => e(Fan, Res::string::p_fan_duty, "%", Slider),
         "telemetry.rate_hz" => e(Telemetri, Res::string::p_telemetry_rate, "Hz", Number),
+        "rx.protocol" => e(Alici, Res::string::p_rx_protocol, "", RxPicker),
+        "batt.enabled" => e(Pil, Res::string::p_batt_enabled, "", Switch),
+        "batt.ratio" => e(Pil, Res::string::p_batt_ratio, "", Number),
 
         _ => return role_entry(name),
     };
     Some(en)
+}
+
+/// Alıcı protokolü seçeneğinin adı (firmware rx.protocol: 0 otomatik, 1 SBUS, 2 iBUS).
+pub fn rx_label(v: i32) -> Option<String> {
+    Some(tr(match v {
+        0 => Res::string::rx_otomatik(),
+        1 => Res::string::rx_sbus(),
+        2 => Res::string::rx_ibus(),
+        _ => return None,
+    }))
 }
 
 /// Grubun başlığı.
@@ -206,10 +222,12 @@ pub fn group_title(g: Group) -> String {
         Group::Gimbal1 => Res::string::g_gimbal1(),
         Group::Gimbal2 => Res::string::g_gimbal2(),
         Group::Guvenlik => Res::string::g_guvenlik(),
+        Group::Alici => Res::string::g_alici(),
         Group::Anahtarlar => Res::string::g_anahtarlar(),
         Group::Isiklar => Res::string::g_isiklar(),
         Group::KoseLed => Res::string::g_koseled(),
         Group::Fan => Res::string::g_fan(),
+        Group::Pil => Res::string::g_pil(),
         Group::Telemetri => Res::string::g_telemetri(),
         Group::Diger => Res::string::g_diger(),
     })
@@ -236,7 +254,7 @@ pub fn role_label(v: i32) -> Option<String> {
 
 /// Firmware'deki 76 ad (test/test_params.c altın tablosu), literal. Kart bağlı değilken Ayarlar
 /// iskeleti bunlardan çizilir.
-pub const FIRMWARE_NAMES: [&str; 76] = [
+pub const FIRMWARE_NAMES: [&str; 79] = [
     "ch.steer",
     "ch.throttle",
     "ch.lights",
@@ -281,6 +299,9 @@ pub const FIRMWARE_NAMES: [&str; 76] = [
     "led.count.rr",
     "fan.duty",
     "telemetry.rate_hz",
+    "rx.protocol",
+    "batt.enabled",
+    "batt.ratio",
     "led.role.fl.0",
     "led.role.fl.1",
     "led.role.fl.2",
@@ -352,9 +373,17 @@ mod tests {
             ("ch.lights", Group::Isiklar),
             ("ch.turn", Group::Isiklar),
             ("ch.arm", Group::Guvenlik),
+            ("rx.protocol", Group::Alici),
+            ("batt.enabled", Group::Pil),
+            ("batt.ratio", Group::Pil),
         ] {
             assert_eq!(entry(n).unwrap().group, g, "{n}");
         }
+        assert_eq!(entry("rx.protocol").unwrap().widget, Widget::RxPicker);
+        assert_eq!(rx_label(0).as_deref(), Some("Otomatik"));
+        assert_eq!(rx_label(2).as_deref(), Some("iBUS"));
+        assert_eq!(rx_label(3), None);
+        assert_eq!(group_title(Group::Alici), "Alıcı");
         assert_eq!(group_title(Group::Guvenlik), "Güvenlik");
     }
 }

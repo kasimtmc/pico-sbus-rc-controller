@@ -21,7 +21,7 @@ pub use flash::{flash_firmware, reboot_flow, FlashEnv, FlashStep};
 pub use frame::{encode_frame, Frame, FrameDecoder};
 pub use link::{check_proto, with_config, ConfigSession, Link};
 pub use msg::{
-    DeviceInfo, LinkState, NackCode, ParamDesc, ParamType, Request, Response, SbusDiag, Status,
+    DeviceInfo, LinkState, NackCode, ParamDesc, ParamType, Request, Response, RxInfo, RxProto, SbusDiag, Status,
 };
 pub use transport::{fake, Transport};
 pub use uf2::uf2_check;

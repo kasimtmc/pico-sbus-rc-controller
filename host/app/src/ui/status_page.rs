@@ -7,7 +7,7 @@ use super::theme::{self, Tone};
 use crate::conn::ConnState;
 use crate::model::card::CardParams;
 use crate::model::catalog::channel_label;
-use crate::model::text::{link_text, permission_hint};
+use crate::model::text::{batt_text, link_text, permission_hint, rx_text};
 use crate::Res;
 use kompoz::prelude::*;
 use kompoz::Icons;
@@ -205,7 +205,7 @@ fn Tiles(st: Option<Status>) {
             (no, theme::neutral())
         }
     };
-    let v: Option<[(String, Tone); 5]> = st.as_ref().map(|s| {
+    let v: Option<[(String, Tone); 7]> = st.as_ref().map(|s| {
         [
             (link_text(s.link).to_string(), link_tone(s)),
             on_off(
@@ -232,6 +232,8 @@ fn Tiles(st: Option<Status>) {
                 string_resource(Res::string::rozet_ozel()),
                 theme::warn(),
             ),
+            (rx_text(s.rx), theme::neutral()),
+            (batt_text(s.rx), theme::neutral()),
         ]
     });
     let specs = [
@@ -247,6 +249,12 @@ fn Tiles(st: Option<Status>) {
             "rozet-varsayilan",
             Icons::Filled::Tune(),
             Res::string::kutu_ayarlar(),
+        ),
+        ("rozet-alici", Icons::Filled::Router(), Res::string::g_alici()),
+        (
+            "rozet-pil",
+            Icons::Filled::BatteryChargingFull(),
+            Res::string::g_pil(),
         ),
     ];
     FlowRow(
@@ -325,6 +333,7 @@ fn blank_status() -> Status {
         loop_max_us: 0,
         rx_crc_errors: 0,
         sbus: None,
+        rx: None,
     }
 }
 

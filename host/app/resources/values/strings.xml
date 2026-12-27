@@ -284,4 +284,17 @@
     <string name="dil">Dil</string>
     <string name="dil_tr">Türkçe</string>
     <string name="dil_en">English</string>
+    <string name="g_alici">Alıcı</string>
+    <string name="g_pil">Pil</string>
+    <string name="p_rx_protocol">Protokol</string>
+    <string name="rx_otomatik">Otomatik</string>
+    <string name="rx_sbus">SBUS</string>
+    <string name="rx_ibus">iBUS</string>
+    <string name="p_batt_enabled">Voltaj ölçümü (GP26)</string>
+    <string name="p_batt_ratio">Bölücü oranı (×100)</string>
+    <string name="rx_araniyor">Aranıyor</string>
+    <string name="ondalik_ayirici">,</string>
+    <string name="cihaz_alici">Alıcı</string>
+    <string name="cihaz_pil">Pil</string>
+    <string name="cihaz_sicaklik">Kart sıcaklığı</string>
 </resources>

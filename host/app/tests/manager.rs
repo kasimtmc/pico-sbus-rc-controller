@@ -234,6 +234,7 @@ fn status(flags: u8) -> Status {
         loop_max_us: 40,
         rx_crc_errors: 0,
         sbus: None,
+        rx: None,
     }
 }
 

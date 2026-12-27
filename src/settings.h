@@ -26,6 +26,9 @@ typedef struct settings {
     led_role_t led_role[CORNER_COUNT][CORNER_MAX_LEDS];
     uint8_t fan_duty;
     uint8_t telemetry_hz;
+    uint8_t rx_protocol;      /* 0 otomatik, 1 SBUS, 2 iBUS */
+    bool batt_enabled;        /* GP26'da voltaj bölücü bağlı */
+    uint16_t batt_ratio_x100; /* bölücü oranı ×100 (pil V / ADC V) */
 } settings_t;
 
 /* config.h değerleriyle doldurur. */

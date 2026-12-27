@@ -20,6 +20,14 @@ information in English.*
 - **SBUS input:** 100000 baud, 8E2. The signal is inverted on the pin itself, so no external
   inverter is needed. A frame is only accepted right after an inter-frame gap, so the garbage
   the O4 sends while booting cannot produce bogus frames.
+- **iBUS input:** 115200 baud iBUS (14 channels) for FlySky receivers, on the same GP5 pin.
+  The protocol is detected automatically: the board listens to SBUS and iBUS in turn in
+  half-second windows, stays on the one that delivers valid frames, and searches again after
+  2 seconds without signal. The `rx.protocol` setting can pin it to SBUS or iBUS.
+- **iBUS sensor telemetry:** battery voltage and board temperature are sent to the receiver's
+  SENS port (GP0, single wire); the values show up on the transmitter's screen.
+- **Battery voltage:** measured through a voltage divider on GP26 (`batt.enabled`,
+  `batt.ratio`); shown on the Status page, the Device page and the `picoctl status` line.
 - **Steering and ESC:** 50 Hz, 1000–2000 µs. Per-channel trim, endpoints and reverse;
   separate forward and reverse throttle limits.
 - **Gimbal:** two axes (CH7, CH8). The second axis is disabled for now and outputs no pulses.
@@ -36,7 +44,7 @@ information in English.*
 | Power-up | Servo and ESC get 1500 µs (neutral) first thing |
 | Link | Established after 3 consecutive valid frames |
 | Arming lock | The ESC gets 1500 µs until the throttle stick is seen at neutral (±50 µs); the same rule applies when the signal drops and comes back. Optional arm switch (`ch.arm`): when assigned, the lock opens only while the switch is in its upper position and closes at once when it drops |
-| Failsafe | No valid frame for 100 ms, or the failsafe bit set: throttle 1500 µs, steering and gimbal centred, hazard lights on |
+| Failsafe | No valid frame for 100 ms, or the failsafe bit set: throttle 1500 µs, steering and gimbal centred, hazard lights on. iBUS has no failsafe bit: set the transmitter's failsafe to "no output" or to neutral throttle |
 | Hang | If the main loop stalls for 100 ms the watchdog resets the board; PWM stops and the ESC falls back to its own failsafe |
 
 Onboard LED: slow blink = no signal, solid = linked, fast blink = failsafe.
@@ -44,7 +52,8 @@ Onboard LED: slow blink = no signal, solid = linked, fast blink = failsafe.
 ## Hardware
 
 - Raspberry Pi Pico 2
-- DJI O4 Air Unit Lite + DJI radio (for the SBUS output)
+- DJI O4 Air Unit Lite + DJI radio (for the SBUS output), or a FlySky receiver with iBUS output
+- Optional: 0–25 V voltage sensor module (30k/7.5k divider) for battery measurement
 - 2S LiPo, ESC (with 5V BEC), steering servo, gimbal servos
 - Power distribution board (PDB): Matek Mini Power Hub V3.1 (distribution only on 2S)
 - WS2812B LEDs, 74AHCT125 level shifter, 330 Ω resistors, 470–1000 µF capacitor
@@ -54,7 +63,8 @@ Onboard LED: slow blink = no signal, solid = linked, fast blink = failsafe.
 
 | Function | Pico 2 pin | Physical pin | Channel |
 |---|---|---|---|
-| SBUS input | GP5 (UART1 RX) | 7 | — |
+| iBUS sensor line (SENS) | GP0 (PIO1) | 1 | — |
+| SBUS / iBUS input | GP5 (UART1 RX) | 7 | — |
 | Fan (MOSFET gate) | GP10 | 14 | — |
 | Gimbal 1 | GP12 | 16 | CH7 |
 | Gimbal 2 (disabled) | GP13 | 17 | CH8 |
@@ -62,6 +72,7 @@ Onboard LED: slow blink = no signal, solid = linked, fast blink = failsafe.
 | ESC | GP15 | 20 | CH3 |
 | LED front left / front right | GP16 / GP17 | 21 / 22 | — |
 | LED rear left / rear right | GP18 / GP19 | 24 / 25 | — |
+| Battery voltage (divider output) | GP26 (ADC0) | 31 | — |
 | Lights (switch) | — | — | CH5 |
 | Turn signals (3-position) | — | — | CH6 |
 
@@ -89,7 +100,8 @@ The numbers match the red `[n]` markers in the diagram.
 9. **74AHCT125:** The OE pins (1, 4, 10, 13) must go to GND, never left floating.
 10. **LED data line:** Keep the 330 Ω resistors and the level shifter close to the LED input, and
     the data wire short.
-11. **SBUS:** Do not drive the SBUS line while the Pico is unpowered.
+11. **SBUS / iBUS:** Do not drive the receiver line while the Pico is unpowered. On a FlySky
+    receiver, connect the **iBUS servo** output to GP5 and the SENS port to GP0 (don't mix them up).
 12. **Current budget:** Servos, LEDs (40 % brightness) and fan together must stay within the BEC's
     capacity.
 13. **O4 heating:** The unit overheats without propeller airflow. Use the fan and a heatsink, and
@@ -213,8 +225,11 @@ Parameter names:
 | `led.role.<fl/fr/rl/rr>.<0..7>` | LED roles (0–2) |
 | `fan.duty` | Fan PWM (%) |
 | `telemetry.rate_hz` | Status packet rate (0–50) |
+| `rx.protocol` | Receiver protocol: 0 automatic (default), 1 SBUS, 2 iBUS |
+| `batt.enabled` | Battery measurement on GP26 (off by default: a floating pin reads nonsense) |
+| `batt.ratio` | Divider ratio ×100 (100–2000, default 500 = 30k/7.5k module). Adjust it to match a multimeter reading |
 
-75 parameters in total; run `picoctl params` for the full list, ranges and defaults. If you try
+79 parameters in total; run `picoctl params` for the full list, ranges and defaults. If you try
 to write `min >= max` on a channel, a throttle range that excludes 1500 (`thr.min < 1500 < thr.max`
 must hold) or `switch.low >= switch.high`, the device refuses with
 `INVALID_COMBO`. Bool values are written `true`/`false`.
@@ -225,7 +240,7 @@ With `./build.sh monitor` (or `picoctl status`) 10 lines per second arrive by de
 (`telemetry.rate_hz`):
 
 ```
-link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=1500 g2=0 lights=1 turn=L brake=1 cfg=0
+link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=1500 g2=0 lights=1 turn=L brake=1 cfg=0 sbus=2500/0/100 rx=SBUS batt=7.42 temp=35.1
 ```
 
 - `link`: `NONE` (no link) / `OK` / `FAILSAFE`
@@ -234,6 +249,9 @@ link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=150
 - Then the outputs: `steer` steering, `thr` throttle, `g1`/`g2` gimbal (µs), `lights` headlights,
   `turn` turn signal (`L`/`R`/`-`), `brake` brake
 - `cfg`: whether the board is in config mode
+- `sbus`: good bytes / bad bytes / valid frames on the receiver UART (the name is historical; it counts iBUS too)
+- `rx`: protocol being decoded (`SBUS` / `IBUS` / `NONE`: no signal or searching)
+- `batt`: battery voltage (V; `-` when measurement is off), `temp`: board temperature (°C)
 
 The USB port now belongs to the binary protocol only; there is no plain-text output, so `cat` or
 a serial terminal shows nothing useful. Sending goes through a ring buffer and the main loop
@@ -291,12 +309,18 @@ Ubuntu) group; see Setup above. On Windows build it with `cargo build --release 
 src/
   config.h        all settings
   sbus.c          SBUS frame decoding and sync (hardware-independent)
+  ibus.c          iBUS servo frame decoding, mapped to the SBUS scale
+  ibus_sensor.c   replies to iBUS sensor queries (discover, type, measurement)
+  rxsel.c         receiver protocol selection and auto-detection
+  sensors.c       battery voltage and temperature from the ADC, battery filter
   control.c       channel mapping, trim/limits, failsafe, arming lock, gimbal (hardware-independent)
   lights.c        light colours and status LED (hardware-independent)
   settings.c, params.c, store.c   run-time settings, parameter table, flash record
   crc.c, cobs.c, frame.c, proto.c USB framing and message handler (hardware-independent)
   fan.c           fan PWM level (hardware-independent)
-  hw_sbus.c       UART1 setup and byte reading
+  hw_rx.c         UART1 setup (SBUS/iBUS) and byte reading
+  hw_ibus_sens.c  iBUS sensor line on PIO1 with an interrupt (ibus_sens.pio)
+  hw_adc.c        GP26 and internal temperature sensor reading
   hw_usb.c, hw_flash.c  USB CDC and flash access
   hw_pwm.c        servo, ESC, gimbal and fan PWM
   hw_ws2812.c     WS2812B driver on 4 PIO state machines (ws2812.pio)
@@ -320,6 +344,6 @@ This project is licensed under the [GNU General Public License v3.0](LICENSE). Y
 modify and distribute the code; if you distribute a modified version, you must release its
 source under the same license.
 
-`src/ws2812.pio` is based on the example in Raspberry Pi's pico-examples repository and keeps
-its original BSD-3-Clause license and copyright notice. The Pico SDK is distributed separately
+`src/ws2812.pio` and `src/ibus_sens.pio` are based on examples in Raspberry Pi's pico-examples
+repository and keep their original BSD-3-Clause license and copyright notice. The Pico SDK is distributed separately
 under its own license (BSD-3-Clause) and is not included in this repository.

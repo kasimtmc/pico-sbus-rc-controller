@@ -17,6 +17,14 @@ süren Raspberry Pi Pico 2 (RP2350) firmware'i.
 - **SBUS okuma:** 100000 baud, 8E2. Sinyal ters çevirme pinin kendisinde yapılır, harici
   inverter gerekmez. Paketler sadece paket arası boşluktan sonra kabul edilir; böylece O4
   açılırken gelen çöp veriden sahte paket çıkmaz.
+- **iBUS okuma:** FlySky alıcılar için 115200 baud iBUS (14 kanal), aynı GP5 pininden.
+  Protokol kendiliğinden algılanır: kart SBUS ve iBUS'u yarım saniyelik pencerelerle sırayla
+  dinler, geçerli paket gelen protokolde kalır, 2 saniye sinyal kesilirse yeniden arar.
+  `rx.protocol` ayarıyla SBUS ya da iBUS'a sabitlenebilir.
+- **iBUS sensör telemetrisi:** Alıcının SENS portuna (GP0, tek kablo) pil voltajı ve kart
+  sıcaklığı gönderilir; değerler vericinin ekranında görünür.
+- **Pil voltajı:** GP26'ya bağlanan voltaj bölücüyle ölçülür (`batt.enabled`, `batt.ratio`);
+  Durum sayfasında, Cihaz sayfasında ve `picoctl status` satırında görünür.
 - **Direksiyon ve ESC:** 50 Hz, 1000–2000 µs. Kanal başına trim, uç nokta ve ters çevirme;
   ileri ve geri için ayrı gaz limiti.
 - **Gimbal:** iki eksen (CH7, CH8). İkinci eksen şimdilik kapalıdır ve hiç darbe üretmez.
@@ -33,7 +41,7 @@ süren Raspberry Pi Pico 2 (RP2350) firmware'i.
 | Açılış | Servo ve ESC ilk iş olarak 1500 µs (nötr) alır |
 | Bağlantı | Art arda 3 geçerli paket gelince kurulur |
 | Gaz kilidi | Gaz çubuğu nötr (±50 µs) görülene kadar ESC'ye 1500 µs gider; sinyal kopup geri gelince de aynı kural geçerlidir. İsteğe bağlı arm anahtarı (`ch.arm`): atanırsa kilit yalnız anahtar üst konumdayken açılır, inince hemen kapanır |
-| Failsafe | 100 ms geçerli paket gelmezse ya da failsafe biti gelirse gaz 1500 µs, direksiyon ve gimbal ortaya alınır, dörtlü flaşör yanar |
+| Failsafe | 100 ms geçerli paket gelmezse ya da failsafe biti gelirse gaz 1500 µs, direksiyon ve gimbal ortaya alınır, dörtlü flaşör yanar. iBUS'ta failsafe biti yoktur: vericide failsafe'i "gönderme yok" ya da gaz nötr olarak ayarla |
 | Takılma | Ana döngü 100 ms takılırsa watchdog kartı sıfırlar; PWM durur, ESC kendi failsafe'ine geçer |
 
 Karttaki LED: yavaş yanıp sönme = sinyal yok, sabit = bağlı, hızlı yanıp sönme = failsafe.
@@ -41,7 +49,8 @@ Karttaki LED: yavaş yanıp sönme = sinyal yok, sabit = bağlı, hızlı yanıp
 ## Donanım
 
 - Raspberry Pi Pico 2
-- DJI O4 Air Unit Lite + DJI kumanda (SBUS çıkışı için)
+- DJI O4 Air Unit Lite + DJI kumanda (SBUS çıkışı için) ya da iBUS çıkışlı bir FlySky alıcı
+- İsteğe bağlı: 0–25 V voltaj sensörü modülü (30k/7,5k bölücü) pil ölçümü için
 - 2S LiPo, ESC (5V BEC'li), direksiyon servosu, gimbal servoları
 - Güç dağıtım kartı (PDB): Matek Mini Power Hub V3.1 (2S'te sadece dağıtım için)
 - WS2812B LED'ler, 74AHCT125 seviye dönüştürücü, 330 Ω dirençler, 470–1000 µF kondansatör
@@ -51,7 +60,8 @@ Karttaki LED: yavaş yanıp sönme = sinyal yok, sabit = bağlı, hızlı yanıp
 
 | İşlev | Pico 2 pini | Fiziksel pin | Kanal |
 |---|---|---|---|
-| SBUS girişi | GP5 (UART1 RX) | 7 | — |
+| iBUS sensör hattı (SENS) | GP0 (PIO1) | 1 | — |
+| SBUS / iBUS girişi | GP5 (UART1 RX) | 7 | — |
 | Fan (MOSFET gate) | GP10 | 14 | — |
 | Gimbal 1 | GP12 | 16 | CH7 |
 | Gimbal 2 (kapalı) | GP13 | 17 | CH8 |
@@ -59,6 +69,7 @@ Karttaki LED: yavaş yanıp sönme = sinyal yok, sabit = bağlı, hızlı yanıp
 | ESC | GP15 | 20 | CH3 |
 | LED ön sol / ön sağ | GP16 / GP17 | 21 / 22 | — |
 | LED arka sol / arka sağ | GP18 / GP19 | 24 / 25 | — |
+| Pil voltajı (bölücü çıkışı) | GP26 (ADC0) | 31 | — |
 | Farlar (anahtar) | — | — | CH5 |
 | Sinyaller (3 konum) | — | — | CH6 |
 
@@ -84,7 +95,8 @@ Numaralar şemadaki kırmızı `[n]` işaretleriyle eşleşir.
 9. **74AHCT125:** OE pinleri (1, 4, 10, 13) GND'ye bağlanmalı, boşta bırakılmamalı.
 10. **LED veri hattı:** 330 Ω dirençleri ve seviye dönüştürücüyü LED girişine yakın koy; veri
     kablosu kısa olsun.
-11. **SBUS:** Pico'ya güç gelmeden SBUS hattına sinyal verme.
+11. **SBUS / iBUS:** Pico'ya güç gelmeden alıcı hattına sinyal verme. FlySky alıcıda GP5'e
+    **iBUS servo** çıkışı bağlanır; SENS portu GP0'a gider (ikisi karıştırılmamalı).
 12. **Akım bütçesi:** Servolar, LED'ler (%40 parlaklık) ve fan birlikte BEC kapasitesini aşmamalı.
 13. **O4 ısınması:** Ünite pervane rüzgârı olmadan ısınır. Fan ve soğutucu kullan, gövdede hava
     alan bir yere monte et.
@@ -204,8 +216,11 @@ Parametre adları:
 | `led.role.<fl/fr/rl/rr>.<0..7>` | LED rolleri (0–2) |
 | `fan.duty` | Fan PWM'i (%) |
 | `telemetry.rate_hz` | Durum paketi sıklığı (0–50) |
+| `rx.protocol` | Alıcı protokolü: 0 otomatik (varsayılan), 1 SBUS, 2 iBUS |
+| `batt.enabled` | GP26'da pil ölçümü (varsayılan kapalı: boşta kalan pin anlamsız değer okur) |
+| `batt.ratio` | Bölücü oranı ×100 (100–2000, varsayılan 500 = 30k/7,5k modülü). Multimetreyle ölçtüğün voltaja göre ayarla |
 
-Toplam 75 parametre; tam liste, aralıklar ve varsayılanlar için `picoctl params`. Bir kanalda
+Toplam 79 parametre; tam liste, aralıklar ve varsayılanlar için `picoctl params`. Bir kanalda
 `min >= max`, gazda 1500'ü dışarıda bırakan bir aralık (`thr.min < 1500 < thr.max` olmalı) ya da
 `switch.low >= switch.high` yazmaya çalışırsan cihaz `INVALID_COMBO` ile
 reddeder. Bool değerler `true`/`false` yazılır.
@@ -216,7 +231,7 @@ reddeder. Bool değerler `true`/`false` yazılır.
 (`telemetry.rate_hz`):
 
 ```
-link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=1500 g2=0 lights=1 turn=L brake=1 cfg=0
+link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=1500 g2=0 lights=1 turn=L brake=1 cfg=0 sbus=2500/0/100 rx=SBUS batt=7.42 temp=35.1
 ```
 
 - `link`: `NONE` (sinyal yok) / `OK` / `FAILSAFE`
@@ -225,6 +240,9 @@ link=OK arm=1 ch=992,992,172,992,1811,172,992,992,... steer=1500 thr=1000 g1=150
 - Sonrası çıkışlar: `steer` direksiyon, `thr` gaz, `g1`/`g2` gimbal (µs), `lights` farlar,
   `turn` sinyal (`L`/`R`/`-`), `brake` fren
 - `cfg`: kart ayar modunda mı
+- `sbus`: alıcı UART'ının sağlam bayt / hatalı bayt / geçerli paket sayıları (adı eski; iBUS'ta da sayar)
+- `rx`: çözülen protokol (`SBUS` / `IBUS` / `NONE`: sinyal yok ya da aranıyor)
+- `batt`: pil voltajı (V; ölçüm kapalıysa `-`), `temp`: kart sıcaklığı (°C)
 
 USB portu artık sadece ikili protokole aittir; düz metin çıktı yoktur, bu yüzden `cat` ya da
 seri terminal anlamlı bir şey göstermez. Gönderim halka tampondan yapılır ve ana döngü hiç
@@ -279,12 +297,18 @@ grubunda olması gerekir; ayrıntı yukarıdaki Kurulum bölümünde. Windows'ta
 src/
   config.h        tüm ayarlar
   sbus.c          SBUS paket çözme ve senkron (donanımdan bağımsız)
+  ibus.c          iBUS servo paketi çözme, SBUS ölçeğine çevirme
+  ibus_sensor.c   iBUS sensör sorgularına cevap (bul, tip, ölçüm)
+  rxsel.c         Alıcı protokolü seçimi ve otomatik algılama
+  sensors.c       ADC'den pil voltajı ve sıcaklık, pil filtresi
   control.c       kanal eşleme, trim/limit, failsafe, gaz kilidi, gimbal (donanımdan bağımsız)
   lights.c        far renkleri ve durum LED'i (donanımdan bağımsız)
   settings.c, params.c, store.c   çalışma anı ayarları, parametre tablosu, flash kaydı
   crc.c, cobs.c, frame.c, proto.c USB çerçeveleme ve mesaj işleyici (donanımdan bağımsız)
   fan.c           fan PWM seviyesi (donanımdan bağımsız)
-  hw_sbus.c       UART1 kurulumu ve bayt okuma
+  hw_rx.c         UART1 kurulumu (SBUS/iBUS) ve bayt okuma
+  hw_ibus_sens.c  iBUS sensör hattı, PIO1 ve kesme (ibus_sens.pio)
+  hw_adc.c        GP26 ve iç sıcaklık sensörü okuma
   hw_usb.c, hw_flash.c  USB CDC ve flash erişimi
   hw_pwm.c        servo, ESC, gimbal ve fan PWM'i
   hw_ws2812.c     4 PIO hattıyla WS2812B sürücüsü (ws2812.pio)
@@ -308,6 +332,6 @@ Bu proje [GNU General Public License v3.0](LICENSE) ile lisanslanmıştır. Kodu
 değiştirebilir ve dağıtabilirsin; değiştirilmiş hâlini dağıtırsan kaynak kodunu da aynı
 lisansla açman gerekir.
 
-`src/ws2812.pio`, Raspberry Pi'nin pico-examples deposundaki örneğe dayanır ve orijinal
+`src/ws2812.pio` ve `src/ibus_sens.pio`, Raspberry Pi'nin pico-examples deposundaki örneklere dayanır ve orijinal
 BSD-3-Clause lisansı ile telif notunu korur. Pico SDK kendi lisansıyla (BSD-3-Clause) ayrıca
 dağıtılır ve bu depoya dahil değildir.

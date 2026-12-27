@@ -2,7 +2,7 @@
 //! seçicileri. Her alanın test etiketi `param-<ad>`, hata metninin etiketi `hata-<ad>`.
 
 use crate::model::card::{format_value, parse_value};
-use crate::model::catalog::{channel_label, entry, role_label, Widget};
+use crate::model::catalog::{channel_label, entry, role_label, rx_label, Widget};
 use crate::model::text::nack_text;
 use crate::Res;
 use kompoz::colorpicker::{remember_color_picker_controller, ColorEnvelope, HsvColorPicker};
@@ -94,6 +94,7 @@ pub fn check_input(d: &ParamDesc, text: &str) -> Result<i32, InputError> {
 pub fn choices(widget: Widget, d: &ParamDesc) -> Vec<(i32, String)> {
     let label = |v: i32| match widget {
         Widget::RolePicker => role_label(v),
+        Widget::RxPicker => rx_label(v),
         _ => Some(channel_label(v)),
     };
     (d.min..=d.max.min(d.min + 63))
@@ -191,7 +192,7 @@ fn FieldInput(desc: ParamDesc, value: i32, spec: FieldSpec, ctx: FieldCtx, read_
                 enabled = !read_only,
             );
         }
-        Widget::ChannelPicker | Widget::RolePicker => {
+        Widget::ChannelPicker | Widget::RolePicker | Widget::RxPicker => {
             ChoiceInput(
                 desc.clone(),
                 value,
