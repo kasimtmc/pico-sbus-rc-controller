@@ -78,14 +78,32 @@ pub static LocalLang: KompozitionLocal<LangCtl> = KompozitionLocal::new_static(|
     set: Rc::new(|_| {}),
 });
 
-/// Sistemin dili: `LC_ALL`, `LC_MESSAGES`, `LANG` sırasıyla ilk dolu olan.
+/// Sistemin dili: `LC_ALL`, `LC_MESSAGES`, `LANG` sırasıyla ilk dolu olan; hiçbiri yoksa
+/// (Windows'ta olağan durum) işletim sisteminin kullanıcı yereli.
 pub fn system_lang() -> Lang {
     let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
         .iter()
         .filter_map(|k| std::env::var(k).ok())
         .find(|v| !v.is_empty())
+        .or_else(os_locale)
         .unwrap_or_default();
     Lang::from_system_locale(&locale)
+}
+
+/// Windows kullanıcı yereli (`tr-TR` gibi).
+#[cfg(windows)]
+fn os_locale() -> Option<String> {
+    use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
+    const LEN: usize = 85; // LOCALE_NAME_MAX_LENGTH
+    let mut buf = [0u16; LEN];
+    // SAFETY: tampon LEN uzunluğunda ve işlev en çok LEN karakter (sonlandırıcı dahil) yazar.
+    let n = unsafe { GetUserDefaultLocaleName(buf.as_mut_ptr(), LEN as i32) };
+    (n > 1).then(|| String::from_utf16_lossy(&buf[..n as usize - 1]))
+}
+
+#[cfg(not(windows))]
+fn os_locale() -> Option<String> {
+    None
 }
 
 /// Şu anki dil.
@@ -144,6 +162,7 @@ mod tests {
     fn sistem_dili() {
         assert_eq!(Lang::from_system_locale("tr_TR.UTF-8"), Lang::Tr);
         assert_eq!(Lang::from_system_locale("tr"), Lang::Tr);
+        assert_eq!(Lang::from_system_locale("tr-TR"), Lang::Tr); // Windows biçimi
         assert_eq!(Lang::from_system_locale("en_US.UTF-8"), Lang::En);
         assert_eq!(Lang::from_system_locale("de-DE"), Lang::En);
         assert_eq!(Lang::from_system_locale("tra"), Lang::En);

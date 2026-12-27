@@ -1,5 +1,8 @@
 //! `pico-rc`: Pico RC kumanda kartının masaüstü ayar ve durum uygulaması.
 
+// Windows'ta yanında konsol penceresi açılmasın.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use kompoz::prelude::*;
 use pico_rc_app::ui;
 use std::process::ExitCode;
