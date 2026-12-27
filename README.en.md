@@ -6,8 +6,8 @@
 · **Download:** [latest release](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/latest)
 · **License:** [GPL-3.0](LICENSE)
 
-Raspberry Pi Pico 2 (RP2350) firmware that reads the radio channels from a DJI O4 Air Unit's
-SBUS output and drives an RC car's steering servo, ESC, camera gimbal, four corner WS2812B
+Raspberry Pi Pico 2 (RP2350) firmware that reads the radio channels from aSBUS/iBUS output 
+and drives an RC car's steering servo, ESC, camera gimbal, four corner WS2812B
 lights and the O4 cooling fan.
 
 ![Wiring diagram](docs/baglanti-semasi.svg)
