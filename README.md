@@ -6,7 +6,7 @@
 · **İndir:** [son sürüm](https://github.com/kasimtmc/pico-sbus-rc-controller/releases/latest)
 · **Lisans:** [GPL-3.0](LICENSE)
 
-DJI O4 Air Unit'in SBUS çıkışından kumanda kanallarını okuyan, RC arabanın direksiyon
+SBUS/iBUS çıkışından kumanda kanallarını okuyan, RC arabanın direksiyon
 servosunu, ESC'sini, kamera gimbalını, dört köşe WS2812B farlarını ve O4 soğutma fanını
 süren Raspberry Pi Pico 2 (RP2350) firmware'i.
 
