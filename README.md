@@ -7,7 +7,7 @@
 · **Lisans:** [GPL-3.0](LICENSE)
 
 SBUS/iBUS çıkışından kumanda kanallarını okuyan, RC arabanın direksiyon
-servosunu, ESC'sini, kamera gimbalını, dört köşe WS2812B farlarını ve O4 soğutma fanını
+servosunu, ESC'sini, kamera gimbalını, dört köşe WS2812B farlarını ve bir soğutma fanını
 süren Raspberry Pi Pico 2 (RP2350) firmware'i.
 
 ![Bağlantı şeması](docs/baglanti-semasi.svg)
