@@ -8,7 +8,7 @@
 
 Raspberry Pi Pico 2 (RP2350) firmware that reads the radio channels from aSBUS/iBUS output 
 and drives an RC car's steering servo, ESC, camera gimbal, four corner WS2812B
-lights and the O4 cooling fan.
+lights and a cooling fan.
 
 ![Wiring diagram](docs/baglanti-semasi.svg)
 
