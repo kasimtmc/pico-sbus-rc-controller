@@ -57,6 +57,7 @@
     <string name="arac">Araç ışıkları</string>
     <string name="grafik">Kanallar (son 10 sn)</string>
     <string name="grafik_kanal">K%1$d</string>
+    <string name="kanal_karti">%1$d</string>
     <string name="saniye_birim">sn</string>
     <string name="grafik_bos">Gösterilecek kanal seçilmedi.</string>
     <string name="alt_satir">Döngü (en uzun): %1$d µs · USB çerçeve hatası: %2$d</string>

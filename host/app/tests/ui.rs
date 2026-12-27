@@ -446,6 +446,37 @@ fn open_settings(rule: &KompozTestRule, dev: &FakeDevice) {
     });
 }
 
+/// Ayarların üstündeki kanal kartı, sinyalin yönüne göre üst ya da alt yarısında yanar.
+fn ayarlarda_kanal_karti_yonle_yanar() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "kanal-karti");
+    open_settings(&rule, &dev);
+    rule.on_node_with_tag("kanal-karti-16").assert_exists();
+    let half = |n: usize, side: &str| {
+        !rule
+            .on_all_nodes_with(has_test_tag(&format!("kanal-karti-{n}-{side}")), true)
+            .fetch_semantics_nodes()
+            .is_empty()
+    };
+    let flip = std::cell::Cell::new(false);
+    let send = |a: u16, b: u16| {
+        flip.set(!flip.get());
+        let mut s = status(0);
+        s.ch[1] = if flip.get() { a } else { b };
+        dev.send_status(&s);
+    };
+    wait(&rule, "K2 üst yarı", || {
+        send(1500, 1700);
+        half(2, "ust")
+    });
+    assert!(!half(2, "alt"), "iki yarı birden yandı");
+    assert!(!half(10, "ust") && !half(10, "alt"), "sabit kanal yandı");
+    wait(&rule, "K2 alt yarı", || {
+        send(300, 500);
+        half(2, "alt") && !half(2, "ust")
+    });
+}
+
 fn gruplar_ve_diger() {
     let dev = device();
     let (rule, _h) = rule_for(Some(dev.clone()), "gruplar");
@@ -1247,6 +1278,32 @@ fn durum_panosu_bagliyken() {
     }
 }
 
+/// Çipin içindeki nokta birleştirilmiş ağaçta görünmez: birleştirilmemiş ağaçta aranır.
+fn lit(rule: &KompozTestRule, ch: usize) -> bool {
+    !rule
+        .on_all_nodes_with(has_test_tag(&format!("kanal-{ch}-aktif")), true)
+        .fetch_semantics_nodes()
+        .is_empty()
+}
+
+/// Kanallar kartında değeri oynayan kanalın çipi yanar; sabit kanal yanmaz.
+fn durum_oynayan_kanal_yanar() {
+    let dev = device();
+    let (rule, _h) = rule_for(Some(dev.clone()), "kanal-yanar");
+    wait_connected(&rule);
+    let base = card_status(&dev);
+    let up = std::cell::Cell::new(false);
+    wait(&rule, "K3 çipi yanar", || {
+        up.set(!up.get());
+        let mut s = base.clone();
+        s.ch[2] = if up.get() { 1600 } else { 400 };
+        dev.send_status(&s);
+        lit(&rule, 3)
+    });
+    rule.on_node_with_tag("kanal-3").assert_exists();
+    assert!(!lit(&rule, 10), "sabit kanal yandı");
+}
+
 /// Kart kopunca pano iskelete döner; gösterge eski değeri göstermez.
 fn durum_kopmada_iskelete_doner() {
     let dev = device();
@@ -1377,6 +1434,7 @@ fn main() {
         ("durum_panosu_bagliyken", durum_panosu_bagliyken),
         ("durum_kopmada_iskelete_doner", durum_kopmada_iskelete_doner),
         ("durum_dar_ve_genis_yerlesim", durum_dar_ve_genis_yerlesim),
+        ("durum_oynayan_kanal_yanar", durum_oynayan_kanal_yanar),
         (
             "durum_rozet_adi_gezinmeyle_cakismaz",
             durum_rozet_adi_gezinmeyle_cakismaz,
@@ -1408,6 +1466,7 @@ fn main() {
         ("ayar_gruplari_kartta", ayar_gruplari_kartta),
         ("kaydirici_set_gonderir", kaydirici_set_gonderir),
         ("armed_iken_alan_eski_degerde", armed_iken_alan_eski_degerde),
+        ("ayarlarda_kanal_karti_yonle_yanar", ayarlarda_kanal_karti_yonle_yanar),
         ("cikista_kaydedilmemis_soru", cikista_kaydedilmemis_soru),
         (
             "cikista_kayitli_bilinmiyorsa_yeniden_baslatma_soylenir",

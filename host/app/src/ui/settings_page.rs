@@ -4,6 +4,7 @@
 //! UI iş parçacığı yalnız `ManagerHandle::send` çağırır; sonuçlar olay kanalından
 //! [`SettingsUi::on_event`] ile gelir.
 
+use super::channels::ChannelStrip;
 use super::led_editor::LedEditor;
 use super::parts::{SectionCard, NARROW_DP};
 use super::theme;
@@ -262,6 +263,8 @@ pub fn SettingsPage(
         modifier = Modifier.fill_max_size(),
         vertical_arrangement = Arrangement::spaced_by(8.dp()),
         content = {
+            // Kanal şeridi: hangi kumanda kontrolünün hangi kanala, ne yöne gittiği.
+            ChannelStrip(status.clone());
             // Üst çubuk.
             Row(
                 modifier = Modifier.fill_max_width(),

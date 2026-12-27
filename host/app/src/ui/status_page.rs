@@ -1,6 +1,7 @@
 //! Durum sayfası: rozetler, giriş çubukları, çıkışlar, araç önizlemesi, 16 kanal grafiği.
 
 use super::car_view::CarView;
+use super::channels::{moving_channels, CHANNEL_COLORS, MOVE_DEADBAND, MOVE_WINDOW};
 use super::parts::{ArcGauge, SectionCard, StatTile, NARROW_DP};
 use super::theme::{self, Tone};
 use crate::conn::ConnState;
@@ -37,11 +38,6 @@ fn channel_of(card: &CardParams, name: &str, default: usize) -> usize {
         .unwrap_or(default)
 }
 
-/// Kanalların grafikteki renkleri (koyu ve açık zeminde seçilebilir).
-const CHANNEL_COLORS: [u32; 16] = [
-    0xFFE53935, 0xFF1E88E5, 0xFF43A047, 0xFFFB8C00, 0xFF8E24AA, 0xFF00ACC1, 0xFFFDD835, 0xFF6D4C41,
-    0xFFD81B60, 0xFF3949AB, 0xFF7CB342, 0xFFF4511E, 0xFF5E35B1, 0xFF00897B, 0xFFC0CA33, 0xFF757575,
-];
 
 /// Durum sayfası: her zaman pano düzeni. Kart bağlı ve durum geldiyse canlı değerler; değilse
 /// aynı düzen iskelet olarak (değerler "—", gösterge boş, grafik boş, araçta LED yok) ve üstte
@@ -412,6 +408,7 @@ fn Outputs(st: Option<Status>) {
 /// Son 10 sn'nin kanal örnekleri (100 ms'de bir); eksikler `None`.
 type History = Rc<RefCell<VecDeque<Option<[u16; 16]>>>>;
 
+
 /// 16 kanal grafiği: son 10 sn, kanal aç/kapat, animasyonsuz.
 #[kompozable]
 fn ChannelChart(st: Option<Status>) {
@@ -419,6 +416,7 @@ fn ChannelChart(st: Option<Status>) {
     let history: History = remember(Rc::new(RefCell::new(VecDeque::from(vec![None; HISTORY]))));
     let producer = remember(CartesianChartModelProducer::new);
     let mut shown = remember(mutable_state_of([true; 16]));
+    let mut moving = remember(mutable_state_of([false; 16]));
     let lines = remember({
         CHANNEL_COLORS
             .iter()
@@ -441,6 +439,10 @@ fn ChannelChart(st: Option<Status>) {
                 }
             }
             fill_chart(&p, &hist.borrow(), &shown);
+            let m = moving_channels(&hist.borrow(), MOVE_WINDOW, MOVE_DEADBAND);
+            if m != moving {
+                moving = m;
+            }
             delay(REFRESH_MS).await;
         }
     });
@@ -448,8 +450,26 @@ fn ChannelChart(st: Option<Status>) {
     FlowRow(
         horizontal_arrangement = Arrangement::spaced_by(4.dp()),
         content = {
-            for i in 0..16 {
+            for (i, &c) in CHANNEL_COLORS.iter().enumerate() {
+                // Oynayan kanal: çip kendi çizgi renginde çerçeve ve nokta ile yanar.
+                let lit = moving[i];
+                let color = Color(c);
+                let dot_tag = format!("kanal-{}-aktif", i + 1);
+                let leading: Option<Rc<dyn Fn()>> = lit.then(|| {
+                    Rc::new(move || {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp())
+                                .background_with(color, RoundedCornerShape(4.dp()))
+                                .test_tag(dot_tag.clone()),
+                            content = {},
+                        );
+                    }) as Rc<dyn Fn()>
+                });
                 FilterChip(
+                    modifier = Modifier.test_tag(format!("kanal-{}", i + 1)),
+                    leading_icon = leading,
+                    border = lit.then(|| Some(BorderStroke(2.dp(), color))),
                     selected = shown[i],
                     on_click = {
                         let mut s = shown;

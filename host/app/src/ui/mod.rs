@@ -4,6 +4,7 @@
 //! hata ve durum metinleri `model::text` ve `model::catalog`'dadır.
 
 mod car_view;
+mod channels;
 mod device_page;
 mod firmware_page;
 mod led_editor;
