@@ -25,6 +25,10 @@ typedef struct settings {
     uint8_t led_count[CORNER_COUNT];
     led_role_t led_role[CORNER_COUNT][CORNER_MAX_LEDS];
     uint8_t fan_duty;
+    uint8_t fan_mode;         /* 0 MOSFET PWM, 1 servo darbesi */
+    bool fan_reverse;         /* servo modunda dönüş yönü */
+    uint16_t fan_stop_us;     /* servo modunda durma noktası */
+    uint16_t fan_span_us;     /* servo modunda %100'ün durma noktasına uzaklığı */
     uint8_t telemetry_hz;
     uint8_t rx_protocol;      /* 0 otomatik, 1 SBUS, 2 iBUS */
     bool batt_enabled;        /* GP26'da voltaj bölücü bağlı */

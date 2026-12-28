@@ -297,4 +297,10 @@
     <string name="cihaz_alici">Alıcı</string>
     <string name="cihaz_pil">Pil</string>
     <string name="cihaz_sicaklik">Kart sıcaklığı</string>
+    <string name="p_fan_mode">Sürüş biçimi</string>
+    <string name="p_fan_reverse">Ters yön (servo)</string>
+    <string name="fan_pwm">PWM (MOSFET)</string>
+    <string name="fan_servo">Servo sinyali</string>
+    <string name="p_fan_stop">Başlangıç darbesi (servo)</string>
+    <string name="p_fan_span">Hız aralığı (servo)</string>
 </resources>

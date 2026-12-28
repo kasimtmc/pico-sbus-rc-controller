@@ -19,7 +19,7 @@ host_test(test_ibus_sensor ${SRC}/ibus_sensor.c)
 host_test(test_sensors ${SRC}/sensors.c)
 host_test(test_control ${SRC}/control.c ${SRC}/settings.c)
 host_test(test_lights ${SRC}/lights.c ${SRC}/settings.c)
-host_test(test_settings ${SRC}/settings.c)
+host_test(test_settings ${SRC}/settings.c ${SRC}/fan.c)
 host_test(test_fan ${SRC}/fan.c)
 
 host_test(test_frame ${SRC}/crc.c ${SRC}/cobs.c ${SRC}/frame.c)

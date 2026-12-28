@@ -1,6 +1,6 @@
 #ifndef HW_IBUS_SENS_H
 #define HW_IBUS_SENS_H
-/* iBUS sensör hattı (GP0, PIO1). Alıcının sorgularına kesmede cevap verir; değerler ana
+/* iBUS sensör hattı (GP1, PIO1). Alıcının sorgularına kesmede cevap verir; değerler ana
  * döngüden hw_ibus_sens_set ile güncellenir. */
 #include <stdint.h>
 #include "ibus_sensor.h"

@@ -35,6 +35,10 @@ void settings_defaults(settings_t *s) {
         .color_brake = COLOR_BRAKE,
         .color_amber = COLOR_AMBER,
         .fan_duty = FAN_DUTY_PCT,
+        .fan_mode = FAN_MODE,
+        .fan_reverse = FAN_REVERSE,
+        .fan_stop_us = FAN_SERVO_STOP_US,
+        .fan_span_us = FAN_SERVO_SPAN_US,
         .telemetry_hz = 10,
         .rx_protocol = RX_PROTOCOL,
         .batt_enabled = false,
@@ -82,6 +86,8 @@ bool settings_validate(const settings_t *s) {
     if (!in_range(s->blink_ms, 100, 2000)) return false;
     if (s->fan_duty > 100 || s->telemetry_hz > 50) return false;
     if (s->rx_protocol > 2) return false;
+    if (s->fan_mode > 1) return false;
+    if (!in_range(s->fan_stop_us, 500, 2500) || s->fan_span_us > 1000) return false;
     if (s->batt_ratio_x100 < 100 || s->batt_ratio_x100 > 2000) return false;
     for (int c = 0; c < CORNER_COUNT; c++) {
         if (s->led_count[c] > CORNER_MAX_LEDS) return false;

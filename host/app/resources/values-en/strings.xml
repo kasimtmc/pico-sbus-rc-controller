@@ -296,4 +296,10 @@
     <string name="cihaz_alici">Receiver</string>
     <string name="cihaz_pil">Battery</string>
     <string name="cihaz_sicaklik">Board temperature</string>
+    <string name="p_fan_mode">Drive type</string>
+    <string name="p_fan_reverse">Reverse direction (servo)</string>
+    <string name="fan_pwm">PWM (MOSFET)</string>
+    <string name="fan_servo">Servo signal</string>
+    <string name="p_fan_stop">Start pulse (servo)</string>
+    <string name="p_fan_span">Speed range (servo)</string>
 </resources>

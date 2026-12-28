@@ -3,6 +3,7 @@
 #include "check.h"
 #include "config.h"
 #include "settings.h"
+#include "fan.h"
 
 static void test_defaults_match_config(void) {
     settings_t s; settings_defaults(&s);
@@ -25,6 +26,13 @@ static void test_defaults_match_config(void) {
     CHECK_EQ(s.led_role[0][1], 0);
     CHECK_EQ(s.telemetry_hz, 10);
     CHECK_EQ(s.fan_duty, FAN_DUTY_PCT);
+    CHECK_EQ(s.fan_mode, FAN_MODE);
+    CHECK_EQ(FAN_MODE, 0); /* varsayılan MOSFET PWM: eski kurulumlar değişmez */
+    CHECK(!s.fan_reverse);
+    /* SG90 soğutucu, Arduino'da (arduino-pico, write 0..180 → 1000..2000 µs) ölçüldü:
+     * write(85) en yavaş, write(100) en hızlı. */
+    CHECK_EQ(fan_servo_us(1, false, s.fan_stop_us, s.fan_span_us), 1471);   /* ≈ write(85) = 1472 */
+    CHECK_EQ(fan_servo_us(100, false, s.fan_stop_us, s.fan_span_us), 1555); /* write(100) */
 }
 
 static void test_defaults_valid(void) {
@@ -42,6 +50,10 @@ static void test_validate_rejects(void) {
     REJECT(c.ch.throttle = 16);
     REJECT(c.ch.arm = 17);
     REJECT(c.rx_protocol = 3);
+    REJECT(c.fan_mode = 2);
+    REJECT(c.fan_stop_us = 499);
+    REJECT(c.fan_stop_us = 2501);
+    REJECT(c.fan_span_us = 1001);
     REJECT(c.batt_ratio_x100 = 99);
     REJECT(c.batt_ratio_x100 = 2001);
     REJECT(c.led_count[2] = 9);

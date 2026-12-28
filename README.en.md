@@ -25,7 +25,7 @@ information in English.*
   half-second windows, stays on the one that delivers valid frames, and searches again after
   2 seconds without signal. The `rx.protocol` setting can pin it to SBUS or iBUS.
 - **iBUS sensor telemetry:** battery voltage and board temperature are sent to the receiver's
-  SENS port (GP0, single wire); the values show up on the transmitter's screen.
+  SENS port (GP1, single wire); the values show up on the transmitter's screen.
 - **Battery voltage:** measured through a voltage divider on GP26 (`batt.enabled`,
   `batt.ratio`); shown on the Status page, the Device page and the `picoctl status` line.
 - **Steering and ESC:** 50 Hz, 1000–2000 µs. Per-channel trim, endpoints and reverse;
@@ -33,7 +33,7 @@ information in English.*
 - **Gimbal:** two axes (CH7, CH8). The second axis is disabled for now and outputs no pulses.
 - **Lights:** four corners, each a WS2812B chain on its own pin. Headlights, tail and brake
   lights, 1.5 Hz turn signals and hazard lights in failsafe.
-- **Fan:** 5V fan cooling the O4 Air Unit Lite, driven through a MOSFET with 25 kHz PWM.
+- **Fan:** 5V fan cooling the O4 Air Unit Lite, driven through a MOSFET with 25 kHz PWM. In servo mode GP0 outputs a 50 Hz servo signal instead, like the Arduino Servo library, to drive a servo motor that keeps its board (e.g. the [SG90 cooler](hardware/sogutucu)) directly.
 - **USB protocol and settings:** binary protocol over USB serial. Settings are changed at
   run time and saved to flash; the `picoctl` tool also shows live status.
 
@@ -63,9 +63,10 @@ Onboard LED: slow blink = no signal, solid = linked, fast blink = failsafe.
 
 | Function | Pico 2 pin | Physical pin | Channel |
 |---|---|---|---|
-| iBUS sensor line (SENS) | GP0 (PIO1) | 1 | — |
+| iBUS sensor line (SENS) | GP1 (PIO1) | 2 | — |
 | SBUS / iBUS input | GP5 (UART1 RX) | 7 | — |
 | Fan (MOSFET gate) | GP10 | 14 | — |
+| Fan (servo board signal, servo mode) | GP0 | 1 | — |
 | Gimbal 1 | GP12 | 16 | CH7 |
 | Gimbal 2 (disabled) | GP13 | 17 | CH8 |
 | Steering servo | GP14 | 19 | CH1 |
@@ -101,7 +102,7 @@ The numbers match the red `[n]` markers in the diagram.
 10. **LED data line:** Keep the 330 Ω resistors and the level shifter close to the LED input, and
     the data wire short.
 11. **SBUS / iBUS:** Do not drive the receiver line while the Pico is unpowered. On a FlySky
-    receiver, connect the **iBUS servo** output to GP5 and the SENS port to GP0 (don't mix them up).
+    receiver, connect the **iBUS servo** output to GP5 and the SENS port to GP1 (don't mix them up).
 12. **Current budget:** Servos, LEDs (40 % brightness) and fan together must stay within the BEC's
     capacity.
 13. **O4 heating:** The unit overheats without propeller airflow. Use the fan and a heatsink, and

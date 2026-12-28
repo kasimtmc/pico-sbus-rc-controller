@@ -3,13 +3,14 @@
 
 /* ---------- Pinler (Pico 2) ---------- */
 #define PIN_SBUS 5   /* UART1 RX: SBUS (ters) ya da iBUS servo çıkışı */
-#define PIN_IBUS_SENS 0 /* iBUS SENS portu, tek kablo (PIO1) */
+#define PIN_IBUS_SENS 1 /* iBUS SENS portu, tek kablo (PIO1) */
 #define PIN_BATT_ADC 26 /* ADC0: pil voltaj bölücüsü (en çok 3,3 V!) */
 #define PIN_SERVO 14 /* PWM7 A */
 #define PIN_ESC 15   /* PWM7 B */
 #define PIN_GIMBAL1 12 /* PWM6 A */
 #define PIN_GIMBAL2 13 /* PWM6 B */
-#define PIN_FAN 10      /* PWM5 A, N-MOSFET gate (O4 soğutma fanı) */
+#define PIN_FAN 10      /* PWM5 A, N-MOSFET gate (O4 soğutma fanı, PWM modu) */
+#define PIN_FAN_SERVO 0 /* PWM0 A, servo kartlı fanın sinyali (servo modu) */
 #define PIN_LED_CORNER {16, 17, 18, 19} /* ön sol, ön sağ, arka sol, arka sağ */
 
 /* ---------- SBUS ---------- */
@@ -97,5 +98,15 @@
 /* ---------- Fan (O4 Air Unit soğutması) ---------- */
 #define FAN_DUTY_PCT 100 /* 0 = kapalı, 100 = tam hız; açılışta hemen başlar */
 #define FAN_PWM_HZ 25000 /* duyulabilir aralığın üstü */
+/* 0 = MOSFET'li fan (GP10, FAN_PWM_HZ PWM), 1 = servo kartlı fan (GP0, ör. SG90): 50 Hz darbe,
+ * darbe genişliği FAN_SERVO_STOP_US / FAN_SERVO_SPAN_US ile. Seçili olmayan pin düşük kalır. */
+#define FAN_MODE 0
+#define FAN_REVERSE 0
+/* Servo modunda darbe = başlangıç + %×aralık/100 (µs); %0'da darbe yok (servo durur).
+ * Varsayılan, hardware/sogutucu'daki SG90 için Arduino'da ölçüldü: hız yalnız write(85)–write(100)
+ * arasında değişiyor (arduino-pico: write 0..180 → 1000..2000 µs), yani 1472–1555 µs.
+ * Başka servoda uygulamadan ayarlanır. */
+#define FAN_SERVO_STOP_US 1471
+#define FAN_SERVO_SPAN_US 84
 
 #endif

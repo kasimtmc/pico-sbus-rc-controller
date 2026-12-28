@@ -6,7 +6,8 @@
 
 | Pico 2 pini | Fiziksel pin | Bağlantı |
 |---|---|---|
-| GP0 | 1 | FlySky alıcı SENS portu (iBUS sensör hattı, tek kablo; SBUS'ta boş) |
+| GP0 | 1 | Servo kartlı fanın sinyali (yalnız fan servo modunda) |
+| GP1 | 2 | FlySky alıcı SENS portu (iBUS sensör hattı, tek kablo; SBUS'ta boş) |
 | GP5 (UART1 RX) | 7 | DJI O4 SBUS çıkışı ya da FlySky iBUS servo çıkışı |
 | GP10 | 14 | Fan MOSFET gate (100 Ω seri, 10 kΩ gate→GND) |
 | GP12 | 16 | Gimbal servo 1 sinyal (CH7) |
@@ -47,6 +48,17 @@ Fan 25–30 mm, 5V; O4'ün üstüne hava üfleyecek şekilde. Hız `config.h` i�
 `FAN_DUTY_PCT` ile ayarlanır (varsayılan %100, açılışta hemen başlar; PWM 25 kHz).
 Firmware çalışmazsa 10 kΩ gate direnci MOSFET'i kapalı tutar.
 
+**Servo modu (`fan.mode` = 1, uygulamada Fan → Sürüş biçimi → Servo sinyali):** MOSFET yerine kartı
+yerinde duran bir servo motoru kullanılır (ör. `hardware/sogutucu`'daki SG90). Servonun sinyal kablosu
+doğrudan **GP0**'a (1. bacak), artısı +5V rayına, eksisi GND'ye bağlanır. GP0, Arduino Servo kütüphanesi gibi
+50 Hz darbe verir: darbe = `fan.stop_us` + %×`fan.span_us`/100, %0'da darbe yok (servo durur). Varsayılan
+1471 + 84 µs, `hardware/sogutucu`'daki SG90 için Arduino'da ölçüldü: o servo hızı yalnız `write(85)`
+(1472 µs, en yavaş) ile `write(100)` (1555 µs, en hızlı) arasında ayarlıyor. Başka bir servoda bu iki değeri
+uygulamadaki Fan kartından ayarla. **Önemli:** SG90'ın bütün dişlileri sökülmeli ve potun dikdörtgen
+yuvası motorla 90 derece açı yapmalı; pot başka yerdeyse hız bandı kayar ve motor her değerde aynı hızda döner.
+Adımlar: [hardware/sogutucu/README.md](../hardware/sogutucu/README.md#servodan-fan-yapmak). Fan ters yöne üflüyorsa `fan.reverse`'i aç (darbe başlangıçtan aşağı iner).
+Servo modunda GP10 (MOSFET) düşük kalır, PWM modunda da GP0.
+
 Fan dönmüyorsa sırayla kontrol et:
 - GP10 ile MOSFET gate'i arasındaki 100 Ω direnç
 - Fanın artısının 5V rayına bağlı olması
@@ -74,6 +86,6 @@ Fan dönmüyorsa sırayla kontrol et:
 - **Akım bütçesi:** Servolar (direksiyon + gimbal) ani akım çekiminde BEC'i zorlayabilir. LED'ler yazılımda %40 parlaklıkla sınırlı (`LED_BRIGHTNESS_PCT`). Köşe başına LED sayısını artırırsan BEC kapasitesini hesapla. WS2812B tam beyazda LED başına yaklaşık 60 mA çeker.
 - **USB ile yükleme:** Pico 2'de VBUS ile VSYS arasında bir diyot var. Bu yüzden BEC bağlıyken USB takmak güvenli, ama ilk denemede tekerlekleri havaya kaldır.
 - **Kısa kablo:** Seviye dönüştürücüyü ve 330 Ω dirençleri LED zincirinin girişine olabildiğince yakın koy.
-- **iBUS:** FlySky alıcıda iBUS servo çıkışı GP5'e, SENS portu GP0'a gider; ek devre gerekmez (GP0 açık akaçlı sürülür, hattı alıcı yukarı çeker). Alıcının + ve − uçları 5V rayına ve GND'ye.
+- **iBUS:** FlySky alıcıda iBUS servo çıkışı GP5'e, SENS portu GP1'e gider; ek devre gerekmez (GP1 açık akaçlı sürülür, hattı alıcı yukarı çeker). Alıcının + ve − uçları 5V rayına ve GND'ye.
 - **Pil ölçümü:** GP26'ya en fazla 3,3 V gelmeli. 30k/7,5k bölücülü 0–25 V modülü 2S–4S için uygundur (16,8 V → 3,36 V; 4S tam dolu sınırda). Pil voltajını doğrudan GP26'ya bağlama. Ölçümü uygulamadaki Pil kartından aç.
 - **SBUS:** Ek devre gerekmez, ters çevirmeyi yazılım yapıyor. RP2350'nin GPIO'ları Pico beslenirken 5V'a toleranslıdır, ama Pico'ya güç gelmeden SBUS hattına sinyal vermemeye dikkat et.

@@ -38,16 +38,26 @@ void hw_pwm_write_gimbal(uint16_t g1_us, uint16_t g2_us) {
 }
 
 void hw_fan_init(void) {
-    gpio_set_function(PIN_FAN, GPIO_FUNC_PWM);
-    uint slice = pwm_gpio_to_slice_num(PIN_FAN); /* GP10: slice 5, servolardan bağımsız */
-    fan_wrap = (uint16_t)(clock_get_hz(clk_sys) / FAN_PWM_HZ - 1); /* bölücü 1 */
+    /* GP10: MOSFET fanı, bölücü 1 ile FAN_PWM_HZ. GP0: servo kartlı fan, 1 tick = 1 µs, 20 ms. */
+    fan_wrap = (uint16_t)(clock_get_hz(clk_sys) / FAN_PWM_HZ - 1);
     pwm_config cfg = pwm_get_default_config();
     pwm_config_set_wrap(&cfg, fan_wrap);
-    pwm_init(slice, &cfg, false);
-    hw_fan_set(FAN_DUTY_PCT);
-    pwm_set_enabled(slice, true);
+    pwm_init(pwm_gpio_to_slice_num(PIN_FAN), &cfg, false); /* slice 5 */
+    pwm_set_gpio_level(PIN_FAN, 0);
+    gpio_set_function(PIN_FAN, GPIO_FUNC_PWM);
+
+    pwm_config srv = pwm_get_default_config();
+    pwm_config_set_clkdiv(&srv, (float)clock_get_hz(clk_sys) / 1000000.0f);
+    pwm_config_set_wrap(&srv, PWM_WRAP);
+    pwm_init(pwm_gpio_to_slice_num(PIN_FAN_SERVO), &srv, false); /* slice 0; GP1 (B) PIO'da, etkilenmez */
+    pwm_set_gpio_level(PIN_FAN_SERVO, 0);
+    gpio_set_function(PIN_FAN_SERVO, GPIO_FUNC_PWM);
+
+    pwm_set_enabled(pwm_gpio_to_slice_num(PIN_FAN), true);
+    pwm_set_enabled(pwm_gpio_to_slice_num(PIN_FAN_SERVO), true);
 }
 
-void hw_fan_set(uint8_t duty_pct) {
-    pwm_set_gpio_level(PIN_FAN, fan_pwm_level(duty_pct, fan_wrap));
+void hw_fan_set(uint8_t mode, uint8_t duty_pct, bool reverse, uint16_t stop_us, uint16_t span_us) {
+    pwm_set_gpio_level(PIN_FAN, mode == 0 ? fan_pwm_level(duty_pct, fan_wrap) : 0);
+    pwm_set_gpio_level(PIN_FAN_SERVO, mode == 1 ? fan_servo_us(duty_pct, reverse, stop_us, span_us) : 0);
 }

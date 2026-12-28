@@ -33,6 +33,7 @@ pub enum Widget {
     ChannelPicker,
     RolePicker,
     RxPicker,
+    FanModePicker,
     Number,
 }
 
@@ -194,6 +195,10 @@ pub fn entry(name: &str) -> Option<Entry> {
         "led.count.rr" => e(KoseLed, Res::string::p_count_rr, "", Number),
 
         "fan.duty" => e(Fan, Res::string::p_fan_duty, "%", Slider),
+        "fan.mode" => e(Fan, Res::string::p_fan_mode, "", FanModePicker),
+        "fan.reverse" => e(Fan, Res::string::p_fan_reverse, "", Switch),
+        "fan.stop_us" => e(Fan, Res::string::p_fan_stop, "µs", Number),
+        "fan.span_us" => e(Fan, Res::string::p_fan_span, "µs", Number),
         "telemetry.rate_hz" => e(Telemetri, Res::string::p_telemetry_rate, "Hz", Number),
         "rx.protocol" => e(Alici, Res::string::p_rx_protocol, "", RxPicker),
         "batt.enabled" => e(Pil, Res::string::p_batt_enabled, "", Switch),
@@ -210,6 +215,15 @@ pub fn rx_label(v: i32) -> Option<String> {
         0 => Res::string::rx_otomatik(),
         1 => Res::string::rx_sbus(),
         2 => Res::string::rx_ibus(),
+        _ => return None,
+    }))
+}
+
+/// Fan sürüş biçiminin adı (firmware fan.mode: 0 MOSFET PWM, 1 servo darbesi).
+pub fn fan_mode_label(v: i32) -> Option<String> {
+    Some(tr(match v {
+        0 => Res::string::fan_pwm(),
+        1 => Res::string::fan_servo(),
         _ => return None,
     }))
 }
@@ -252,9 +266,9 @@ pub fn role_label(v: i32) -> Option<String> {
     Some(tr(r))
 }
 
-/// Firmware'deki 76 ad (test/test_params.c altın tablosu), literal. Kart bağlı değilken Ayarlar
+/// Firmware'deki 83 ad (test/test_params.c altın tablosu), literal. Kart bağlı değilken Ayarlar
 /// iskeleti bunlardan çizilir.
-pub const FIRMWARE_NAMES: [&str; 79] = [
+pub const FIRMWARE_NAMES: [&str; 83] = [
     "ch.steer",
     "ch.throttle",
     "ch.lights",
@@ -298,6 +312,10 @@ pub const FIRMWARE_NAMES: [&str; 79] = [
     "led.count.rl",
     "led.count.rr",
     "fan.duty",
+    "fan.mode",
+    "fan.reverse",
+    "fan.stop_us",
+    "fan.span_us",
     "telemetry.rate_hz",
     "rx.protocol",
     "batt.enabled",
@@ -384,6 +402,16 @@ mod tests {
         assert_eq!(rx_label(2).as_deref(), Some("iBUS"));
         assert_eq!(rx_label(3), None);
         assert_eq!(group_title(Group::Alici), "Alıcı");
+        // Fan sürüş biçimi: MOSFET'li fan ya da servo devresi.
+        assert_eq!(entry("fan.mode").unwrap().group, Group::Fan);
+        assert_eq!(entry("fan.mode").unwrap().widget, Widget::FanModePicker);
+        assert_eq!(entry("fan.reverse").unwrap().widget, Widget::Switch);
+        assert_eq!(fan_mode_label(0).as_deref(), Some("PWM (MOSFET)"));
+        assert_eq!(fan_mode_label(1).as_deref(), Some("Servo sinyali"));
+        assert_eq!(fan_mode_label(2), None);
+        let stop = entry("fan.stop_us").unwrap();
+        assert_eq!((stop.group, stop.widget, stop.label().as_str()), (Group::Fan, Widget::Number, "Başlangıç darbesi (servo)"));
+        assert_eq!(entry("fan.span_us").unwrap().widget, Widget::Number);
         assert_eq!(group_title(Group::Guvenlik), "Güvenlik");
     }
 }

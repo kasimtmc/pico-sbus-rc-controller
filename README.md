@@ -21,7 +21,7 @@ süren Raspberry Pi Pico 2 (RP2350) firmware'i.
   Protokol kendiliğinden algılanır: kart SBUS ve iBUS'u yarım saniyelik pencerelerle sırayla
   dinler, geçerli paket gelen protokolde kalır, 2 saniye sinyal kesilirse yeniden arar.
   `rx.protocol` ayarıyla SBUS ya da iBUS'a sabitlenebilir.
-- **iBUS sensör telemetrisi:** Alıcının SENS portuna (GP0, tek kablo) pil voltajı ve kart
+- **iBUS sensör telemetrisi:** Alıcının SENS portuna (GP1, tek kablo) pil voltajı ve kart
   sıcaklığı gönderilir; değerler vericinin ekranında görünür.
 - **Pil voltajı:** GP26'ya bağlanan voltaj bölücüyle ölçülür (`batt.enabled`, `batt.ratio`);
   Durum sayfasında, Cihaz sayfasında ve `picoctl status` satırında görünür.
@@ -30,7 +30,7 @@ süren Raspberry Pi Pico 2 (RP2350) firmware'i.
 - **Gimbal:** iki eksen (CH7, CH8). İkinci eksen şimdilik kapalıdır ve hiç darbe üretmez.
 - **Farlar:** dört köşe, her köşe ayrı pinde WS2812B zinciri. Ön farlar, park ve stop
   lambaları, 1,5 Hz sinyaller ve failsafe'te dörtlü flaşör.
-- **Fan:** O4 Air Unit Lite'ı soğutan 5V fan, MOSFET üzerinden 25 kHz PWM ile sürülür.
+- **Fan:** O4 Air Unit Lite'ı soğutan 5V fan, MOSFET üzerinden 25 kHz PWM ile sürülür. Ya da servo modunda GP0 Arduino Servo kütüphanesi gibi 50 Hz servo sinyali verir; kartı yerinde duran bir servo motoru (ör. [SG90'lı soğutucu](hardware/sogutucu)) doğrudan sürülür.
 - **USB protokolü ve ayarlar:** USB seri port üzerinden ikili protokol. Ayarlar çalışma anında
   değiştirilir ve flash'a kaydedilir; `picoctl` aracı canlı durumu da gösterir.
 
@@ -60,9 +60,10 @@ Karttaki LED: yavaş yanıp sönme = sinyal yok, sabit = bağlı, hızlı yanıp
 
 | İşlev | Pico 2 pini | Fiziksel pin | Kanal |
 |---|---|---|---|
-| iBUS sensör hattı (SENS) | GP0 (PIO1) | 1 | — |
+| iBUS sensör hattı (SENS) | GP1 (PIO1) | 2 | — |
 | SBUS / iBUS girişi | GP5 (UART1 RX) | 7 | — |
 | Fan (MOSFET gate) | GP10 | 14 | — |
+| Fan (servo kartı sinyali, servo modu) | GP0 | 1 | — |
 | Gimbal 1 | GP12 | 16 | CH7 |
 | Gimbal 2 (kapalı) | GP13 | 17 | CH8 |
 | Direksiyon servosu | GP14 | 19 | CH1 |
@@ -96,7 +97,7 @@ Numaralar şemadaki kırmızı `[n]` işaretleriyle eşleşir.
 10. **LED veri hattı:** 330 Ω dirençleri ve seviye dönüştürücüyü LED girişine yakın koy; veri
     kablosu kısa olsun.
 11. **SBUS / iBUS:** Pico'ya güç gelmeden alıcı hattına sinyal verme. FlySky alıcıda GP5'e
-    **iBUS servo** çıkışı bağlanır; SENS portu GP0'a gider (ikisi karıştırılmamalı).
+    **iBUS servo** çıkışı bağlanır; SENS portu GP1'e gider (ikisi karıştırılmamalı).
 12. **Akım bütçesi:** Servolar, LED'ler (%40 parlaklık) ve fan birlikte BEC kapasitesini aşmamalı.
 13. **O4 ısınması:** Ünite pervane rüzgârı olmadan ısınır. Fan ve soğutucu kullan, gövdede hava
     alan bir yere monte et.

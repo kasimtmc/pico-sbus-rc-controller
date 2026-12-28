@@ -134,15 +134,18 @@ static void update_sensors(batt_filter_t *f, uint16_t *batt, int16_t *temp) {
 
 int main(void) {
     hw_pwm_init(); /* önce: servo/ESC hemen nötr görür */
-    hw_fan_init();
+    hw_fan_init(); /* fan pinleri düşük; değer ayar yüklenince */
     stdio_init_all(); /* USB CDC + reset arayüzü (1200 baud BOOTSEL) */
 
     settings_defaults(&cfg);
     const uint8_t *sec0, *sec1;
     hw_flash_read_sectors(&sec0, &sec1);
     bool defaults_loaded = store_load(sec0, sec1, &cfg, &store_active, &store_seq) != STORE_LOADED;
-    uint8_t fan_duty = cfg.fan_duty;
-    hw_fan_set(fan_duty);
+    /* Fan değeri ayar yüklendikten sonra verilir: servo kartı yanlış darbe görmez. */
+    uint8_t fan_duty = cfg.fan_duty, fan_mode = cfg.fan_mode;
+    bool fan_rev = cfg.fan_reverse;
+    uint16_t fan_stop = cfg.fan_stop_us, fan_span = cfg.fan_span_us;
+    hw_fan_set(fan_mode, fan_duty, fan_rev, fan_stop, fan_span);
 
     rx_select_t rxs;
     rx_select_init(&rxs, cfg.rx_protocol, now_ms());
@@ -235,9 +238,14 @@ int main(void) {
         hw_pwm_write(out.steer_us, out.throttle_us);
         hw_pwm_write_gimbal(out.gimbal_us[0], out.gimbal_us[1]);
 
-        if (cfg.fan_duty != fan_duty) {
+        if (cfg.fan_duty != fan_duty || cfg.fan_mode != fan_mode || cfg.fan_reverse != fan_rev
+            || cfg.fan_stop_us != fan_stop || cfg.fan_span_us != fan_span) {
             fan_duty = cfg.fan_duty;
-            hw_fan_set(fan_duty);
+            fan_mode = cfg.fan_mode;
+            fan_rev = cfg.fan_reverse;
+            fan_stop = cfg.fan_stop_us;
+            fan_span = cfg.fan_span_us;
+            hw_fan_set(fan_mode, fan_duty, fan_rev, fan_stop, fan_span);
         }
 
 #ifdef PICO_DEFAULT_LED_PIN
