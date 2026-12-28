@@ -1,0 +1,69 @@
+# DJI O4 kamera modulu tutucusu — Sculta-Pipe kaynagi
+# Kamera yan deliklerinden (her yanda 2 x M2, DJI: delik 1,65, vida en cok 3,1 mm girer) U besige vidalanir.
+# Besigin altinda disli, iki ucu acik 16 mm tup var; kamera kablosu icinden gecer. Tup bir delikten gecer, alttan somunla sikilir.
+# Koordinatlar (mm): kamera on yuzu y=0 (lens -y'ye bakar), kamera alti z=0, x merkez.
+# Olculer DJI ciziminden.
+units("mm")
+
+# --- Kamera (DJI cizimi) ---
+kam_en = 14.0
+kam_yuk = 20.0
+kam_derin = 13.98        # on yuzden arka konnektore
+delik_y = 5.62           # yan deliklerin on yuzden uzakligi
+delik_ara = 16.0         # yan deliklerin dusey arasi (yukseklikte ortali)
+vida_d = 2.3             # M2 gecme deligi (besikte)
+
+# --- Besik ---
+et = 2.0                 # yan plaka ve taban kalinligi (M2 x 5 vida: 2 + en cok 3,1)
+yan_bosluk = 0.2         # kamera ile yan plaka arasi (her yanda)
+yan_y0 = 2.0             # yan plakalar y'de buradan
+yan_y1 = 8.5             #   buraya (arkadaki karta degmesin)
+yan_ust = kam_yuk / 2 + delik_ara / 2 + 2.3   # yan plakanin ustu: ust delikten 2,3 mm yukari
+
+# --- Tup ve somun ---
+tup_d = 16.0             # dis cap (dis tepesi)
+tup_boy = 16.0
+tup_ic_d = 10.0          # ic bosluk
+dis_adim = 2.0           # dis adimi
+dis_derin = 1.0          # dis yuksekligi (yaricapta)
+somun_bosluk = 0.3       # somun disi ile tup disi arasi (yaricapta)
+somun_boy = 5.0
+somun_ag = 21.0          # altigen anahtar agzi
+
+# --- Turetilenler ---
+x_ic = kam_en / 2 + yan_bosluk
+x_dis = x_ic + et
+tup_y = 12.0             # tup ekseni: delik kameranin arkasindan 3 mm tasar, kablo arka konnektorden dogrudan tupe iner
+taban_y0 = tup_y - tup_d / 2
+taban_y1 = tup_y + tup_d / 2
+z_delik = [kam_yuk / 2 - delik_ara / 2, kam_yuk / 2 + delik_ara / 2]
+tup_r1 = tup_d / 2
+tup_r0 = tup_r1 - dis_derin
+
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+
+# --- Besik: taban + iki yan plaka + tup ---
+tutucu = bx(-x_dis, x_dis, taban_y0, taban_y1, -et, 0) | bevel(vertical, 2, segs=4)
+tutucu = tutucu | add(union([bx(x0, x1, yan_y0, yan_y1, -et, yan_ust) for (x0, x1) in [(-x_dis, -x_ic), (x_ic, x_dis)]]) | bevel(top_rim, 0.8, segs=2))
+tutucu = tutucu | cut(union([cyl(vida_d / 2, x_dis * 2 + 2, segs=24, axis=x, at=(0, delik_y, z)) for z in z_delik]))
+_tup = thread(tup_r0, tup_r1, dis_adim, tup_boy / dis_adim) | move(0, tup_y, -et - tup_boy)
+tutucu = tutucu | add(_tup)
+tutucu = tutucu | cut(cyl(tup_ic_d / 2, tup_boy + et + 2, segs=48, at=(0, tup_y, 0), z0=-et - tup_boy - 1))   # iki ucu acik: kablo gecer
+# dis girisine 45 derece pah (ilk yarim disi keser, somun kolay girer)
+z_tup0 = -et - tup_boy
+pah = 1.2
+tutucu = tutucu | cut(cyl(tup_r1 + 1, pah + 1, segs=64, at=(0, tup_y, 0), z0=z_tup0 - 1) | cut(cone(tup_r0, tup_r0 + pah + 1, pah + 1, segs=64, at=(0, tup_y, 0), z0=z_tup0)))
+
+# --- Somun (baski konumu: z=0 tabanda) ---
+somun = cyl(somun_ag / 2 / cos(pi / 6), somun_boy, segs=6, z0=0) | bevel(vertical, 0.8, segs=2)
+somun = somun | cut(thread(tup_r0 + somun_bosluk, tup_r1 + somun_bosluk, dis_adim, somun_boy / dis_adim + 2) | move(0, 0, -dis_adim))
+somun = somun | cut(cyl(tup_r0 + somun_bosluk, somun_boy + 2, segs=64, z0=-1))
+somun = somun | cut(cone(tup_r1 + somun_bosluk + 0.6, tup_r0 + somun_bosluk, dis_derin + 0.6, segs=64, z0=-0.01))
+somun = somun | cut(cone(tup_r0 + somun_bosluk, tup_r1 + somun_bosluk + 0.6, dis_derin + 0.6, segs=64, z0=somun_boy - dis_derin - 0.6 + 0.01))
+
+# --- Baski konumlari ---
+tutucu_baski = tutucu | align_z0(0)
+
+# --- Referanslar (yalniz kontrol; STL'ye girmez) ---
+ref_kamera = bx(-kam_en / 2, kam_en / 2, 0, 7.5, 0, kam_yuk) | add(bx(-kam_en / 2, kam_en / 2, 9.5, kam_derin, 2, 18))
+somun_yerinde = somun | move(0, tup_y, -et - tup_boy + 3)

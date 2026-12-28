@@ -1,0 +1,103 @@
+# DJI O4 (Lite) hava unitesi icin SG90 motorlu fan sogutucusu — Sculta-Pipe kaynagi
+# Koordinatlar (mm): z=0 O4 modulunun ust yuzu, x/y merkez O4'un merkezi.
+# Sogutucu O4'un kendi M2 deliklerine, O4'u cerceveye baglayan vidalarla (daha uzunlari) oturur.
+# Motor (SG90'dan sokulen DC motor) ustteki yuvaya yapistirilir, mili asagi bakar; pervane mile takilir
+# ve havayi asagi, O4'un ustune ufler. Hava dort yandaki bosluktan cikar.
+# O4 olculeri DJI ciziminden, motor olculeri kumpasla; degistirince dosyayi Sculta ile yeniden calistir.
+units("mm")
+
+# --- O4 hava unitesi ---
+o4_en = 30.0             # modul kenari (DJI cizimi)
+o4_kalin = 6             # ust yuzdeki parcalar dahil (DJI cizimi); yalniz referans
+o4_delik = 25.5          # M2 delik merkezleri arasi, kare (DJI cizimi; O4'teki delik 2,6)
+vida_d = 2.3             # M2 gecme deligi
+
+# --- SG90 motoru ---
+motor_en = 10.0          # govde: yuvarlak kenarlar arasi (olculen)
+motor_derin = 8.0        # govde: duz yuzler arasi (olculen)
+motor_boy = 13.5         # govde boyu, mil ve disli haric (olculen)
+mil_cikinti = 3.0        # milin govdeden cikan boyu (olculen)
+disli_d = 2.2            # mil ucundaki pirinc disli (olculen); yerinde kalir, pervane buna gecer
+disli_boy = 2.0          # (olculen)
+yuva_bosluk = 0.15       # yapistirma icin pay (her yanda)
+
+# --- Genel ---
+et = 1.2                 # duvar kalinligi
+bosluk = 8               # O4 ustu ile sogutucu tabani arasi (ara parca boyu): hava cikisi
+taban_kalin = 1.6
+kanal_yuk = 7            # pervane halkasinin yuksekligi
+pervane_d = 24           # pervane capi
+uc_bosluk = 0.6          # pervane ucu ile halka arasi
+ayak_d = 4.6             # vida ayaklari
+kol_en = 2.0             # motor yuvasini tasiyan kollar
+kol_kalin = 1.6
+yuva_derin = 7           # motor yuvasinin derinligi (motorun ust kismi acikta kalir)
+
+# --- Pervane ---
+kanat_sayi = 5
+kanat_kalin = 0.9
+kanat_genis = 6          # kanat genisligi (kiris)
+kanat_aci = 40           # hatve acisi (40: desteksiz basilabilir; dusurursen kanat alti sarkar)
+gobek_d = 5
+gobek_yuk = 4.5
+boyun_d = 4.0            # gobegin yuva tabanindan gecip dislinin tamamini saran boynu
+
+# --- Turetilenler ---
+kanal_ic_r = pervane_d / 2 + uc_bosluk
+kanal_dis_r = kanal_ic_r + et
+z_taban = bosluk
+z_kanal = z_taban + taban_kalin
+z_ust = z_kanal + kanal_yuk               # halkanin ust kenari: kollar ve yuva tabani bunun ustunde
+yuva_ic_r = motor_en / 2 + yuva_bosluk
+yuva_dis_r = yuva_ic_r + et
+yuva_taban = 0.8                          # motorun oturdugu dudak
+z_motor = z_ust + yuva_taban              # motor yuzu (mil tarafi) bu yukseklikte
+z_gobek_ust = z_ust - 0.5                 # pervane gobeginin ustu (kollarin 0,5 mm alti)
+z_boyun_ust = z_motor - 0.3               # boyun motor yuzunun 0,3 mm altinda biter
+boyun_yuk = z_boyun_ust - z_gobek_ust
+delik_derin = mil_cikinti                 # boyun ustunden (motor yuzu -0,3) mil ucunun 0,3 mm altina
+z_gobek_alt = z_gobek_ust - gobek_yuk
+D = o4_delik / 2
+
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+koseler = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
+
+# --- Govde: taban + halka + kollar + motor yuvasi (taban asagida basilir) ---
+_taban = bx(-o4_en / 2, o4_en / 2, -o4_en / 2, o4_en / 2, z_taban, z_kanal) | bevel(vertical, 2.5, segs=4)
+govde = _taban | add(cyl(kanal_dis_r, kanal_yuk + kol_kalin, segs=96, z0=z_kanal))
+govde = govde | cut(cyl(kanal_ic_r, kanal_yuk + kol_kalin + taban_kalin + 2, segs=96, z0=z_taban - 1))
+govde = govde | add(union([box(kanal_ic_r - yuva_ic_r + 0.5, kol_en, kol_kalin, at=((kanal_ic_r + yuva_ic_r) / 2, 0, z_ust + kol_kalin / 2)) | rot(0, 0, a) for a in [90, 210, 330]]))
+govde = govde | add(cyl(yuva_dis_r, yuva_derin + yuva_taban, segs=64, z0=z_ust))
+govde = govde | cut(cyl(yuva_ic_r, yuva_derin + 1, segs=64, z0=z_motor) | intersect(box(motor_en + 2, motor_derin + 2 * yuva_bosluk, yuva_derin + 1, at=(0, 0, z_motor + (yuva_derin + 1) / 2))))
+govde = govde | cut(cyl(boyun_d / 2 + 0.5, yuva_taban + 2, segs=32, z0=z_ust - 1))
+govde = govde | cut(union([cyl(vida_d / 2, z_kanal + 2, at=(sx * D, sy * D, 0), z0=z_taban - 1) for (sx, sy) in koseler]))
+
+# --- Ara parcalar: O4 ile taban arasi, 4 adet (yerine M2 naylon ara da olur) ---
+ara = cyl(ayak_d / 2, bosluk, segs=32, z0=0) | cut(cyl(vida_d / 2, bosluk + 2, segs=24, z0=-1))
+
+# --- Alt govde: O4'un altina, kendinden 4 mm arali duz plaka (sogutucu kismi yok) ---
+# Baski konumu: plaka asagida, aralar yukari; montajda aralar O4'un alt yuzune dayanir.
+alt_ara = 4
+alt_govde = bx(-o4_en / 2, o4_en / 2, -o4_en / 2, o4_en / 2, 0, taban_kalin) | bevel(vertical, 2.5, segs=4)
+alt_govde = alt_govde | add(union([cyl(ayak_d / 2, alt_ara, segs=32, at=(sx * D, sy * D, 0), z0=taban_kalin) for (sx, sy) in koseler]))
+alt_govde = alt_govde | cut(union([cyl(vida_d / 2, taban_kalin + alt_ara + 2, segs=24, at=(sx * D, sy * D, 0), z0=-1) for (sx, sy) in koseler]))
+
+# --- Pervane (baski konumu: gobek tabani z=0) ---
+kanat_r0 = gobek_d / 2 - 0.4
+kanat_r1 = pervane_d / 2
+_kanat = box(kanat_r1 - kanat_r0, kanat_genis, kanat_kalin, at=((kanat_r0 + kanat_r1) / 2, 0, 0)) | rot(kanat_aci, 0, 0) | move(0, 0, gobek_yuk / 2)
+pervane = cyl(gobek_d / 2, gobek_yuk, segs=48, z0=0) | add(union([_kanat | rot(0, 0, i * 360 / kanat_sayi) for i in range(kanat_sayi)]))
+pervane = pervane | intersect(cyl(kanat_r1, gobek_yuk, segs=96, z0=0))
+pervane = pervane | add(cyl(boyun_d / 2, boyun_yuk, segs=32, z0=gobek_yuk))
+pervane = pervane | cut(cyl(disli_d / 2 - 0.05, delik_derin + 1, segs=24, z0=gobek_yuk + boyun_yuk - delik_derin))
+
+# --- Baski konumlari ---
+govde_baski = govde | align_z0(0)
+
+# --- Montaj konumu ve referanslar (yalniz kontrol; STL'ye girmez) ---
+ara_yerinde = union([ara | move(sx * D, sy * D, 0) for (sx, sy) in koseler])
+pervane_yerinde = pervane | move(0, 0, z_gobek_alt)
+alt_yerinde = alt_govde | move(0, 0, -o4_kalin - alt_ara - taban_kalin)
+ref_o4 = bx(-o4_en / 2, o4_en / 2, -o4_en / 2, o4_en / 2, -o4_kalin, 0)
+ref_motor = cyl(motor_en / 2, motor_boy, segs=48, z0=z_motor) | intersect(box(motor_en, motor_derin, motor_boy, at=(0, 0, z_motor + motor_boy / 2)))
+ref_motor = ref_motor | add(cyl(0.5, mil_cikinti, segs=16, z0=z_motor - mil_cikinti)) | add(cyl(disli_d / 2, disli_boy, segs=24, z0=z_motor - mil_cikinti))
