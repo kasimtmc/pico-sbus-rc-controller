@@ -1,6 +1,6 @@
 # DJI O4 kamera modulu tutucusu — Sculta-Pipe kaynagi
 # Kamera yan deliklerinden (her yanda 2 x M2, DJI: delik 1,65, vida en cok 3,1 mm girer) U besige vidalanir.
-# Besigin altinda disli, iki ucu acik 16 mm tup var; kamera kablosu icinden gecer. Tup bir delikten gecer, alttan somunla sikilir.
+# Besigin altinda disli, iki ucu acik 26 mm tup var; kamera (kablosuyla) icinden gecer. Tup bir delikten gecer, alttan somunla sikilir.
 # Koordinatlar (mm): kamera on yuzu y=0 (lens -y'ye bakar), kamera alti z=0, x merkez.
 # Olculer DJI ciziminden.
 units("mm")
@@ -18,24 +18,24 @@ et = 2.0                 # yan plaka ve taban kalinligi (M2 x 5 vida: 2 + en cok
 yan_bosluk = 0.2         # kamera ile yan plaka arasi (her yanda)
 yan_y0 = 2.0             # yan plakalar y'de buradan
 yan_y1 = 8.5             #   buraya (arkadaki karta degmesin)
+yan_dis = 11.5           # yan plakanin dis kenari (x): tup halkasina kaynar
+havsa_d = 4.2            # vida basi havsasi: plaka vida icin yine 2 mm kalir
 yan_ust = kam_yuk / 2 + delik_ara / 2 + 2.3   # yan plakanin ustu: ust delikten 2,3 mm yukari
 
 # --- Tup ve somun ---
-tup_d = 16.0             # dis cap (dis tepesi)
+tup_d = 26.0             # dis cap (dis tepesi)
 tup_boy = 16.0
-tup_ic_d = 10.0          # ic bosluk
+tup_ic_d = 21.0          # ic bosluk: kameranin en dar kesitinin kosegeni 19,8 mm, kamera icinden gecer
 dis_adim = 2.0           # dis adimi
 dis_derin = 1.0          # dis yuksekligi (yaricapta)
 somun_bosluk = 0.3       # somun disi ile tup disi arasi (yaricapta)
 somun_boy = 5.0
-somun_ag = 21.0          # altigen anahtar agzi
+somun_ag = 32.0          # altigen anahtar agzi
 
 # --- Turetilenler ---
 x_ic = kam_en / 2 + yan_bosluk
 x_dis = x_ic + et
-tup_y = 12.0             # tup ekseni: delik kameranin arkasindan 3 mm tasar, kablo arka konnektorden dogrudan tupe iner
-taban_y0 = tup_y - tup_d / 2
-taban_y1 = tup_y + tup_d / 2
+tup_y = kam_derin / 2    # tup ekseni kameranin ortasinda: kamera tupun icinden dik gecer
 z_delik = [kam_yuk / 2 - delik_ara / 2, kam_yuk / 2 + delik_ara / 2]
 tup_r1 = tup_d / 2
 tup_r0 = tup_r1 - dis_derin
@@ -43,12 +43,17 @@ tup_r0 = tup_r1 - dis_derin
 def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
 
 # --- Besik: taban + iki yan plaka + tup ---
-tutucu = bx(-x_dis, x_dis, taban_y0, taban_y1, -et, 0) | bevel(vertical, 2, segs=4)
-tutucu = tutucu | add(union([bx(x0, x1, yan_y0, yan_y1, -et, yan_ust) for (x0, x1) in [(-x_dis, -x_ic), (x_ic, x_dis)]]) | bevel(top_rim, 0.8, segs=2))
-tutucu = tutucu | cut(union([cyl(vida_d / 2, x_dis * 2 + 2, segs=24, axis=x, at=(0, delik_y, z)) for z in z_delik]))
+tutucu = cyl(tup_r1, et, segs=96, at=(0, tup_y, 0), z0=-et)   # taban: tup kadar genis halka (ici asagida oyulur)
+tutucu = tutucu | add(union([bx(x0, x1, yan_y0, yan_y1, -et, yan_ust) for (x0, x1) in [(-yan_dis, -x_ic), (x_ic, yan_dis)]]) | bevel(top_rim, 0.8, segs=2))
+tutucu = tutucu | cut(union([cyl(vida_d / 2, yan_dis * 2 + 2, segs=24, axis=x, at=(0, delik_y, z)) for z in z_delik]))
+# havsa: vida basi plakaya gomulur, kameraya 2 mm plaka kalir (M2 x 5 yine uyar)
+havsa_boy = yan_dis - x_dis + 1
+havsa_x = x_dis + havsa_boy / 2
+tutucu = tutucu | cut(union([cyl(havsa_d / 2, havsa_boy, segs=24, axis=x, at=(havsa_x, delik_y, z)) for z in z_delik]))
+tutucu = tutucu | cut(union([cyl(havsa_d / 2, havsa_boy, segs=24, axis=x, at=(-havsa_x, delik_y, z)) for z in z_delik]))
 _tup = thread(tup_r0, tup_r1, dis_adim, tup_boy / dis_adim) | move(0, tup_y, -et - tup_boy)
 tutucu = tutucu | add(_tup)
-tutucu = tutucu | cut(cyl(tup_ic_d / 2, tup_boy + et + 2, segs=48, at=(0, tup_y, 0), z0=-et - tup_boy - 1))   # iki ucu acik: kablo gecer
+tutucu = tutucu | cut(cyl(tup_ic_d / 2, tup_boy + et + 2, segs=96, at=(0, tup_y, 0), z0=-et - tup_boy - 1))   # iki ucu acik: kamera ve kablo gecer
 # dis girisine 45 derece pah (ilk yarim disi keser, somun kolay girer)
 z_tup0 = -et - tup_boy
 pah = 1.2
@@ -66,4 +71,4 @@ tutucu_baski = tutucu | align_z0(0)
 
 # --- Referanslar (yalniz kontrol; STL'ye girmez) ---
 ref_kamera = bx(-kam_en / 2, kam_en / 2, 0, 7.5, 0, kam_yuk) | add(bx(-kam_en / 2, kam_en / 2, 9.5, kam_derin, 2, 18))
-somun_yerinde = somun | move(0, tup_y, -et - tup_boy + 3)
+somun_yerinde = somun | move(0, tup_y, -et - tup_boy + 4)
