@@ -195,6 +195,8 @@
     <string name="p_telemetry_rate">Status send rate</string>
     <string name="p_min">Shortest pulse</string>
     <string name="p_max">Longest pulse</string>
+    <string name="p_range_angle">Angle range</string>
+    <string name="p_range_throttle">Throttle range</string>
     <string name="p_enabled">Enabled</string>
     <string name="p_failsafe_ms">Failsafe delay</string>
     <string name="p_fan_duty">Fan power</string>

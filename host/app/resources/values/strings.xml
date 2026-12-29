@@ -196,6 +196,8 @@
     <string name="p_telemetry_rate">Durum gönderme hızı</string>
     <string name="p_min">En kısa darbe</string>
     <string name="p_max">En uzun darbe</string>
+    <string name="p_range_angle">Açı aralığı</string>
+    <string name="p_range_throttle">Gaz aralığı</string>
     <string name="p_enabled">Etkin</string>
     <string name="p_failsafe_ms">Failsafe gecikmesi</string>
     <string name="p_fan_duty">Fan gücü</string>

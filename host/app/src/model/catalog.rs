@@ -35,6 +35,10 @@ pub enum Widget {
     RxPicker,
     FanModePicker,
     Number,
+    /// Aralık kaydırıcısının alt ucu: satırı üst ucuyla ([`range_partner`]) birlikte çizer.
+    RangeStart,
+    /// Aralık kaydırıcısının üst ucu: kendi satırı yok, alt ucun satırında.
+    RangeEnd,
 }
 
 /// Etiketin kaynağı: metin kaynağı ya da köşe LED rolü (köşe, piksel).
@@ -137,6 +141,12 @@ pub fn bound_of(name: &str) -> Option<Bound> {
     })
 }
 
+/// Aralık kaydırıcısının alt ucunun (`*.min`) üst ucu (`*.max`).
+pub fn range_partner(name: &str) -> Option<String> {
+    let base = name.strip_suffix(".min")?;
+    (entry(name)?.widget == Widget::RangeStart).then(|| format!("{base}.max"))
+}
+
 /// Bilinen parametrenin sunumu; tanınmayan ad için `None` (arayüz onu "Diğer"e koyar).
 pub fn entry(name: &str) -> Option<Entry> {
     use Group::*;
@@ -152,27 +162,27 @@ pub fn entry(name: &str) -> Option<Entry> {
         "ch.arm" => e(Guvenlik, Res::string::p_arm_channel, "", ChannelPicker),
 
         "steer.trim" => e(Direksiyon, Res::string::p_trim, "µs", Slider),
-        "steer.min" => e(Direksiyon, Res::string::p_min, "µs", Slider),
-        "steer.max" => e(Direksiyon, Res::string::p_max, "µs", Slider),
+        "steer.min" => e(Direksiyon, Res::string::p_min, "°", RangeStart),
+        "steer.max" => e(Direksiyon, Res::string::p_max, "°", RangeEnd),
         "steer.reverse" => e(Direksiyon, Res::string::p_reverse, "", Switch),
 
         "thr.trim" => e(Gaz, Res::string::p_trim, "µs", Slider),
-        "thr.min" => e(Gaz, Res::string::p_min, "µs", Slider),
-        "thr.max" => e(Gaz, Res::string::p_max, "µs", Slider),
+        "thr.min" => e(Gaz, Res::string::p_min, "%", RangeStart),
+        "thr.max" => e(Gaz, Res::string::p_max, "%", RangeEnd),
         "thr.reverse" => e(Gaz, Res::string::p_reverse, "", Switch),
         "thr.fwd_pct" => e(Gaz, Res::string::p_fwd_pct, "%", Slider),
         "thr.rev_pct" => e(Gaz, Res::string::p_rev_pct, "%", Slider),
 
         "gimbal1.enabled" => e(Gimbal1, Res::string::p_enabled, "", Switch),
         "gimbal1.trim" => e(Gimbal1, Res::string::p_trim, "µs", Slider),
-        "gimbal1.min" => e(Gimbal1, Res::string::p_min, "µs", Slider),
-        "gimbal1.max" => e(Gimbal1, Res::string::p_max, "µs", Slider),
+        "gimbal1.min" => e(Gimbal1, Res::string::p_min, "°", RangeStart),
+        "gimbal1.max" => e(Gimbal1, Res::string::p_max, "°", RangeEnd),
         "gimbal1.reverse" => e(Gimbal1, Res::string::p_reverse, "", Switch),
 
         "gimbal2.enabled" => e(Gimbal2, Res::string::p_enabled, "", Switch),
         "gimbal2.trim" => e(Gimbal2, Res::string::p_trim, "µs", Slider),
-        "gimbal2.min" => e(Gimbal2, Res::string::p_min, "µs", Slider),
-        "gimbal2.max" => e(Gimbal2, Res::string::p_max, "µs", Slider),
+        "gimbal2.min" => e(Gimbal2, Res::string::p_min, "°", RangeStart),
+        "gimbal2.max" => e(Gimbal2, Res::string::p_max, "°", RangeEnd),
         "gimbal2.reverse" => e(Gimbal2, Res::string::p_reverse, "", Switch),
 
         "safety.arm_deadband" => e(Guvenlik, Res::string::p_arm_deadband, "µs", Slider),
@@ -358,6 +368,25 @@ pub const FIRMWARE_NAMES: [&str; 83] = [
 mod tests {
     use super::*;
 
+
+    #[test]
+    fn min_max_aralik_kaydiricisinda() {
+        for (lo, hi, unit) in [
+            ("steer.min", "steer.max", "°"),
+            ("thr.min", "thr.max", "%"),
+            ("gimbal1.min", "gimbal1.max", "°"),
+            ("gimbal2.min", "gimbal2.max", "°"),
+        ] {
+            let (a, b) = (entry(lo).unwrap(), entry(hi).unwrap());
+            assert_eq!((a.widget, a.unit), (Widget::RangeStart, unit), "{lo}");
+            assert_eq!((b.widget, b.unit), (Widget::RangeEnd, unit), "{hi}");
+        }
+        assert_eq!(range_partner("steer.min").as_deref(), Some("steer.max"));
+        assert_eq!(range_partner("gimbal2.min").as_deref(), Some("gimbal2.max"));
+        assert_eq!(range_partner("steer.trim"), None);
+        // Trim µs kaydırıcısı olarak kalır.
+        assert_eq!(entry("steer.trim").unwrap().widget, Widget::Slider);
+    }
 
     #[test]
     fn katalog_tum_firmware_adlarini_tanir() {

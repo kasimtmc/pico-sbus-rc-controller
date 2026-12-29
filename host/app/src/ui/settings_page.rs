@@ -9,7 +9,7 @@ use super::led_editor::LedEditor;
 use super::parts::{SectionCard, NARROW_DP};
 use super::status_page::{banner_of, ConnectBanner};
 use super::theme;
-use super::widgets::{field_spec, FieldCtx, ParamField};
+use super::widgets::{field_rows, field_spec, FieldCtx, FieldRow, ParamField, RangeField};
 use crate::conn::{Command, ConnState, Event, ManagerHandle, Page};
 use crate::i18n::{Lang, LocalLang};
 use crate::model::card::CardParams;
@@ -748,8 +748,17 @@ pub fn GroupCard(
                         if group == Group::KoseLed {
                             LedEditor(card.clone(), status.clone(), ctx.clone(), read_only);
                         } else {
-                            for d in descs.clone() {
-                                let v = card.values.get(&d.id).copied().unwrap_or(d.default);
+                            let value_of = |d: &ParamDesc| card.values.get(&d.id).copied().unwrap_or(d.default);
+                            for row in field_rows(&descs) {
+                                let d = match row {
+                                    FieldRow::Range(lo, hi) => {
+                                        let (vl, vh) = (value_of(&lo), value_of(&hi));
+                                        RangeField(lo, hi, vl, vh, ctx.clone(), read_only);
+                                        continue;
+                                    }
+                                    FieldRow::Single(d) => d,
+                                };
+                                let v = value_of(&d);
                                 let telemetry = d.name == "telemetry.rate_hz";
                                 ParamField(d.clone(), v, field_spec(&d), ctx.clone(), read_only);
                                 if telemetry {
